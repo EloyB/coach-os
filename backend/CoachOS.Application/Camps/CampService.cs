@@ -1,3 +1,4 @@
+using CoachOS.Application.OrganizationTerms.DTOs;
 using CoachOS.Application.Abstractions;
 using System.Data;
 using System.Globalization;
@@ -213,7 +214,8 @@ public class CampService(
                     r.CampFormFieldId, r.CampFormField?.Label ?? string.Empty, r.Value)).ToList(),
                 payment?.Method?.ToString(), payment?.Status.ToString(),
                 payment?.Amount, payment?.PaidAt, payment?.MolliePaymentId,
-                e.CampPriceId, e.Price?.Label, e.DateOfBirth?.ToString("yyyy-MM-dd"));
+                e.CampPriceId, e.Price?.Label, e.DateOfBirth?.ToString("yyyy-MM-dd"),
+                AcceptedTermsDto.From(e.AcceptedTermsVersion, e.TermsAcceptedAt));
         }).ToList();
         return Result<List<CampEnrollmentDto>>.Ok(dtos);
     }

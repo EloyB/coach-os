@@ -4,6 +4,8 @@ using System.Text.Json;
 using CoachOS.Application.Camps.DTOs;
 using CoachOS.Application.Common;
 using CoachOS.Application.MollieConnect;
+using CoachOS.Application.OrganizationTerms;
+using CoachOS.Application.OrganizationTerms.DTOs;
 using CoachOS.Application.MollieConnect.DTOs;
 using CoachOS.Application.Payments;
 using CoachOS.Application.Payments.DTOs;
@@ -19,6 +21,8 @@ public class CampEnrollmentService(
     ICampRepository camps,
     ICampEnrollmentRepository enrollments,
     ICampEnrollmentFormRepository forms,
+    IOrganizationSettingsRepository orgSettings,
+    IOrganizationTermsRepository termsRepo,
     IPaymentService paymentService,
     IPaymentRepository payments,
     IUnitOfWork unitOfWork,
@@ -45,7 +49,8 @@ public class CampEnrollmentService(
             camp.RegistrationDeadline, camp.TennisClub?.Name ?? string.Empty,
             camp.MaxParticipants, participants, days,
             camp.Prices.OrderBy(p => p.SortOrder)
-                .Select(p => new CampPriceDto(p.Id, p.Label, p.Description, p.Amount)).ToList()));
+                .Select(p => new CampPriceDto(p.Id, p.Label, p.Description, p.Amount)).ToList(),
+            PublicTermsDto.From(await termsRepo.GetActiveAsync(camp.OrganizationId, ct))));
     }
 
     public async Task<Result<CampEnrollmentFormDto?>> GetPublicFormAsync(Guid campId, CancellationToken ct = default)
@@ -76,6 +81,12 @@ public class CampEnrollmentService(
 
         if (DateTime.UtcNow > camp.RegistrationDeadline)
             return Result<SubmitCampEnrollmentResultDto>.Fail(new Error(ErrorCodes.Validation, "De inschrijvingsdeadline is verstreken."));
+
+        Guid? termsVersionId =
+            (await orgSettings.GetByOrganizationReadOnlyAsync(camp.OrganizationId, ct))?.ActiveTermsVersionId;
+        if (OrganizationTermsRules.Check(termsVersionId, request.AcceptedTermsVersionId) is { } terms)
+            return Result<SubmitCampEnrollmentResultDto>.Fail(terms);
+        DateTime? termsAcceptedAt = termsVersionId is null ? null : DateTime.UtcNow;
 
         CampEnrollmentForm? form = await forms.GetByCampIdReadOnlyAsync(campId, ct);
         // Altijd valideren, ook zonder formulier: dan is de veldenset leeg en wordt elk antwoord
@@ -153,6 +164,8 @@ public class CampEnrollmentService(
                 ParticipantPhone = request.ParticipantPhone,
                 Status = initialStatus,
                 EnrolledAt = DateTime.UtcNow,
+                AcceptedTermsVersionId = termsVersionId,
+                TermsAcceptedAt = termsAcceptedAt,
             };
             await enrollments.AddAsync(enrollment, ct);
 
@@ -192,6 +205,8 @@ public class CampEnrollmentService(
                         Status = initialStatus,
                         EnrolledAt = DateTime.UtcNow,
                         CampEnrollmentGroupId = group.Id,
+                        AcceptedTermsVersionId = termsVersionId,
+                        TermsAcceptedAt = termsAcceptedAt,
                     };
                     await enrollments.AddAsync(memberEnrollment, ct);
 

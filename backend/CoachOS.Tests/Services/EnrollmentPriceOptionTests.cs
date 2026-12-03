@@ -59,6 +59,7 @@ public class EnrollmentPriceOptionTests
             _enrollmentRepo.Object, _enrollmentFormRepo.Object, _lessonSeriesRepo.Object,
             _enrollmentGroupRepo.Object, _paymentRepo.Object, _timeSlotPreferenceRepo.Object,
             _orgSettingsRepo.Object,
+            new Mock<IOrganizationTermsRepository>().Object,
             _emailOutboxRepository.Object, _priceRepo.Object,
             CoachOS.Tests.TestHelpers.ScheduleAssignmentRepositoryStub.NoneAwaitingConfirmation(),
             _unitOfWork.Object, _mapper, _logger.Object,

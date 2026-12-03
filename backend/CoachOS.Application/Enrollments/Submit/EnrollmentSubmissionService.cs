@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using CoachOS.Application.OrganizationTerms;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Common;
 using CoachOS.Application.Enrollments.DTOs;
@@ -46,6 +47,8 @@ public class EnrollmentSubmissionService(
 
         // Deze flow is anoniem: de org-settings komen via de reeks, niet uit een JWT.
         var orgSettings = await orgSettingsRepo.GetByOrganizationReadOnlyAsync(series.OrganizationId, ct);
+        if (OrganizationTermsRules.Check(orgSettings?.ActiveTermsVersionId, request.AcceptedTermsVersionId) is { } terms)
+            return Result<Guid>.Fail(terms);
         var youthMaxAge = orgSettings?.YouthMaxAge ?? 17;
         var trainer = await TryLookupFirstTrainerAsync(series, ct);
 
@@ -63,6 +66,7 @@ public class EnrollmentSubmissionService(
                     : 0;
                 var rows = submission.BuildRows(
                     existingGroupCount, youthMaxAge, timeProvider.GetBrusselsToday(), timeProvider.GetUtcNow().UtcDateTime);
+                rows.AcceptTerms(orgSettings?.ActiveTermsVersionId);
 
                 foreach (var enrollment in rows.All)
                     await enrollmentRepo.AddAsync(enrollment, ct);

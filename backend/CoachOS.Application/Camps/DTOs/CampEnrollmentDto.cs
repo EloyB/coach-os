@@ -1,3 +1,5 @@
+using CoachOS.Application.OrganizationTerms.DTOs;
+
 namespace CoachOS.Application.Camps.DTOs;
 
 public record CampEnrollmentResponseItemDto(Guid FieldId, string FieldLabel, string Value);
@@ -10,4 +12,5 @@ public record CampEnrollmentDto(
     List<CampEnrollmentResponseItemDto> FormResponses,
     string? PaymentMethod, string? PaymentStatus,
     decimal? PaymentAmount, DateTime? PaidAt, string? MolliePaymentId,
-    Guid? CampPriceId = null, string? CampPriceLabel = null, string? DateOfBirth = null);
+    Guid? CampPriceId = null, string? CampPriceLabel = null, string? DateOfBirth = null,
+    AcceptedTermsDto? AcceptedTerms = null);

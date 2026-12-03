@@ -1,4 +1,5 @@
 using CoachOS.Application.LessonSerie.DTOs;
+using CoachOS.Application.OrganizationTerms.DTOs;
 
 namespace CoachOS.Application.Enrollments.DTOs;
 
@@ -23,4 +24,5 @@ public class PublicLessonSerieDto
     public List<LessonSeriePriceDto> PriceOptions { get; set; } = [];
     public List<WeeklyTemplateEntryDto> WeeklyTemplate { get; set; } = [];
     public List<LessonDto> Lessons { get; set; } = [];
+    public PublicTermsDto? Terms { get; set; }
 }

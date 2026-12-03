@@ -72,12 +72,20 @@ public class Enrollment : BaseEntity
     /// </summary>
     public DateTime? AnonymizedAt { get; set; }
 
+    /// <summary>
+    /// Aanvaarde algemene voorwaarden van de organisatie. Null wanneer er geen golden of de
+    /// beheerder de inschrijving zelf toevoegde. Bij een groep aanvaardt de leider voor iedereen.
+    /// </summary>
+    public Guid? AcceptedTermsVersionId { get; set; }
+    public DateTime? TermsAcceptedAt { get; set; }
+
     // Navigation properties
     public Organization Organization { get; set; } = null!;
     public Lesson? Lesson { get; set; }
     public LessonSerie? LessonSerie { get; set; }
     public EnrollmentGroup? EnrollmentGroup { get; set; }
     public ICollection<TimeSlotPreference> TimeSlotPreferences { get; set; } = new List<TimeSlotPreference>();
+    public OrganizationTermsVersion? AcceptedTermsVersion { get; set; }
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
     public ICollection<FormResponse> FormResponses { get; set; } = new List<FormResponse>();
 }
