@@ -1,3 +1,4 @@
+import type { OrganizationTermsDto } from "@/lib/api/organizationTerms";
 import { Page, Route } from "@playwright/test";
 import type { AuthResponse } from "@/lib/api/auth";
 import type { DashboardSummaryDto, MyCampDayDto, MyLessonDto } from "@/lib/api/dashboard";
@@ -260,6 +261,8 @@ export async function mockAllDashboardApis(page: Page): Promise<void> {
     adminsActAsTrainers: false,
     currentUserUpcomingLessonsAsTrainer: 0,
   });
+  const noTerms: OrganizationTermsDto = { organizationName: "TC De Aces", activeVersionId: null, versions: [] };
+  await mockApi(page, "GET", "/organization/terms", noTerms);
   await mockApi(page, "GET", "/lessonseries", TEST_SERIES);
   await mockApi(page, "GET", "/trainers", TEST_TRAINERS);
   await mockApi(page, "GET", "/tennisclubs", TEST_CLUBS);

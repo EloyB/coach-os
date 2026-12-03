@@ -1,5 +1,6 @@
 import apiClient from "@/lib/api-client";
 import publicApiClient from "@/lib/public-api-client";
+import type { AcceptedTermsDto, PublicTermsDto } from "./organizationTerms";
 
 export interface CampDayTrainerDto {
   trainerId: string;
@@ -66,6 +67,7 @@ export interface CampDetailDto {
 }
 
 export interface PublicCampDto {
+  terms?: PublicTermsDto | null;
   id: string;
   name: string;
   description: string | null;
@@ -153,6 +155,7 @@ export interface SubmitCampEnrollmentRequest {
   responses: { campFormFieldId: string; value: string }[];
   enrollmentType?: string; // "solo" | "group"
   groupMembers?: CampGroupMemberRequest[];
+  acceptedTermsVersionId?: string;
 }
 
 export interface SubmitCampEnrollmentResult {
@@ -166,6 +169,7 @@ export interface CampPaymentOptions {
 }
 
 export interface CampEnrollmentDto {
+  acceptedTerms?: AcceptedTermsDto | null;
   id: string;
   participantName: string;
   participantEmail: string;

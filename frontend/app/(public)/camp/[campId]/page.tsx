@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { OrganizationTermsAcceptance } from "@/components/forms/organization-terms";
 import { EnrollmentLegalNotice } from "@/components/forms/enrollment-legal-notice";
 import {
   CalendarDays,
@@ -102,6 +103,9 @@ export default function CampEnrollPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // De versie waarmee akkoord gegaan is: wijzigen de voorwaarden, dan staat het vinkje vanzelf weer uit.
+  const [acceptedTermsId, setAcceptedTermsId] = useState<string | null>(null);
+  const [showTermsError, setShowTermsError] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Form values
@@ -223,6 +227,9 @@ export default function CampEnrollPage() {
   }
 
   function validate(): boolean {
+    const termsMissing = !!camp?.terms && acceptedTermsId !== camp.terms.versionId;
+    setShowTermsError(termsMissing);
+
     const errors: typeof baseErrors = {};
     if (!firstName.trim()) errors.firstName = t("requiredField");
     if (!lastName.trim()) errors.lastName = t("requiredField");
@@ -268,6 +275,7 @@ export default function CampEnrollPage() {
     setMemberErrors(mErrors);
 
     return (
+      !termsMissing &&
       Object.keys(errors).length === 0 &&
       Object.keys(fErrors).length === 0 &&
       Object.keys(mErrors).length === 0
@@ -313,6 +321,7 @@ export default function CampEnrollPage() {
         dateOfBirth,
         responses,
         enrollmentType,
+        acceptedTermsVersionId: acceptedTermsId ?? undefined,
         groupMembers:
           enrollmentType === "group" && groupMembers.length > 0
             ? groupMembers.map((m) => ({
@@ -337,6 +346,8 @@ export default function CampEnrollPage() {
       }
     } catch {
       setSubmitError(t("submitError"));
+      // Zijn de voorwaarden intussen gewijzigd, dan moet de speler de nieuwe zien.
+      getPublicCamp(campId).then(setCamp).catch(() => {});
       setSubmitting(false);
     }
   }
@@ -910,7 +921,16 @@ export default function CampEnrollPage() {
               <p className="text-xs text-gray-400 text-center mt-3">
                 {t("submitNote")}
               </p>
-              <EnrollmentLegalNotice />
+              {camp?.terms && (
+                  <OrganizationTermsAcceptance
+                    terms={camp.terms}
+                    checked={acceptedTermsId === camp.terms.versionId}
+                    onChange={(checked) => setAcceptedTermsId(checked ? camp.terms!.versionId : null)}
+                    isGroup={enrollmentType === "group"}
+                    showError={showTermsError}
+                  />
+                )}
+                <EnrollmentLegalNotice />
             </div>
           </form>
 

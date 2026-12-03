@@ -455,7 +455,10 @@
     "paymentPaidAt": "Betaald op",
     "paymentMollieId": "Mollie-referentie",
     "paymentCopyMollieId": "Mollie-referentie kopiëren",
-    "sectionGeneralResponses": "Algemene vragen"
+    "sectionGeneralResponses": "Algemene vragen",
+    "acceptedTerms": "Voorwaarden",
+    "acceptedTermsText": "Versie {version} (tekst), aanvaard op {date}",
+    "acceptedTermsLink": "{url}, aanvaard op {date}"
   },
   "formBuilder": {
     "privacyWarningTitle": "Let op met medische vragen",
@@ -1545,7 +1548,10 @@
     "paymentAmount": "Bedrag",
     "paymentPaidAt": "Betaald op",
     "paymentMollieId": "Mollie-referentie",
-    "paymentCopyMollieId": "Mollie-referentie kopiëren"
+    "paymentCopyMollieId": "Mollie-referentie kopiëren",
+    "acceptedTerms": "Voorwaarden",
+    "acceptedTermsText": "Versie {version} (tekst), aanvaard op {date}",
+    "acceptedTermsLink": "{url}, aanvaard op {date}"
   },
   "activeStudents": {
     "withLimit": "{count} / {limit} actieve {count, plural, one {leerling} other {leerlingen}}",
@@ -1783,5 +1789,42 @@
     "overlapsExisting": "Dit tijdvak overlapt met een ander tijdvak op deze dag.",
     "legendTitle": "Kleur per club",
     "gridHint": "Klik op een leeg stuk of sleep over de dag om een tijdvak toe te voegen. Klik op een blok om het te wijzigen."
+  },
+  "richText": {
+    "bold": "Vet",
+    "italic": "Cursief",
+    "bulletList": "Opsomming",
+    "orderedList": "Genummerde lijst",
+    "link": "Link",
+    "linkUrl": "Adres van de link",
+    "applyLink": "Toepassen"
+  },
+  "organizationTerms": {
+    "sectionTitle": "Algemene voorwaarden",
+    "sectionSubtitle": "Spelers gaan hiermee akkoord voor ze hun inschrijving versturen",
+    "statusOn": "Versie {version} geldt voor nieuwe inschrijvingen.",
+    "statusOff": "Geen voorwaarden ingesteld: het inschrijfformulier vraagt niets.",
+    "typeLabel": "Soort voorwaarden",
+    "typeLink": "Link naar je website",
+    "typeText": "Tekst in CoachOS",
+    "urlLabel": "Link naar de voorwaarden",
+    "linkNotice": "We bewaren welke link en wanneer de speler aanvaardde. De inhoud van een externe pagina kunnen we niet vastleggen.",
+    "textLabel": "Tekst van de voorwaarden",
+    "save": "Opslaan",
+    "deactivate": "Niet meer vragen",
+    "saved": "Algemene voorwaarden opgeslagen",
+    "deactivated": "Spelers hoeven niet meer akkoord te gaan",
+    "saveError": "Opslaan mislukt. Probeer opnieuw.",
+    "loadError": "De algemene voorwaarden konden niet geladen worden.",
+    "preview": "Dit ziet de speler",
+    "history": "Versies",
+    "versionLine": "Versie {version} · {date}",
+    "versionTitle": "Versie {version}",
+    "activeBadge": "Actief",
+    "view": "Bekijken",
+    "accept": "Ik ga akkoord met de <terms>algemene voorwaarden</terms> van {organization}.",
+    "acceptGroup": "Ik doe dit ook namens alle groepsleden.",
+    "required": "Ga akkoord met de algemene voorwaarden om je in te schrijven.",
+    "readTitle": "Algemene voorwaarden van {organization}"
   }
 }
