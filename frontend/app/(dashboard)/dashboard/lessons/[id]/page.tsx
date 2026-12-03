@@ -204,7 +204,8 @@ function EditSeriesForm({
             render={({ field }) => (
               <RichTextEditor
                 initialValue={toRichHtml(field.value ?? "")}
-                onChange={field.onChange}
+                // Tiptap zet na een lijst een lege alinea; die hoort niet in de omschrijving.
+                onChange={(html) => field.onChange(html.replace(/(<p><\/p>)+$/, ""))}
                 label={t("description")}
               />
             )}
