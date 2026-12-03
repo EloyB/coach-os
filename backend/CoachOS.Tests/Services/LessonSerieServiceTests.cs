@@ -1,3 +1,4 @@
+using CoachOS.Infrastructure.Security;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.LessonSerie;
 using CoachOS.Application.LessonSerie.DTOs;
@@ -63,6 +64,7 @@ public class LessonSerieServiceTests
             _unitOfWork.Object,
             TimeProvider.System,
             _mapper,
+            new RichTextSanitizer(),
             NullLogger<LessonSerieService>.Instance);
 
         // Default: enrollment counts returnen lege dictionary (geen inschrijvingen).
@@ -513,6 +515,26 @@ public class LessonSerieServiceTests
         result.Value!.Name.Should().Be("Bijgewerkte naam");
         result.Value.TennisClubName.Should().Be("Club B");
         _lessonSeriesRepo.Verify(r => r.UpdateAsync(series, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestCase("<p>ok</p><script>alert(1)</script>", "<p>ok</p>")]
+    [TestCase("A & B\nC", "<p>A &amp; B</p><p>C</p>")]
+    [TestCase("  ", null)]
+    public async Task UpdateAsync_StoresSanitizedDescription(string input, string? expected)
+    {
+        var series = BuildSeries();
+        UpdateLessonSerieRequest request = new() { Name = "Test", Description = input, TennisClubId = ClubId };
+        _lessonSeriesRepo
+            .Setup(r => r.GetByIdAsync(series.Id, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(series);
+        _tennisClubRepo
+            .Setup(r => r.ExistsAsync(ClubId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var result = await _service.UpdateAsync(series.Id, OrgId, request);
+
+        result.IsSuccess.Should().BeTrue();
+        series.Description.Should().Be(expected);
     }
 
     [Test]
