@@ -14,12 +14,13 @@ import { inputClass, btnPrimary, btnSecondary } from "@/lib/styles";
 import { localId } from "@/lib/local-id";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DescriptionEditor } from "@/components/forms/rich-text-editor";
+import { DescriptionEditor, keepDialogForLinkField } from "@/components/forms/rich-text-editor";
 
 type PriceDraft = {
   id: string;
@@ -277,11 +278,12 @@ export function PriceMatrixSection({
         <DialogContent
           className="sm:max-w-md"
           onOpenAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={keepDialogForLinkField}
         >
           <DialogHeader>
             <DialogTitle>Prijsoptie toevoegen</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <DialogBody className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem]">
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-600">
@@ -324,7 +326,7 @@ export function PriceMatrixSection({
                 onChange={setNewDescription}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <button
               type="button"

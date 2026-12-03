@@ -14,7 +14,7 @@ import {
 } from "../new/_types";
 import { updateCamp, type CampDetailDto } from "@/lib/api/camps";
 import { getAxiosErrorMessages } from "@/lib/utils/api-errors";
-import { DescriptionView } from "@/components/forms/rich-text-editor";
+import { descriptionText } from "@/components/forms/rich-text-editor";
 
 interface CampPricesCardProps {
   camp: CampDetailDto;
@@ -37,10 +37,7 @@ function PriceTile({
       <p className="text-lg font-semibold text-gray-900">€{amount}</p>
       <p className="mt-0.5 text-sm font-medium text-gray-700">{label}</p>
       {description && (
-        // inert: een link in de uitleg mag niet klikbaar zijn binnen de knop.
-        <div className="mt-1 max-h-10 overflow-hidden" inert={!!onClick}>
-          <DescriptionView text={description} compact />
-        </div>
+        <p className="mt-1 text-xs text-gray-500 line-clamp-2">{descriptionText(description)}</p>
       )}
     </>
   );

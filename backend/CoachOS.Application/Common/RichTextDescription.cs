@@ -21,7 +21,7 @@ public static class RichTextDescription
 
         // Platte tekst (API-clients, oude omschrijvingen die ongewijzigd terugkomen) wordt eerst HTML,
         // anders zou de sanitizer "&" als "&amp;" bewaren in iets wat de frontend als platte tekst toont.
-        var html = Regex.IsMatch(description, @"<(p|br|strong|em|ul|ol|li|a)\b[^>]*>", RegexOptions.IgnoreCase)
+        var html = Regex.IsMatch(description, @"<(p|br|strong|em|ul|ol|li|a)(?=[\s/>])[^>]*>", RegexOptions.IgnoreCase)
             ? description
             : string.Concat(description.Trim().ReplaceLineEndings("\n").Split('\n')
                 .Select(line => $"<p>{WebUtility.HtmlEncode(line)}</p>"));

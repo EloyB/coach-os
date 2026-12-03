@@ -31,11 +31,22 @@ const compactCls = `text-xs text-gray-500 [&_p:last-child]:mb-0 ${proseBase}`;
  * Zelfde regel als RichTextDescription in de backend.
  */
 function toRichHtml(text: string) {
-  if (!text || /<(p|br|strong|em|ul|ol|li|a)\b[^>]*>/i.test(text)) return text;
+  if (!text || /<(p|br|strong|em|ul|ol|li|a)(?=[\s/>])[^>]*>/i.test(text)) return text;
   return text
     .split(/\r?\n/)
     .map((line) => `<p>${line.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`)
     .join("");
+}
+
+/** Voor DialogContent: Radix sluit anders de hele dialoog (en de invoer) bij Escape in het linkveld. */
+export function keepDialogForLinkField(event: KeyboardEvent) {
+  if ((event.target as HTMLElement).closest("[data-link-input]")) event.preventDefault();
+}
+
+/** Omschrijving zonder opmaak, voor een compacte preview (bv. binnen een knop). */
+export function descriptionText(text: string) {
+  const html = toRichHtml(text).replace(/<\/(p|li)>|<br\s*\/?>/g, "$& ");
+  return new DOMParser().parseFromString(html, "text/html").body.textContent?.replace(/\s+/g, " ").trim();
 }
 
 /** Omschrijving van een reeks, kamp of prijsoptie; ook oude platte tekst. */
@@ -181,12 +192,14 @@ function Toolbar({ editor }: { editor: Editor }) {
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             onKeyDown={(e) => {
+              if (e.key === "Escape") setLinkUrl(null);
               if (e.key === "Enter") {
                 e.preventDefault();
                 applyLink();
               }
             }}
             aria-label={t("linkUrl")}
+            data-link-input
             placeholder="https://"
             className={inputClass}
           />

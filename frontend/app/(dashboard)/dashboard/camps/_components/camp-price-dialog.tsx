@@ -10,13 +10,14 @@ import { FieldError } from "@/components/forms/field-error";
 import { btnPrimary, btnSecondary, inputClass } from "@/lib/styles";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DescriptionEditor } from "@/components/forms/rich-text-editor";
+import { DescriptionEditor, keepDialogForLinkField } from "@/components/forms/rich-text-editor";
 
 const priceSchema = campPricesSchema.element;
 
@@ -60,7 +61,7 @@ export function CampPriceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent onEscapeKeyDown={keepDialogForLinkField}>
         <DialogHeader>
           <DialogTitle>
             {price ? t("priceDialogEditTitle") : t("priceDialogNewTitle")}
@@ -68,7 +69,8 @@ export function CampPriceDialog({
           <DialogDescription>{t("priceDialogDescription")}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-col gap-4">
+          <DialogBody className="space-y-4">
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -122,6 +124,8 @@ export function CampPriceDialog({
             />
             <FieldError message={errors.description?.message} />
           </div>
+
+          </DialogBody>
 
           {errorMessages.length > 0 && (
             <div className="space-y-0.5 text-xs text-red-600">

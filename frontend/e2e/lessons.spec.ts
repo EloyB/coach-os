@@ -339,5 +339,21 @@ test.describe("Lesson Series", () => {
         .poll(() => body.description)
         .toBe("<p>Regel een</p><p>Regel twee</p><p><strong>Reglement</strong></p>");
     });
+
+    test("prijsoptiedialoog: Escape sluit enkel het linkveld en de knoppen blijven bereikbaar", async ({ page }) => {
+      await mockApi(page, "GET", "/lessonseries/66666666-6666-6666-6666-666666666666/prices", []);
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await page.goto("/dashboard/lessons/66666666-6666-6666-6666-666666666666");
+      await page.getByRole("button", { name: "Optie toevoegen" }).click();
+      const dialog = page.getByRole("dialog", { name: "Prijsoptie toevoegen" });
+      await dialog.getByRole("textbox", { name: "Beschrijving" }).fill("regel\n".repeat(30));
+      await expect(dialog.getByRole("button", { name: "Toevoegen", exact: true })).toBeInViewport();
+
+      await dialog.getByRole("button", { name: "Link" }).click();
+      await dialog.getByRole("textbox", { name: "Adres van de link" }).press("Escape");
+
+      await expect(dialog.getByRole("textbox", { name: "Adres van de link" })).toBeHidden();
+      await expect(dialog).toBeVisible();
+    });
   });
 });
