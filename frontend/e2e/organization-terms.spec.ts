@@ -153,6 +153,32 @@ test.describe("Voorwaarden instellen", () => {
     await expect.poll(() => saved.body).toEqual({ type: "link", url: "https://deaces.be/voorwaarden" });
   });
 
+  test("een e-mailadres als link wordt een mailto-link", async ({ page }) => {
+    const saved = await arrange(page);
+
+    await page.getByLabel("Tekst in CoachOS").check();
+    await page.getByRole("textbox", { name: "Tekst van de voorwaarden" }).click();
+    await page.getByRole("button", { name: "Link", exact: true }).click();
+    await page.getByLabel("Adres van de link").fill("info@club.be");
+    await page.getByRole("button", { name: "Toepassen" }).click();
+    await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+
+    await expect.poll(() => saved.body?.content).toContain('href="mailto:info@club.be"');
+  });
+
+  test("toont de versiedatum in Belgische tijd", async ({ page }) => {
+    await loginViaStorage(page);
+    await mockAllDashboardApis(page);
+    const terms: OrganizationTermsDto = {
+      ...empty,
+      versions: [{ id: "v1", version: 1, type: "text", url: null, content: "<p>x</p>", createdAt: "2026-12-03T23:30:00Z" }],
+    };
+    await page.route(`${API_URL}/organization/terms`, (route) => route.fulfill(json(terms)));
+    await page.goto("/dashboard/settings");
+
+    await expect(page.getByText("Versie 1 · 04/12/2026")).toBeVisible();
+  });
+
   test("bewaart opgemaakte tekst uit de editor", async ({ page }) => {
     const saved = await arrange(page);
 

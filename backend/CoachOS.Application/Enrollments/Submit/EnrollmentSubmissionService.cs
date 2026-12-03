@@ -200,7 +200,7 @@ public class EnrollmentSubmissionService(
     /// </summary>
     private Result<Guid> TranslateFailure(Exception exception, Guid lessonSeriesId)
     {
-        if (IsUniqueViolation(exception))
+        if (DatabaseErrors.IsUniqueViolation(exception))
         {
             logger.LogWarning(exception, "Dubbele inschrijving voor reeks {SeriesId}", lessonSeriesId);
             return Result<Guid>.Fail(new Error(
@@ -209,20 +209,5 @@ public class EnrollmentSubmissionService(
 
         logger.LogError(exception, "Inschrijving mislukt voor reeks {SeriesId}", lessonSeriesId);
         return Result<Guid>.Fail(new Error(ErrorCodes.Unexpected, "Inschrijving mislukt. Probeer het opnieuw."));
-    }
-
-    /// <summary>
-    /// Herkent een PostgreSQL unique violation (SQLSTATE 23505) ergens in de exception-keten.
-    /// Bewust via reflectie: de Application-laag kent Npgsql noch EF Core.
-    /// </summary>
-    private static bool IsUniqueViolation(Exception exception)
-    {
-        for (var current = exception; current is not null; current = current.InnerException)
-        {
-            if (current.GetType().GetProperty("SqlState")?.GetValue(current) as string == "23505")
-                return true;
-        }
-
-        return false;
     }
 }

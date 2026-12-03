@@ -15,7 +15,6 @@ import {
 import { RichTextEditor } from "@/components/forms/rich-text-editor";
 import { OrganizationTermsAcceptance, TermsReader } from "@/components/forms/organization-terms";
 import { getAxiosErrorMessages } from "@/lib/utils/api-errors";
-import { formatDateNL } from "@/lib/date-utils";
 import { btnPrimary, btnSecondary, inputClass } from "@/lib/styles";
 
 export function TermsSection() {
@@ -137,7 +136,12 @@ function TermsForm({ terms }: { terms: OrganizationTermsDto }) {
             {terms.versions.map((v) => (
               <li key={v.id} className="flex items-center justify-between gap-3 py-2 text-sm text-gray-700">
                 <span className="min-w-0">
-                  {t("versionLine", { version: v.version, date: formatDateNL(v.createdAt.slice(0, 10)) })}
+                  {t("versionLine", { version: v.version, date: new Date(v.createdAt).toLocaleDateString("nl-BE", {
+                    timeZone: "Europe/Brussels",
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  }) })}
                   {v.id === terms.activeVersionId && (
                     <span className="ml-2 rounded bg-tennis-green/10 px-1.5 py-0.5 text-[11px] font-semibold text-tennis-green">
                       {t("activeBadge")}

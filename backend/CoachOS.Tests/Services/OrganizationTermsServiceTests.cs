@@ -96,6 +96,14 @@ public class OrganizationTermsServiceTests
     }
 
     [Test]
+    public async Task Save_KeepsTheStartNumberOfAList()
+    {
+        OrganizationTermsDto result = await Save("text", "<ol start=\"3\"><li><p>Annuleren</p></li></ol>");
+
+        result.Versions[0].Content.Should().Be("<ol start=\"3\"><li><p>Annuleren</p></li></ol>");
+    }
+
+    [Test]
     public async Task Save_TextThatIsEmptyAfterSanitizing_IsRefused()
     {
         var result = await _sut.SaveAsync(_org, Guid.NewGuid(),

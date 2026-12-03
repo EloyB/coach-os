@@ -14,7 +14,8 @@ public class RichTextSanitizer : IRichTextSanitizer
         HtmlSanitizer sanitizer = new(new HtmlSanitizerOptions
         {
             AllowedTags = new HashSet<string> { "p", "br", "strong", "em", "ul", "ol", "li", "a" },
-            AllowedAttributes = new HashSet<string> { "href" },
+            // start: een genummerde lijst die niet bij 1 begint moet zo blijven (verwijzingen naar artikelnummers).
+            AllowedAttributes = new HashSet<string> { "href", "start" },
             AllowedSchemes = new HashSet<string> { "http", "https", "mailto" },
             UriAttributes = new HashSet<string> { "href" },
         })

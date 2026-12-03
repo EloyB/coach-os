@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CoachOS.Application.Abstractions;
+using CoachOS.Application.Common;
 using CoachOS.Application.OrganizationTerms.DTOs;
 using CoachOS.Domain.Common;
 using CoachOS.Domain.Entities;
@@ -66,7 +67,16 @@ public class OrganizationTermsService(
             };
             await termsRepo.AddAsync(version, ct);
             settings.ActiveTermsVersionId = version.Id;
-            await unitOfWork.SaveChangesAsync(ct);
+            try
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+            catch (Exception ex) when (DatabaseErrors.IsUniqueViolation(ex))
+            {
+                // Twee beheerders tegelijk: hetzelfde versienummer.
+                return Result<OrganizationTermsDto>.Fail(new Error(
+                    ErrorCodes.Conflict, "De voorwaarden zijn net door iemand anders gewijzigd. Herlaad de pagina."));
+            }
         }
 
         return await GetAsync(organizationId, ct);

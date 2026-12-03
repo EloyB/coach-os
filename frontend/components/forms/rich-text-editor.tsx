@@ -98,7 +98,8 @@ function Toolbar({ editor }: { editor: Editor }) {
     const chain = editor.chain().focus().extendMarkRange("link");
     if (!href) chain.unsetLink().run();
     else {
-      const url = /^(https?:|mailto:)/i.test(href) ? href : `https://${href}`;
+      const isEmail = /^[^@\s/:]+@[^@\s/]+\.[^@\s/]+$/.test(href);
+      const url = /^(https?:|mailto:)/i.test(href) ? href : `${isEmail ? "mailto:" : "https://"}${href}`;
       // Zonder selectie is er niets om te linken: voeg het adres zelf in.
       if (editor.state.selection.empty && !editor.isActive("link"))
         chain.insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href: url } }] }).run();
