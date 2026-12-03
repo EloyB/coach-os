@@ -134,6 +134,7 @@ public class OrganizationOffboardingRepository(ApplicationDbContext db) : IOrgan
         await db.OAuthStates.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.MollieConnections.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.OrganizationSettings.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
+        await db.OrganizationTermsVersions.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.BillingProfiles.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.TermsAcceptances.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.Subscriptions.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);

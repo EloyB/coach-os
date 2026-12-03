@@ -35,10 +35,18 @@ public class CampEnrollment : BaseEntity
     /// <summary>Zie <see cref="Enrollment.AnonymizedAt"/>.</summary>
     public DateTime? AnonymizedAt { get; set; }
 
+    /// <summary>
+    /// Aanvaarde algemene voorwaarden van de organisatie. Null wanneer er geen golden of de
+    /// beheerder de inschrijving zelf toevoegde. Bij een groep aanvaardt de leider voor iedereen.
+    /// </summary>
+    public Guid? AcceptedTermsVersionId { get; set; }
+    public DateTime? TermsAcceptedAt { get; set; }
+
     // Navigation
     public Camp Camp { get; set; } = null!;
     public CampPrice? Price { get; set; }
     public CampEnrollmentGroup? Group { get; set; }
     public ICollection<CampFormResponse> FormResponses { get; set; } = new List<CampFormResponse>();
+    public OrganizationTermsVersion? AcceptedTermsVersion { get; set; }
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
 }

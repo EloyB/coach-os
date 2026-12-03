@@ -1,3 +1,4 @@
+using CoachOS.Application.OrganizationTerms.DTOs;
 using CoachOS.Application.Abstractions;
 using System.Data;
 using System.Text.Json;
@@ -26,6 +27,7 @@ public class EnrollmentService(
     IPaymentRepository paymentRepo,
     ITimeSlotPreferenceRepository timeSlotPreferenceRepo,
     IOrganizationSettingsRepository orgSettingsRepo,
+    IOrganizationTermsRepository termsRepo,
     IEmailOutboxRepository emailOutboxRepository,
     ILessonSeriePriceRepository priceRepo,
     IScheduleAssignmentRepository scheduleAssignmentRepo,
@@ -79,6 +81,7 @@ public class EnrollmentService(
                 .Select(mapper.ToWeeklyTemplateEntryDto)
                 .ToList(),
             Lessons = lessons,
+            Terms = PublicTermsDto.From(await termsRepo.GetActiveAsync(series.OrganizationId, ct)),
         };
 
         return Result<PublicLessonSerieDto>.Ok(dto);
@@ -158,6 +161,7 @@ public class EnrollmentService(
             PaymentAmount = paymentByEnrollment.GetValueOrDefault(e.Id)?.Amount,
             PaidAt = paymentByEnrollment.GetValueOrDefault(e.Id)?.PaidAt,
             MolliePaymentId = paymentByEnrollment.GetValueOrDefault(e.Id)?.MolliePaymentId,
+            AcceptedTerms = AcceptedTermsDto.From(e.AcceptedTermsVersion, e.TermsAcceptedAt),
             IsAwaitingConfirmation = awaitingConfirmation.Contains(e.EnrollmentGroupId ?? e.Id),
             FormResponses = e.FormResponses
                 .OrderBy(r => r.FormField.Order)

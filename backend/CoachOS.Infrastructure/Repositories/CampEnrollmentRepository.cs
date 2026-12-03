@@ -105,6 +105,7 @@ public class CampEnrollmentRepository(ApplicationDbContext context) : ICampEnrol
                 .ThenInclude(r => r.CampFormField)
             .Include(e => e.Group)
             .Include(e => e.Price)
+            .Include(e => e.AcceptedTermsVersion)
             .Where(e => e.CampId == campId && e.OrganizationId == organizationId)
             .OrderByDescending(e => e.EnrolledAt)
             .ToListAsync(ct);

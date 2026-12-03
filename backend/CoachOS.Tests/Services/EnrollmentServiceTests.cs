@@ -74,6 +74,7 @@ public class EnrollmentServiceTests
             _paymentRepo.Object,
             _timeSlotPreferenceRepo.Object,
             _orgSettingsRepo.Object,
+            new Mock<IOrganizationTermsRepository>().Object,
             _emailOutboxRepository.Object,
             _priceRepo.Object,
             _scheduleAssignmentRepo.Object,
@@ -1069,6 +1070,38 @@ public class EnrollmentServiceTests
 
     // ── Setup helpers ────────────────────────────────────────────────────────
 
+    // ── Algemene voorwaarden van de organisatie ──────────────────────────────
+
+    [TestCase(null, false)]
+    [TestCase("outdated", false)]
+    [TestCase("current", true)]
+    public async Task SubmitEnrollment_GroupWithTerms_RequiresCurrentVersion_AndStampsEveryRow(string? sent, bool accepted)
+    {
+        var series = BuildActiveSeries();
+        SetupSuccessfulEnrollment(series, "leader@test.be");
+        var current = Guid.NewGuid();
+        _orgSettingsRepo
+            .Setup(r => r.GetByOrganizationReadOnlyAsync(series.OrganizationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CoachOS.Domain.Entities.OrganizationSettings { ActiveTermsVersionId = current });
+        List<Enrollment> added = [];
+        _enrollmentRepo
+            .Setup(r => r.AddAsync(It.IsAny<Enrollment>(), It.IsAny<CancellationToken>()))
+            .Callback<Enrollment, CancellationToken>((e, _) => added.Add(e));
+
+        var result = await _submitService.SubmitAsync(SeriesId, new SubmitEnrollmentRequest
+        {
+            StudentName = "Leader",
+            StudentEmail = "leader@test.be",
+            EnrollmentType = "group",
+            GroupMembers = [new() { StudentName = "Member A", StudentEmail = "a@test.be" }],
+            AcceptedTermsVersionId = sent switch { "current" => current, "outdated" => Guid.NewGuid(), _ => null },
+        });
+
+        result.IsSuccess.Should().Be(accepted);
+        added.Should().HaveCount(accepted ? 2 : 0);
+        added.Should().OnlyContain(e => e.AcceptedTermsVersionId == current && e.TermsAcceptedAt == e.EnrolledAt);
+    }
+
     private void SetupSuccessfulEnrollment(LessonSerie series, string email)
     {
         _lessonSeriesRepo
@@ -1696,6 +1729,7 @@ public class EnrollmentServiceTests
             _paymentRepo.Object,
             _timeSlotPreferenceRepo.Object,
             _orgSettingsRepo.Object,
+            new Mock<IOrganizationTermsRepository>().Object,
             _emailOutboxRepository.Object,
             _priceRepo.Object,
             _scheduleAssignmentRepo.Object,

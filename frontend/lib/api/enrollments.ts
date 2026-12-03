@@ -1,5 +1,6 @@
 import apiClient from '@/lib/api-client';
 import publicApiClient from '@/lib/public-api-client';
+import type { AcceptedTermsDto, PublicTermsDto } from './organizationTerms';
 import type { LessonDto } from './lessonSeries';
 import type { LessonSeriePriceDto } from './lessonSeriePrices';
 
@@ -23,6 +24,8 @@ export interface PublicLessonSeriesDto {
   allowGroupEnrollment: boolean;
   priceOptions: LessonSeriePriceDto[];
   lessons: LessonDto[];
+  /** Voorwaarden van de club waarmee de speler akkoord moet gaan; null = geen. */
+  terms?: PublicTermsDto | null;
 }
 
 export interface FormFieldDto {
@@ -50,6 +53,7 @@ export interface EnrollmentResponseItem {
 }
 
 export interface LessonSeriesEnrollmentDto {
+  acceptedTerms?: AcceptedTermsDto | null;
   id: string;
   studentName: string;
   studentEmail: string | null;
@@ -145,6 +149,7 @@ export interface SubmitEnrollmentRequest {
   isOpenToGrouping?: boolean;
   selectedPriceOptionId?: string;
   groupMembers?: GroupMemberRequest[];
+  acceptedTermsVersionId?: string;
 }
 
 export async function getPublicLessonSeries(id: string): Promise<PublicLessonSeriesDto> {

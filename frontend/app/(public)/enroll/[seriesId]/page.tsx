@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { OrganizationTermsAcceptance } from "@/components/forms/organization-terms";
 import { EnrollmentLegalNotice } from "@/components/forms/enrollment-legal-notice";
 import {
   CalendarDays,
@@ -181,6 +182,9 @@ export default function EnrollPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // De versie waarmee akkoord gegaan is: wijzigen de voorwaarden, dan staat het vinkje vanzelf weer uit.
+  const [acceptedTermsId, setAcceptedTermsId] = useState<string | null>(null);
+  const [showTermsError, setShowTermsError] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -281,6 +285,8 @@ export default function EnrollPage() {
   async function resetForm() {
     setSubmitted(false);
     setSubmitError(null);
+    setAcceptedTermsId(null);
+    setShowTermsError(false);
     setFirstName("");
     setLastName("");
     setEmail("");
@@ -403,6 +409,9 @@ export default function EnrollPage() {
   // ─── Validation ─────────────────────────────────────────────────────────
 
   function validate(): boolean {
+    const termsMissing = !!series?.terms && acceptedTermsId !== series.terms.versionId;
+    setShowTermsError(termsMissing);
+
     const errors: typeof baseErrors = {};
     if (!firstName.trim()) errors.firstName = "Voornaam is verplicht";
     if (!lastName.trim()) errors.lastName = "Achternaam is verplicht";
@@ -490,6 +499,7 @@ export default function EnrollPage() {
     }
 
     const isValid =
+      !termsMissing &&
       Object.keys(errors).length === 0 &&
       Object.keys(fErrors).length === 0 &&
       Object.keys(mErrors).length === 0;
@@ -545,6 +555,7 @@ export default function EnrollPage() {
         timeSlotPreferences:
           timeSlotPreferences.length > 0 ? timeSlotPreferences : undefined,
         enrollmentType,
+        acceptedTermsVersionId: acceptedTermsId ?? undefined,
         isOpenToGrouping,
         selectedPriceOptionId: selectedPriceOptionId || undefined,
         groupMembers:
@@ -560,6 +571,8 @@ export default function EnrollPage() {
       setSubmitted(true);
     } catch {
       setSubmitError(t("form_error"));
+      // Zijn de voorwaarden intussen gewijzigd, dan moet de speler de nieuwe zien.
+      getPublicLessonSeries(seriesId).then(setSeries).catch(() => {});
     } finally {
       setSubmitting(false);
     }
@@ -1452,6 +1465,15 @@ export default function EnrollPage() {
                 <p className="text-xs text-gray-400 text-center mt-3">
                   Je ontvangt een bevestiging per e-mail
                 </p>
+                {series?.terms && (
+                  <OrganizationTermsAcceptance
+                    terms={series.terms}
+                    checked={acceptedTermsId === series.terms.versionId}
+                    onChange={(checked) => setAcceptedTermsId(checked ? series.terms!.versionId : null)}
+                    isGroup={enrollmentType === "group"}
+                    showError={showTermsError}
+                  />
+                )}
                 <EnrollmentLegalNotice />
               </div>
             </form>

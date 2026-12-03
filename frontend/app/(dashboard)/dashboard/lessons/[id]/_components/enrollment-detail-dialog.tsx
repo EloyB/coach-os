@@ -290,6 +290,19 @@ export function EnrollmentDetailDialog({
                   </dd>
                 </div>
               )}
+              {enrollment.acceptedTerms && (
+                <DetailRow
+                  label={t("acceptedTerms")}
+                  value={t(enrollment.acceptedTerms.type === "link" ? "acceptedTermsLink" : "acceptedTermsText", {
+                    version: enrollment.acceptedTerms.version,
+                    url: enrollment.acceptedTerms.url ?? "",
+                    date: new Date(enrollment.acceptedTerms.acceptedAt).toLocaleString("nl-BE", {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    }),
+                  })}
+                />
+              )}
               <DetailRow
                 label={t("openToGrouping")}
                 value={enrollment.isOpenToGrouping ? t("yes") : t("no")}

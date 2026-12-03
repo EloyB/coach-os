@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using CoachOS.Application.OrganizationTerms;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Common;
 using CoachOS.Application.Enrollments.DTOs;
@@ -46,6 +47,8 @@ public class EnrollmentSubmissionService(
 
         // Deze flow is anoniem: de org-settings komen via de reeks, niet uit een JWT.
         var orgSettings = await orgSettingsRepo.GetByOrganizationReadOnlyAsync(series.OrganizationId, ct);
+        if (OrganizationTermsRules.Check(orgSettings?.ActiveTermsVersionId, request.AcceptedTermsVersionId) is { } terms)
+            return Result<Guid>.Fail(terms);
         var youthMaxAge = orgSettings?.YouthMaxAge ?? 17;
         var trainer = await TryLookupFirstTrainerAsync(series, ct);
 
@@ -63,6 +66,7 @@ public class EnrollmentSubmissionService(
                     : 0;
                 var rows = submission.BuildRows(
                     existingGroupCount, youthMaxAge, timeProvider.GetBrusselsToday(), timeProvider.GetUtcNow().UtcDateTime);
+                rows.AcceptTerms(orgSettings?.ActiveTermsVersionId);
 
                 foreach (var enrollment in rows.All)
                     await enrollmentRepo.AddAsync(enrollment, ct);
@@ -196,7 +200,7 @@ public class EnrollmentSubmissionService(
     /// </summary>
     private Result<Guid> TranslateFailure(Exception exception, Guid lessonSeriesId)
     {
-        if (IsUniqueViolation(exception))
+        if (DatabaseErrors.IsUniqueViolation(exception))
         {
             logger.LogWarning(exception, "Dubbele inschrijving voor reeks {SeriesId}", lessonSeriesId);
             return Result<Guid>.Fail(new Error(
@@ -205,20 +209,5 @@ public class EnrollmentSubmissionService(
 
         logger.LogError(exception, "Inschrijving mislukt voor reeks {SeriesId}", lessonSeriesId);
         return Result<Guid>.Fail(new Error(ErrorCodes.Unexpected, "Inschrijving mislukt. Probeer het opnieuw."));
-    }
-
-    /// <summary>
-    /// Herkent een PostgreSQL unique violation (SQLSTATE 23505) ergens in de exception-keten.
-    /// Bewust via reflectie: de Application-laag kent Npgsql noch EF Core.
-    /// </summary>
-    private static bool IsUniqueViolation(Exception exception)
-    {
-        for (var current = exception; current is not null; current = current.InnerException)
-        {
-            if (current.GetType().GetProperty("SqlState")?.GetValue(current) as string == "23505")
-                return true;
-        }
-
-        return false;
     }
 }
