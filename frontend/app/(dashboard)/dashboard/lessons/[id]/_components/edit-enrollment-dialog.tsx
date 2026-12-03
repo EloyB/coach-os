@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/forms/field-error";
 import { inputClass, btnPrimary, btnSecondary } from "@/lib/styles";
-import { updateBasicEnrollment } from "@/lib/api/enrollments";
+import { isPriceOptionLocked, updateBasicEnrollment } from "@/lib/api/enrollments";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { getLessonSeriePrices } from "@/lib/api/lessonSeriePrices";
 
@@ -50,11 +50,7 @@ export function EditEnrollmentDialog({
     queryFn: () => getLessonSeriePrices(seriesId),
   });
 
-  // Prijsoptie is vergrendeld zodra er betaald/bevestigd is of een betaling loopt.
-  const priceLocked =
-    enrollment.status === "Confirmed" ||
-    enrollment.status === "PendingPayment" ||
-    enrollment.status === "Cancelled";
+  const priceLocked = isPriceOptionLocked([enrollment]);
   const inGroup = enrollment.enrollmentGroupId !== null;
 
   const form = useForm<BasicEnrollmentFormValues>({
@@ -170,6 +166,7 @@ export function EditEnrollmentDialog({
                       .map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.label} — €{o.totalPrice}
+                          {o.isPublic ? "" : ` ${t("priceOptionHiddenSuffix")}`}
                         </option>
                       ))}
                   </select>

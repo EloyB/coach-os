@@ -111,7 +111,25 @@ export interface CreateManualEnrollmentRequest {
   studentPhone: string;
   dateOfBirth: string;
   responses?: { formFieldId: string; value: string }[];
+  selectedPriceOptionId?: string | null;
 }
+
+/**
+ * Zelfde gate als de backend: de prijsoptie ligt vast zodra een betaling loopt of geslaagd is.
+ * Geef bij een groep alle leden mee. Confirmed alleen vergrendelt niet (handmatige inschrijving).
+ */
+export function isPriceOptionLocked(
+  enrollments: Pick<LessonSeriesEnrollmentDto, "status" | "paymentStatus">[],
+): boolean {
+  return enrollments.some(
+    (e) =>
+      e.status === "PendingPayment" ||
+      e.status === "Cancelled" ||
+      e.paymentStatus === "Pending" ||
+      e.paymentStatus === "Paid",
+  );
+}
+
 export interface SaveFormFieldRequest {
   id?: string;
   label: string;

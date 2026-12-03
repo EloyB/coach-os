@@ -21,6 +21,11 @@ public class LessonSeriePriceConfiguration : IEntityTypeConfiguration<LessonSeri
             .HasPrecision(10, 2)
             .IsRequired();
 
+        // Sentinel true: zonder dit zou EF een expliciete false vervangen door de database-default.
+        builder.Property(p => p.IsPublic)
+            .HasDefaultValue(true)
+            .HasSentinel(true);
+
         builder.Property(p => p.ReusableKey)
             .HasMaxLength(120);
 

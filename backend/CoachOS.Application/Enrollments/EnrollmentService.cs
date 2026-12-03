@@ -72,6 +72,7 @@ public class EnrollmentService(
             AllowSoloEnrollment = series.AllowSoloEnrollment,
             AllowGroupEnrollment = series.AllowGroupEnrollment,
             PriceOptions = series.Prices
+                .Where(p => p.IsPublic)
                 .OrderBy(p => p.SortOrder)
                 .Select(LessonSeriePricingService.ToDto)
                 .ToList(),
@@ -262,6 +263,11 @@ public class EnrollmentService(
         if (!DateOfBirthRules.TryParse(request.DateOfBirth, out DateOnly dateOfBirth))
             return Result<Guid>.Fail(new Error(ErrorCodes.Validation, "Geboortedatum is ongeldig."));
 
+        // Ook niet-publieke opties: dit is de beheerder.
+        if (request.SelectedPriceOptionId is Guid optionId && series.Prices.All(o => o.Id != optionId))
+            return Result<Guid>.Fail(new Error(ErrorCodes.Validation,
+                "Geselecteerde prijsoptie hoort niet bij deze lessenreeks."));
+
         Error? ageError = EnrollmentAgeRules.CheckSeriesAgeLimit(series, [(request.StudentName, request.DateOfBirth)]);
         if (ageError is not null)
             return Result<Guid>.Fail(ageError);
@@ -313,6 +319,7 @@ public class EnrollmentService(
                 Status = EnrollmentStatus.Confirmed,
                 EnrolledAt = timeProvider.GetUtcNow().UtcDateTime,
                 IsOpenToGrouping = false,
+                SelectedPriceOptionId = request.SelectedPriceOptionId,
             };
             await enrollmentRepo.AddAsync(enrollment, ct);
 
@@ -577,11 +584,23 @@ public class EnrollmentService(
         // Prijsoptie: enkel behandelen wanneer ze effectief wijzigt.
         if (request.SelectedPriceOptionId != enrollment.SelectedPriceOptionId)
         {
-            // Gate: niet meer aanpasbaar zodra betaald/bevestigd of een betaling loopt.
-            if (enrollment.Status is EnrollmentStatus.Confirmed
-                or EnrollmentStatus.PendingPayment or EnrollmentStatus.Cancelled)
+            // Groep → alle leden; solo → enkel deze inschrijving.
+            List<Enrollment> affected = [enrollment];
+            if (enrollment.EnrollmentGroupId is not null)
+            {
+                Enrollment? withGroup =
+                    await enrollmentRepo.GetByIdWithGroupAsync(enrollmentId, organizationId, ct);
+                affected = withGroup?.EnrollmentGroup?.Members.ToList() ?? affected;
+            }
+
+            // Gate: vast zodra een betaling loopt of geslaagd is. Confirmed alleen is niet genoeg, want een
+            // handmatige inschrijving is meteen Confirmed en moet nog een tarief kunnen krijgen.
+            Dictionary<Guid, PaymentStatus> payments =
+                await paymentRepo.GetLatestStatusByEnrollmentIdsAsync(affected.Select(m => m.Id), ct);
+            if (enrollment.Status is EnrollmentStatus.PendingPayment or EnrollmentStatus.Cancelled
+                || payments.Values.Any(s => s is PaymentStatus.Pending or PaymentStatus.Paid))
                 return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Conflict,
-                    "De prijsoptie kan niet meer aangepast worden: deze inschrijving is al betaald, bevestigd of geannuleerd."));
+                    "De prijsoptie kan niet meer aangepast worden: er loopt al een betaling, ze is betaald of de inschrijving is geannuleerd."));
 
             // Validatie: een gekozen optie moet bij deze reeks horen (null = optie wissen, toegestaan).
             if (request.SelectedPriceOptionId is Guid optionId)
@@ -593,22 +612,10 @@ public class EnrollmentService(
                         "Geselecteerde prijsoptie hoort niet bij deze lessenreeks."));
             }
 
-            // Propagatie: groep → alle leden; solo → enkel deze inschrijving.
-            if (enrollment.EnrollmentGroupId is not null)
+            foreach (Enrollment member in affected)
             {
-                Enrollment? withGroup =
-                    await enrollmentRepo.GetByIdWithGroupAsync(enrollmentId, organizationId, ct);
-                List<Enrollment> members =
-                    withGroup?.EnrollmentGroup?.Members.ToList() ?? [enrollment];
-                foreach (Enrollment member in members)
-                {
-                    member.SelectedPriceOptionId = request.SelectedPriceOptionId;
-                    member.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
-                }
-            }
-            else
-            {
-                enrollment.SelectedPriceOptionId = request.SelectedPriceOptionId;
+                member.SelectedPriceOptionId = request.SelectedPriceOptionId;
+                member.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
             }
         }
 

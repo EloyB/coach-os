@@ -48,6 +48,7 @@ public class LessonSeriePricingService(
                 TotalPrice = p.TotalPrice,
                 SortOrder = p.SortOrder == 0 ? index : p.SortOrder,
                 ReusableKey = string.IsNullOrWhiteSpace(p.ReusableKey) ? null : p.ReusableKey.Trim(),
+                IsPublic = p.IsPublic,
             }).ToList();
 
         await prices.ReplaceForSeriesAsync(lessonSerieId, organizationId, rows, ct);
@@ -65,5 +66,6 @@ public class LessonSeriePricingService(
         TotalPrice = p.TotalPrice,
         SortOrder = p.SortOrder,
         ReusableKey = p.ReusableKey,
+        IsPublic = p.IsPublic,
     };
 }

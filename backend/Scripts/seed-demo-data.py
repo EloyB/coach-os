@@ -417,7 +417,22 @@ def create_simple_series(api: ApiClient, series_specs: list[dict],
         if sid:
             ids.append(sid)
             print(f"   Created: {spec['name']} ({len(lessons)} lessons)")
+            if spec.get("prices"):
+                add_prices_and_manual_enrollment(api, sid, spec)
     return ids
+
+
+def add_prices_and_manual_enrollment(api: ApiClient, series_id: str, spec: dict) -> None:
+    """Prijsopties (incl. een niet-publieke) en een handmatige inschrijving op zo'n optie."""
+    saved = api.put(f"/lessonseries/{series_id}/prices", {"prices": spec["prices"]}) or []
+    manual = dict(spec.get("manualEnrollment") or {})
+    label = manual.pop("priceLabel", None)
+    option_id = next((p["id"] for p in saved if p["label"] == label), None)
+    if option_id is None:
+        return
+    body = {**manual, "selectedPriceOptionId": option_id, "responses": []}
+    if api.post(f"/lessonseries/{series_id}/enrollments/manual", body) is not None:
+        print(f"   Manual enrollment on hidden price option: {manual['studentName']}")
 
 
 def simple_enrollments(api: ApiClient, students: list[dict],

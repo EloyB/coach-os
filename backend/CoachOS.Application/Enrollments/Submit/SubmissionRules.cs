@@ -22,6 +22,7 @@ internal static class SubmissionRules
         new FormResponsesRule(),
         new MemberFormResponsesRule(),
         new EnrollmentModeRule(),
+        new PriceOptionRule(),
         new AgeLimitRule(),
         new MinimumAvailableSlotsRule(),
     ];
@@ -79,6 +80,16 @@ internal sealed class EnrollmentModeRule : ISubmissionRule
             return new Error(ErrorCodes.Validation, "Solo inschrijven is niet mogelijk voor deze lessenreeks.");
         return null;
     }
+}
+
+/// <summary>Een gekozen prijsoptie is er een van deze reeks en is publiek.</summary>
+internal sealed class PriceOptionRule : ISubmissionRule
+{
+    public Error? Check(Submission submission)
+        => submission.Request.SelectedPriceOptionId is Guid id
+           && !submission.Series.Prices.Any(p => p.Id == id && p.IsPublic)
+            ? new Error(ErrorCodes.Validation, "Geselecteerde prijsoptie is niet geldig voor deze lessenreeks.")
+            : null;
 }
 
 /// <summary>Elke deelnemer valt op de startdatum binnen de leeftijdsgrens van de reeks.</summary>

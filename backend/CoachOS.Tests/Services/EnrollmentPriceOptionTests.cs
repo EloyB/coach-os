@@ -47,6 +47,10 @@ public class EnrollmentPriceOptionTests
             .Setup(r => r.GetLatestByEnrollmentIdsAsync(
                 It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<Guid, Payment>());
+        _paymentRepo
+            .Setup(r => r.GetLatestStatusByEnrollmentIdsAsync(
+                It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, PaymentStatus>());
         _timeSlotPreferenceRepo = new Mock<ITimeSlotPreferenceRepository>();
         _orgSettingsRepo = new Mock<IOrganizationSettingsRepository>();
         _emailOutboxRepository = new Mock<IEmailOutboxRepository>();
@@ -130,9 +134,28 @@ public class EnrollmentPriceOptionTests
     }
 
     [Test]
-    public async Task Confirmed_ChangeOption_ReturnsConflict()
+    public async Task Confirmed_WithoutPayment_ChangeOption_Persists()
+    {
+        // Handmatige inschrijving: meteen Confirmed, nog niets te betalen aangemaakt.
+        Enrollment e = SoloEnrollment(EnrollmentStatus.Confirmed, null);
+        _enrollmentRepo.Setup(r => r.GetByIdAsync(e.Id, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
+
+        Result<LessonSerieEnrollmentDto> result =
+            await _service.UpdateBasicEnrollmentAsync(SeriesId, e.Id, OrgId, Request(OptionB), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        e.SelectedPriceOptionId.Should().Be(OptionB);
+    }
+
+    [TestCase(PaymentStatus.Paid)]
+    [TestCase(PaymentStatus.Pending)]
+    public async Task Confirmed_WithPayment_ChangeOption_ReturnsConflict(PaymentStatus payment)
     {
         Enrollment e = SoloEnrollment(EnrollmentStatus.Confirmed, OptionA);
+        _paymentRepo
+            .Setup(r => r.GetLatestStatusByEnrollmentIdsAsync(
+                It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, PaymentStatus> { [e.Id] = payment });
         _enrollmentRepo.Setup(r => r.GetByIdAsync(e.Id, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
 
         Result<LessonSerieEnrollmentDto> result =

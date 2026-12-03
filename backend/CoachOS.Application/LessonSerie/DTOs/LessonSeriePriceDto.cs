@@ -8,6 +8,7 @@ public record LessonSeriePriceDto
     public decimal TotalPrice { get; init; }
     public int SortOrder { get; init; }
     public string? ReusableKey { get; init; }
+    public bool IsPublic { get; init; } = true;
 }
 
 public record LessonSeriePriceRequest
@@ -17,6 +18,7 @@ public record LessonSeriePriceRequest
     public decimal TotalPrice { get; init; }
     public int SortOrder { get; init; }
     public string? ReusableKey { get; init; }
+    public bool IsPublic { get; init; } = true;
 }
 
 /// <summary>
