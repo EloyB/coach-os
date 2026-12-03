@@ -26,6 +26,16 @@ updates:
     groups:
       backend-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # Enkel LTS: pakketten die de .NET-versie volgen blijven op 10 tot .NET 12.
+      - dependency-name: "Microsoft.Extensions.*"
+        versions: [">= 11, < 12", ">= 13, < 14"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        versions: [">= 11, < 12", ">= 13, < 14"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        versions: [">= 11, < 12", ">= 13, < 14"]
+      - dependency-name: Npgsql.EntityFrameworkCore.PostgreSQL
+        versions: [">= 11, < 12", ">= 13, < 14"]
     labels: [dependencies, backend]
 
   - package-ecosystem: bun
@@ -41,9 +51,9 @@ updates:
       frontend-minor-patch:
         update-types: [minor, patch]
     ignore:
-      # @types/node volgt de Node-versie in Docker (24); mee omhoog bij de volgende LTS (26).
+      # @types/node volgt de Node-versie in Docker (26); mee omhoog bij de volgende LTS (28).
       - dependency-name: "@types/node"
-        versions: [">= 25"]
+        versions: [">= 27"]
       # TS 7 wacht op typescript-eslint (geen JS-API in TS 7.0), zie #327.
       - dependency-name: typescript
         versions: [">= 7"]
@@ -62,9 +72,9 @@ updates:
       website-minor-patch:
         update-types: [minor, patch]
     ignore:
-      # @types/node volgt de Node-versie in Docker (24); mee omhoog bij de volgende LTS (26).
+      # @types/node volgt de Node-versie in Docker (26); mee omhoog bij de volgende LTS (28).
       - dependency-name: "@types/node"
-        versions: [">= 25"]
+        versions: [">= 27"]
       # TS 7 wacht op typescript-eslint (geen JS-API in TS 7.0), zie #327.
       - dependency-name: typescript
         versions: [">= 7"]
@@ -82,7 +92,7 @@ updates:
       base-images:
         patterns: ["*"]
     ignore:
-      # Enkel LTS: .NET 10 -> 12, Node 24 -> 26.
+      # Enkel LTS: .NET 10 -> 12, Node 26 -> 28.
       - dependency-name: dotnet/sdk
         versions: [">= 11, < 12", ">= 13, < 14"]
       - dependency-name: dotnet/aspnet
