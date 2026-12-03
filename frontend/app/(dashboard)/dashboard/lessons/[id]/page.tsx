@@ -68,7 +68,7 @@ import { useTranslations } from "next-intl";
 import { getAuthUser } from "@/lib/auth";
 import { useClientValue } from "@/lib/hooks/use-client-value";
 import { FieldError } from "@/components/forms/field-error";
-import { RichTextEditor, RichTextView } from "@/components/forms/rich-text-editor";
+import { RichTextEditor, RichTextView, toRichHtml } from "@/components/forms/rich-text-editor";
 import { FormPrivacyWarning } from "@/components/forms/form-privacy-warning";
 import { DatePicker } from "@/components/ui/date-picker";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -87,7 +87,7 @@ import { EnrollmentsSection } from "./_components/enrollments-table";
 const editSchema = z
   .object({
     name: z.string().min(1, "Naam is verplicht").max(200),
-    description: z.string().max(5000, "De omschrijving is te lang").optional(),
+    description: z.string().max(20000, "De omschrijving is te lang").optional(),
     tennisClubId: z.string().min(1, "Tennisclub is verplicht"),
     price: z.number().min(0),
     registrationDeadline: z.string().optional(),
@@ -196,14 +196,14 @@ function EditSeriesForm({
         </div>
         <div>
           <span className="block text-xs font-medium text-gray-600 mb-1">
-            Omschrijving
+            {t("description")}
           </span>
           <Controller
             control={control}
             name="description"
             render={({ field }) => (
               <RichTextEditor
-                initialValue={field.value ?? ""}
+                initialValue={toRichHtml(field.value ?? "")}
                 onChange={field.onChange}
                 label={t("description")}
               />
@@ -1850,7 +1850,7 @@ export default function LessonSeriesDetailPage({
                 </div>
                 {series.description && (
                   <div className="mb-3">
-                    <RichTextView html={series.description} />
+                    <RichTextView html={toRichHtml(series.description)} />
                   </div>
                 )}
 

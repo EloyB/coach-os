@@ -16,8 +16,9 @@ public class CreateLessonSerieRequestValidator : AbstractValidator<CreateLessonS
             .MaximumLength(100).WithMessage("Naam mag maximaal 100 karakters zijn.")
             .Must(InputSanitizer.IsFreeOfHtml).WithMessage("Naam mag geen HTML of scripttekens bevatten.");
 
+        // Ruime grens op de ruwe invoer; de echte limiet geldt na het saneren (LessonSerieService).
         RuleFor(x => x.Description)
-            .MaximumLength(5000).WithMessage("De omschrijving is te lang.");
+            .MaximumLength(20_000).WithMessage("De omschrijving is te lang.");
 
         RuleFor(x => x.Level)
             .InclusiveBetween(1, 5).WithMessage("Niveau moet tussen 1 en 5 liggen.")

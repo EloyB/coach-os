@@ -24,9 +24,12 @@ const extensions = (openLinks: boolean) => [
 const proseCls =
   "text-sm leading-relaxed text-gray-700 break-words [&_p]:mb-2 [&_p]:min-h-[1em] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_a]:text-tennis-green focus:outline-none";
 
-/** Platte tekst van vóór de editor wordt per regel een alinea; zelfde regel als LessonSerieService. */
-function toRichHtml(text: string) {
-  if (!text || /^\s*<(p|ul|ol)\b/.test(text)) return text;
+/**
+ * Voor lesreeks-omschrijvingen: platte tekst van vóór de editor wordt per regel een alinea.
+ * Zelfde regel als LessonSerieService.
+ */
+export function toRichHtml(text: string) {
+  if (!text || /<(p|br|strong|em|ul|ol|li|a)\b[^>]*>/i.test(text)) return text;
   return text
     .split(/\r?\n/)
     .map((line) => `<p>${line.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`)
@@ -41,7 +44,7 @@ export function RichTextView({ html }: { html: string }) {
   const editor = useEditor(
     {
       extensions: extensions(false),
-      content: toRichHtml(html),
+      content: html,
       editable: false,
       immediatelyRender: false,
       // Tiptap zet standaard role="textbox", ook op alleen-lezen tekst.
@@ -63,7 +66,7 @@ export function RichTextEditor({
 }) {
   const editor = useEditor({
     extensions: extensions(false),
-    content: toRichHtml(initialValue),
+    content: initialValue,
     immediatelyRender: false,
     editorProps: {
       attributes: { class: `${proseCls} min-h-40 px-3 py-2`, "aria-label": label, role: "textbox" },

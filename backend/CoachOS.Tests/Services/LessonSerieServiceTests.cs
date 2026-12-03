@@ -520,6 +520,8 @@ public class LessonSerieServiceTests
     [TestCase("<p>ok</p><script>alert(1)</script>", "<p>ok</p>")]
     [TestCase("A & B\nC", "<p>A &amp; B</p><p>C</p>")]
     [TestCase("  ", null)]
+    [TestCase("<p>   </p><p></p>", null)]
+    [TestCase("<strong>Let op</strong>: tekst", "<strong>Let op</strong>: tekst")]
     public async Task UpdateAsync_StoresSanitizedDescription(string input, string? expected)
     {
         var series = BuildSeries();

@@ -42,13 +42,14 @@ public class LessonSerieService(
 
         // Platte tekst (API-clients, oude omschrijvingen die ongewijzigd terugkomen) wordt eerst HTML,
         // anders zou de sanitizer "&" als "&amp;" bewaren in iets wat de frontend als platte tekst toont.
-        var html = Regex.IsMatch(description, @"^\s*<(p|ul|ol)\b")
+        var html = Regex.IsMatch(description, @"<(p|br|strong|em|ul|ol|li|a)\b[^>]*>", RegexOptions.IgnoreCase)
             ? description
             : string.Concat(description.ReplaceLineEndings("\n").Split('\n')
                 .Select(line => $"<p>{WebUtility.HtmlEncode(line)}</p>"));
 
         var clean = sanitizer.Sanitize(html).Trim();
-        return clean.Length == 0 ? null : clean;
+        // Lege alinea's of enkel spaties tellen niet als omschrijving.
+        return string.IsNullOrWhiteSpace(Regex.Replace(clean, "<[^>]*>|&nbsp;", " ")) ? null : clean;
     }
 
     public async Task<Result<List<LessonSerieDto>>> GetAllAsync(
