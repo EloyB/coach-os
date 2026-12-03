@@ -69,7 +69,7 @@ test.describe("Live UI — lessenreeks detailpagina", () => {
     await expect(dialog).toBeVisible();
 
     // De labels hebben geen htmlFor-koppeling, dus via input-locators binnen de dialog.
-    await dialog.locator('input:not([type="number"])').fill("Jeugdtarief");
+    await dialog.locator('input:not([type="number"]):not([type="checkbox"])').fill("Jeugdtarief");
     await dialog.locator('input[type="number"]').fill("95");
     await dialog.locator("textarea").fill("Tot en met 17 jaar");
     await dialog.getByRole("button", { name: "Toevoegen", exact: true }).click();
