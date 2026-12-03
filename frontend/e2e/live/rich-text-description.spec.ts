@@ -183,6 +183,12 @@ test("opgemaakte omschrijving en prijsuitleg bij een kamp", async ({ page, reque
   await expectTyped(page.locator(".ProseMirror").first());
   await shot(page, "9-kamp-detailpagina");
 
+  // De prijstegel is een knop: daar staat de uitleg als platte tekst.
+  const tile = page.getByRole("button", { name: /Halve dag/ });
+  await expect(tile).toContainText("Meebrengen: racket Sportschoenen");
+  await tile.scrollIntoViewIfNeeded();
+  await shot(tile, "11-kamp-prijstegel");
+
   await gotoPublic(page, `/camp/${id}`);
   await expectTyped(page.locator(".ProseMirror").first());
   await expectTyped(page.locator("li").filter({ hasText: "Halve dag" }));
