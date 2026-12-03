@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DescriptionEditor } from "@/components/forms/rich-text-editor";
 
 type PriceDraft = {
   id: string;
@@ -244,11 +245,11 @@ export function PriceMatrixSection({
                   {/* Regel 2 — beschrijving over de volle breedte */}
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">Beschrijving</label>
-                    <textarea
-                      className={inputClass + " min-h-16"}
-                      value={option.description}
-                      placeholder="Optioneel — voor wie of wanneer geldt dit tarief?"
-                      onChange={(e) => update(option.id, { description: e.target.value })}
+                    <DescriptionEditor
+                      compact
+                      initialValue={option.description}
+                      label="Beschrijving"
+                      onChange={(description) => update(option.id, { description })}
                     />
                   </div>
                 </div>
@@ -316,11 +317,11 @@ export function PriceMatrixSection({
               <label className="mb-1 block text-xs font-medium text-gray-600">
                 Beschrijving
               </label>
-              <textarea
-                className={inputClass + " min-h-16"}
-                value={newDescription}
-                placeholder="Optioneel — voor wie of wanneer geldt dit tarief?"
-                onChange={(e) => setNewDescription(e.target.value)}
+              <DescriptionEditor
+                compact
+                initialValue={newDescription}
+                label="Beschrijving"
+                onChange={setNewDescription}
               />
             </div>
           </div>

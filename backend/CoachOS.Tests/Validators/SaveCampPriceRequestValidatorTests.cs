@@ -28,7 +28,7 @@ public class SaveCampPriceRequestValidatorTests
 
     [Test]
     public void Validate_TooLongDescription_Fails()
-        => _validator.Validate(new SaveCampPriceRequest(null, "Leden", new string('x', 501), 5m)).IsValid.Should().BeFalse();
+        => _validator.Validate(new SaveCampPriceRequest(null, "Leden", new string('x', 8001), 5m)).IsValid.Should().BeFalse();
 
     [Test]
     public void CreateCampValidator_TooManyOptions_Fails()

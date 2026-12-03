@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text.RegularExpressions;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Common;
 using CoachOS.Application.LessonSerie.DTOs;
@@ -29,29 +27,6 @@ public class LessonSerieService(
     IRichTextSanitizer sanitizer,
     ILogger<LessonSerieService> logger) : ILessonSerieService
 {
-    // Gelijk aan de kolomlengte in LessonSerieConfiguration.
-    private const int MaxDescriptionLength = 5000;
-
-    private static readonly Error DescriptionTooLong =
-        new(ErrorCodes.Validation, "De omschrijving is te lang.");
-
-    private string? CleanDescription(string? description)
-    {
-        if (string.IsNullOrWhiteSpace(description))
-            return null;
-
-        // Platte tekst (API-clients, oude omschrijvingen die ongewijzigd terugkomen) wordt eerst HTML,
-        // anders zou de sanitizer "&" als "&amp;" bewaren in iets wat de frontend als platte tekst toont.
-        var html = Regex.IsMatch(description, @"<(p|br|strong|em|ul|ol|li|a)\b[^>]*>", RegexOptions.IgnoreCase)
-            ? description
-            : string.Concat(description.ReplaceLineEndings("\n").Split('\n')
-                .Select(line => $"<p>{WebUtility.HtmlEncode(line)}</p>"));
-
-        var clean = sanitizer.Sanitize(html).Trim();
-        // Lege alinea's of enkel spaties tellen niet als omschrijving.
-        return string.IsNullOrWhiteSpace(Regex.Replace(clean, "<[^>]*>|&nbsp;", " ")) ? null : clean;
-    }
-
     public async Task<Result<List<LessonSerieDto>>> GetAllAsync(
         Guid organizationId, Guid? trainerId, IReadOnlyList<Guid> headTrainerClubIds, CancellationToken ct = default)
     {
@@ -163,9 +138,9 @@ public class LessonSerieService(
                 $"Dubbele tijdsloten in weekindeling: {dupSlots}. Verwijder de duplicaten."));
         }
 
-        var description = CleanDescription(request.Description);
-        if (description?.Length > MaxDescriptionLength)
-            return Result<Guid>.Fail(DescriptionTooLong);
+        var description = sanitizer.CleanDescription(request.Description);
+        if (description?.Length > RichTextDescription.MaxLength)
+            return Result<Guid>.Fail(RichTextDescription.TooLong);
 
         Domain.Entities.LessonSerie series = mapper.ToLessonSerie(request, organizationId);
         series.Description = description;
@@ -236,9 +211,9 @@ public class LessonSerieService(
             return Result<LessonSerieDto>.Fail(new Error(ErrorCodes.Validation,
                 "Het minimum aantal beschikbare tijdvakken mag niet hoger zijn dan het aantal tijdvakken van de reeks."));
 
-        var description = CleanDescription(request.Description);
-        if (description?.Length > MaxDescriptionLength)
-            return Result<LessonSerieDto>.Fail(DescriptionTooLong);
+        var description = sanitizer.CleanDescription(request.Description);
+        if (description?.Length > RichTextDescription.MaxLength)
+            return Result<LessonSerieDto>.Fail(RichTextDescription.TooLong);
 
         series.Name = request.Name;
         series.Description = description;

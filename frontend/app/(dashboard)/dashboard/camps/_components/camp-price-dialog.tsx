@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { campPricesSchema } from "../new/_components/camp-prices-editor";
 import type { CampPriceDraft } from "../new/_types";
@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DescriptionEditor } from "@/components/forms/rich-text-editor";
 
 const priceSchema = campPricesSchema.element;
 
@@ -44,6 +45,7 @@ export function CampPriceDialog({
   const t = useTranslations("camps");
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
@@ -105,12 +107,18 @@ export function CampPriceDialog({
             <label className="block text-sm font-medium text-gray-700 mb-1.5">
               {t("priceOptionDescription")}
             </label>
-            <input
-              {...register("description")}
-              type="text"
-              maxLength={500}
-              placeholder={t("priceOptionDescriptionPlaceholder")}
-              className={inputClass}
+            <Controller
+              control={control}
+              name="description"
+              render={({ field }) => (
+                // initialValue uit `price`: de dialoog mount opnieuw bij elke opening, vóór reset().
+                <DescriptionEditor
+                  compact
+                  initialValue={price?.description ?? ""}
+                  onChange={field.onChange}
+                  label={t("priceOptionDescription")}
+                />
+              )}
             />
             <FieldError message={errors.description?.message} />
           </div>

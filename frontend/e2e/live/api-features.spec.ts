@@ -350,7 +350,7 @@ test.describe("Live API — prijsopties", () => {
     expect(prices.map((p) => p.label)).toEqual(["Standaardtarief", "Jeugd", "Duo"]);
     const standard = prices.find((p) => p.label === "Standaardtarief");
     expect(standard?.totalPrice).toBe(480);
-    expect(standard?.description).toBe("Volwassenen");
+    expect(standard?.description).toBe("<p>Volwassenen</p>");
     expect(prices.find((p) => p.label === "Jeugd")?.totalPrice).toBe(360);
   });
 

@@ -68,7 +68,7 @@ import { useTranslations } from "next-intl";
 import { getAuthUser } from "@/lib/auth";
 import { useClientValue } from "@/lib/hooks/use-client-value";
 import { FieldError } from "@/components/forms/field-error";
-import { RichTextEditor, RichTextView, toRichHtml } from "@/components/forms/rich-text-editor";
+import { DescriptionEditor, DescriptionView } from "@/components/forms/rich-text-editor";
 import { FormPrivacyWarning } from "@/components/forms/form-privacy-warning";
 import { DatePicker } from "@/components/ui/date-picker";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -202,10 +202,9 @@ function EditSeriesForm({
             control={control}
             name="description"
             render={({ field }) => (
-              <RichTextEditor
-                initialValue={toRichHtml(field.value ?? "")}
-                // Tiptap zet na een lijst een lege alinea; die hoort niet in de omschrijving.
-                onChange={(html) => field.onChange(html.replace(/(<p><\/p>)+$/, ""))}
+              <DescriptionEditor
+                initialValue={field.value ?? ""}
+                onChange={field.onChange}
                 label={t("description")}
               />
             )}
@@ -1851,7 +1850,7 @@ export default function LessonSeriesDetailPage({
                 </div>
                 {series.description && (
                   <div className="mb-3">
-                    <RichTextView html={toRichHtml(series.description)} />
+                    <DescriptionView text={series.description} />
                   </div>
                 )}
 

@@ -21,14 +21,16 @@ const extensions = (openLinks: boolean) => [
   }),
 ];
 
-const proseCls =
-  "text-sm leading-relaxed text-gray-700 break-words [&_p]:mb-2 [&_p]:min-h-[1em] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_a]:text-tennis-green focus:outline-none";
+const proseBase =
+  "leading-relaxed break-words [&_p]:mb-2 [&_p]:min-h-[1em] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_a]:text-tennis-green focus:outline-none";
+const proseCls = `text-sm text-gray-700 ${proseBase}`;
+const compactCls = `text-xs text-gray-500 [&_p:last-child]:mb-0 ${proseBase}`;
 
 /**
- * Voor lesreeks-omschrijvingen: platte tekst van vóór de editor wordt per regel een alinea.
- * Zelfde regel als LessonSerieService.
+ * Voor omschrijvingen: platte tekst van vóór de editor wordt per regel een alinea.
+ * Zelfde regel als RichTextDescription in de backend.
  */
-export function toRichHtml(text: string) {
+function toRichHtml(text: string) {
   if (!text || /<(p|br|strong|em|ul|ol|li|a)\b[^>]*>/i.test(text)) return text;
   return text
     .split(/\r?\n/)
@@ -36,11 +38,38 @@ export function toRichHtml(text: string) {
     .join("");
 }
 
+/** Omschrijving van een reeks, kamp of prijsoptie; ook oude platte tekst. */
+export function DescriptionView({ text, compact }: { text: string; compact?: boolean }) {
+  return <RichTextView html={toRichHtml(text)} compact={compact} />;
+}
+
+export function DescriptionEditor({
+  initialValue,
+  onChange,
+  label,
+  compact,
+}: {
+  initialValue: string;
+  onChange: (html: string) => void;
+  label: string;
+  compact?: boolean;
+}) {
+  return (
+    <RichTextEditor
+      initialValue={toRichHtml(initialValue)}
+      // Tiptap zet na een lijst een lege alinea; die hoort niet in de omschrijving.
+      onChange={(html) => onChange(html.replace(/(<p><\/p>)+$/, ""))}
+      label={label}
+      compact={compact}
+    />
+  );
+}
+
 /**
  * Toont opgemaakte tekst. Loopt bewust via Tiptap en niet via dangerouslySetInnerHTML:
  * wat niet in het schema past (scripts, event handlers) wordt niet gerenderd.
  */
-export function RichTextView({ html }: { html: string }) {
+export function RichTextView({ html, compact }: { html: string; compact?: boolean }) {
   const editor = useEditor(
     {
       extensions: extensions(false),
@@ -48,7 +77,7 @@ export function RichTextView({ html }: { html: string }) {
       editable: false,
       immediatelyRender: false,
       // Tiptap zet standaard role="textbox", ook op alleen-lezen tekst.
-      editorProps: { attributes: { class: proseCls, role: "presentation" } },
+      editorProps: { attributes: { class: compact ? compactCls : proseCls, role: "presentation" } },
     },
     [html],
   );
@@ -59,17 +88,19 @@ export function RichTextEditor({
   initialValue,
   onChange,
   label,
+  compact,
 }: {
   initialValue: string;
   onChange: (html: string) => void;
   label: string;
+  compact?: boolean;
 }) {
   const editor = useEditor({
     extensions: extensions(false),
     content: initialValue,
     immediatelyRender: false,
     editorProps: {
-      attributes: { class: `${proseCls} min-h-40 px-3 py-2`, "aria-label": label, role: "textbox" },
+      attributes: { class: `${proseCls} ${compact ? "min-h-16" : "min-h-40"} px-3 py-2`, "aria-label": label, role: "textbox" },
     },
     onUpdate: ({ editor }) => onChange(editor.isEmpty ? "" : editor.getHTML()),
   });

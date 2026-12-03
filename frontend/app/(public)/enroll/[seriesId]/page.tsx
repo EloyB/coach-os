@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { OrganizationTermsAcceptance } from "@/components/forms/organization-terms";
-import { RichTextView, toRichHtml } from "@/components/forms/rich-text-editor";
+import { DescriptionView } from "@/components/forms/rich-text-editor";
 import { EnrollmentLegalNotice } from "@/components/forms/enrollment-legal-notice";
 import {
   CalendarDays,
@@ -791,7 +791,7 @@ export default function EnrollPage() {
           <h1 className="text-2xl font-bold text-gray-900 mb-2">{series.name}</h1>
           {series.description && (
             <div className="mb-4">
-              <RichTextView html={toRichHtml(series.description)} />
+              <DescriptionView text={series.description} />
             </div>
           )}
 
@@ -874,7 +874,11 @@ export default function EnrollPage() {
                             <span className="text-sm font-medium text-gray-800">{option.label}</span>
                             <span className="text-sm font-semibold text-tennis-green whitespace-nowrap">{formatPriceOption(option)}</span>
                           </div>
-                          {option.description && <p className="text-xs text-gray-500 mt-1">{option.description}</p>}
+                          {option.description && (
+                            <div className="mt-1">
+                              <DescriptionView text={option.description} compact />
+                            </div>
+                          )}
                         </div>
                       </div>
                     </label>
