@@ -22,6 +22,7 @@ public class CampEnrollmentServiceTests
     private Mock<ICampRepository> _camps = null!;
     private Mock<ICampEnrollmentRepository> _enrollments = null!;
     private Mock<ICampEnrollmentFormRepository> _forms = null!;
+    private Mock<IOrganizationSettingsRepository> _orgSettings = null!;
     private Mock<IPaymentService> _payments = null!;
     private Mock<IPaymentRepository> _paymentRepo = null!;
     private Mock<IMollieConnectService> _mollieConnect = null!;
@@ -39,6 +40,7 @@ public class CampEnrollmentServiceTests
         _camps = new Mock<ICampRepository>();
         _enrollments = new Mock<ICampEnrollmentRepository>();
         _forms = new Mock<ICampEnrollmentFormRepository>();
+        _orgSettings = new Mock<IOrganizationSettingsRepository>();
         _payments = new Mock<IPaymentService>();
         _paymentRepo = new Mock<IPaymentRepository>();
         _mollieConnect = new Mock<IMollieConnectService>();
@@ -46,6 +48,7 @@ public class CampEnrollmentServiceTests
         _mailOrganization = new Mock<IEmailOrganizationContext>();
         _unitOfWork = new Mock<IUnitOfWork>();
         _sut = new CampEnrollmentService(_camps.Object, _enrollments.Object, _forms.Object,
+            _orgSettings.Object, new Mock<IOrganizationTermsRepository>().Object,
             _payments.Object, _paymentRepo.Object,
             _unitOfWork.Object, _mollieConnect.Object, _email.Object, _mailOrganization.Object,
             NullLogger<CampEnrollmentService>.Instance);
@@ -69,6 +72,54 @@ public class CampEnrollmentServiceTests
         _forms.Setup(r => r.GetByCampIdReadOnlyAsync(_campId, It.IsAny<CancellationToken>())).ReturnsAsync((CampEnrollmentForm?)null);
         _enrollments.Setup(r => r.CountActiveByCampAsync(_campId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
         _enrollments.Setup(r => r.IsDuplicateAsync(_campId, "emma@example.com", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+    }
+
+    // ── Algemene voorwaarden van de organisatie ──────────────────────────────
+
+    private Guid ActiveTerms()
+    {
+        Guid versionId = Guid.NewGuid();
+        _orgSettings.Setup(r => r.GetByOrganizationReadOnlyAsync(_orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CoachOS.Domain.Entities.OrganizationSettings
+            {
+                OrganizationId = _orgId, ActiveTermsVersionId = versionId,
+            });
+        return versionId;
+    }
+
+    [TestCase(false, ErrorCodes.Validation)]
+    [TestCase(true, ErrorCodes.Conflict)]
+    public async Task Submit_WithTerms_RefusesMissingOrOutdatedVersion(bool outdated, string errorCode)
+    {
+        Happy(0m);
+        ActiveTerms();
+
+        var result = await _sut.SubmitAsync(
+            _campId, Req() with { AcceptedTermsVersionId = outdated ? Guid.NewGuid() : null });
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors[0].Code.Should().Be(errorCode);
+        _enrollments.Verify(r => r.AddAsync(It.IsAny<CampEnrollment>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Submit_GroupWithTerms_StoresVersionAndTimeOnEveryRow()
+    {
+        Happy(0m);
+        Guid versionId = ActiveTerms();
+        List<CampEnrollment> added = [];
+        _enrollments.Setup(r => r.AddAsync(It.IsAny<CampEnrollment>(), It.IsAny<CancellationToken>()))
+            .Callback<CampEnrollment, CancellationToken>((e, _) => added.Add(e));
+
+        var result = await _sut.SubmitAsync(_campId, Req() with
+        {
+            AcceptedTermsVersionId = versionId,
+            EnrollmentType = "group",
+            GroupMembers = [new CampGroupMemberDto { ParticipantName = "Noor", ParticipantEmail = "noor@example.com" }],
+        });
+
+        result.IsSuccess.Should().BeTrue();
+        added.Should().HaveCount(2).And.OnlyContain(e => e.AcceptedTermsVersionId == versionId && e.TermsAcceptedAt != null);
     }
 
     [Test]

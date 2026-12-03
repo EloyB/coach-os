@@ -202,6 +202,21 @@ public class OrganizationOffboardingPostgresTests
         });
         await db.SaveChangesAsync();
         await SeedActivityAsync(db, org.Id, sharedTrainer.Id);
+
+        // Algemene voorwaarden die door settings én inschrijvingen gerefereerd worden: de wisvolgorde moet kloppen.
+        OrganizationTermsVersion terms = new()
+        {
+            Id = Guid.NewGuid(), OrganizationId = org.Id, Version = 1, Type = OrganizationTermsType.Text,
+            Content = "<p>Reglement</p>", CreatedByUserId = admin.Id
+        };
+        db.OrganizationTermsVersions.Add(terms);
+        await db.SaveChangesAsync();
+        await db.OrganizationSettings.Where(x => x.OrganizationId == org.Id)
+            .ExecuteUpdateAsync(x => x.SetProperty(s => s.ActiveTermsVersionId, terms.Id));
+        await db.Enrollments.Where(x => x.OrganizationId == org.Id)
+            .ExecuteUpdateAsync(x => x.SetProperty(e => e.AcceptedTermsVersionId, terms.Id));
+        await db.CampEnrollments.Where(x => x.OrganizationId == org.Id)
+            .ExecuteUpdateAsync(x => x.SetProperty(e => e.AcceptedTermsVersionId, terms.Id));
         db.ChangeTracker.Clear();
         return new SeededOrg(org.Id, admin.Id);
     }

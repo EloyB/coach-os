@@ -262,6 +262,9 @@ namespace CoachOS.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AcceptedTermsVersionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("ActiveSince")
                         .HasColumnType("timestamp with time zone");
 
@@ -310,10 +313,15 @@ namespace CoachOS.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("TermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AcceptedTermsVersionId");
 
                     b.HasIndex("CampEnrollmentGroupId");
 
@@ -578,6 +586,9 @@ namespace CoachOS.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AcceptedTermsVersionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("ActiveSince")
                         .HasColumnType("timestamp with time zone");
 
@@ -644,10 +655,15 @@ namespace CoachOS.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<DateTime?>("TermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AcceptedTermsVersionId");
 
                     b.HasIndex("ContactEmail");
 
@@ -1361,6 +1377,9 @@ namespace CoachOS.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ActiveTermsVersionId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("AdminsActAsTrainers")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1409,10 +1428,51 @@ namespace CoachOS.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ActiveTermsVersionId");
+
                     b.HasIndex("OrganizationId")
                         .IsUnique();
 
                     b.ToTable("OrganizationSettings");
+                });
+
+            modelBuilder.Entity("CoachOS.Domain.Entities.OrganizationTermsVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("OrganizationTermsVersions");
                 });
 
             modelBuilder.Entity("CoachOS.Domain.Entities.Payment", b =>
@@ -2497,6 +2557,11 @@ namespace CoachOS.Infrastructure.Migrations
 
             modelBuilder.Entity("CoachOS.Domain.Entities.CampEnrollment", b =>
                 {
+                    b.HasOne("CoachOS.Domain.Entities.OrganizationTermsVersion", "AcceptedTermsVersion")
+                        .WithMany()
+                        .HasForeignKey("AcceptedTermsVersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CoachOS.Domain.Entities.CampEnrollmentGroup", "Group")
                         .WithMany("Members")
                         .HasForeignKey("CampEnrollmentGroupId")
@@ -2512,6 +2577,8 @@ namespace CoachOS.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("CampPriceId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AcceptedTermsVersion");
 
                     b.Navigation("Camp");
 
@@ -2601,6 +2668,11 @@ namespace CoachOS.Infrastructure.Migrations
 
             modelBuilder.Entity("CoachOS.Domain.Entities.Enrollment", b =>
                 {
+                    b.HasOne("CoachOS.Domain.Entities.OrganizationTermsVersion", "AcceptedTermsVersion")
+                        .WithMany()
+                        .HasForeignKey("AcceptedTermsVersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CoachOS.Domain.Entities.EnrollmentGroup", "EnrollmentGroup")
                         .WithMany("Members")
                         .HasForeignKey("EnrollmentGroupId")
@@ -2621,6 +2693,8 @@ namespace CoachOS.Infrastructure.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AcceptedTermsVersion");
 
                     b.Navigation("EnrollmentGroup");
 
@@ -2838,9 +2912,25 @@ namespace CoachOS.Infrastructure.Migrations
 
             modelBuilder.Entity("CoachOS.Domain.Entities.OrganizationSettings", b =>
                 {
+                    b.HasOne("CoachOS.Domain.Entities.OrganizationTermsVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ActiveTermsVersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CoachOS.Domain.Entities.Organization", "Organization")
                         .WithOne("Settings")
                         .HasForeignKey("CoachOS.Domain.Entities.OrganizationSettings", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("CoachOS.Domain.Entities.OrganizationTermsVersion", b =>
+                {
+                    b.HasOne("CoachOS.Domain.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

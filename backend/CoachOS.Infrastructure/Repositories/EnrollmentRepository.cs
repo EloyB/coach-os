@@ -55,6 +55,7 @@ public class EnrollmentRepository(ApplicationDbContext context) : IEnrollmentRep
             .AsNoTracking()
             .Include(e => e.FormResponses)
                 .ThenInclude(r => r.FormField)
+            .Include(e => e.AcceptedTermsVersion)
             .Where(e => e.LessonSerieId == lessonSeriesId && e.OrganizationId == organizationId)
             .OrderByDescending(e => e.EnrolledAt)
             .ToListAsync(ct);

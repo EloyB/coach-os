@@ -180,6 +180,19 @@ export function CampEnrollmentDetailDialog({
                 "nl-BE",
               )}
             />
+            {enrollment.acceptedTerms && (
+              <DetailRow
+                label={t("acceptedTerms")}
+                value={t(enrollment.acceptedTerms.type === "link" ? "acceptedTermsLink" : "acceptedTermsText", {
+                  version: enrollment.acceptedTerms.version,
+                  url: enrollment.acceptedTerms.url ?? "",
+                  date: new Date(enrollment.acceptedTerms.acceptedAt).toLocaleString("nl-BE", {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  }),
+                })}
+              />
+            )}
             {!canEditPrice && enrollment.campPriceLabel && (
               <DetailRow
                 label={t("priceLabel")}

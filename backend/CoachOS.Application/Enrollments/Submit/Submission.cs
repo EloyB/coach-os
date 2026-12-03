@@ -165,6 +165,17 @@ internal sealed record EnrollmentRows(Enrollment Leader, EnrollmentGroup? Group,
 {
     public IEnumerable<Enrollment> All => [Leader, .. Members];
 
+    /// <summary>Elke rij draagt het bewijs: de leider aanvaardde voor de hele groep, op het inschrijfmoment.</summary>
+    public void AcceptTerms(Guid? versionId)
+    {
+        if (versionId is null) return;
+        foreach (var enrollment in All)
+        {
+            enrollment.AcceptedTermsVersionId = versionId;
+            enrollment.TermsAcceptedAt = enrollment.EnrolledAt;
+        }
+    }
+
     /// <summary>Tweede helft van de kring groep ↔ leider: pas te zetten als de groep bestaat.</summary>
     public void LinkLeaderToGroup() => Leader.EnrollmentGroupId = Group?.Id;
 }

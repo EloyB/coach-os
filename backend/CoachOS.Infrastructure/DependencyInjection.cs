@@ -176,6 +176,8 @@ public static class DependencyInjection
         services.AddScoped<IRescheduleRequestRepository, RescheduleRequestRepository>();
         services.AddScoped<ILessonInvitationRepository, LessonInvitationRepository>();
         services.AddScoped<IOrganizationSettingsRepository, OrganizationSettingsRepository>();
+        services.AddScoped<IOrganizationTermsRepository, OrganizationTermsRepository>();
+        services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddScoped<IMollieConnectionRepository, MollieConnectionRepository>();
         services.AddScoped<IOAuthStateRepository, OAuthStateRepository>();
         services.AddHostedService<TrialReminderWorker>();
