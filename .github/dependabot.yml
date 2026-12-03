@@ -7,7 +7,7 @@
 # Geldt niet voor beveiligingsupdates.
 #
 # ignore: we volgen LTS-versies van .NET en Node. Tussenversies (.NET 11/13,
-# oneven Node) worden overgeslagen; de volgende LTS komt gewoon als PR.
+# Node 23/25) worden overgeslagen; de volgende LTS komt gewoon als PR.
 # Grote sprongen die een bewuste upgrade vragen, staan als issue op de lijst
 # (#327 TypeScript 7). Haal de regel hier weg
 # zodra zo'n upgrade gedaan is.
@@ -36,6 +36,8 @@ updates:
         versions: [">= 11, < 12", ">= 13, < 14"]
       - dependency-name: Npgsql.EntityFrameworkCore.PostgreSQL
         versions: [">= 11, < 12", ">= 13, < 14"]
+      - dependency-name: Serilog.AspNetCore
+        versions: [">= 11, < 12", ">= 13, < 14"]
     labels: [dependencies, backend]
 
   - package-ecosystem: bun
@@ -51,7 +53,7 @@ updates:
       frontend-minor-patch:
         update-types: [minor, patch]
     ignore:
-      # @types/node volgt de Node-versie in Docker (26); mee omhoog bij de volgende LTS (28).
+      # @types/node volgt de Node-versie in Docker (26); mee omhoog als Docker naar 27 gaat.
       - dependency-name: "@types/node"
         versions: [">= 27"]
       # TS 7 wacht op typescript-eslint (geen JS-API in TS 7.0), zie #327.
@@ -72,7 +74,7 @@ updates:
       website-minor-patch:
         update-types: [minor, patch]
     ignore:
-      # @types/node volgt de Node-versie in Docker (26); mee omhoog bij de volgende LTS (28).
+      # @types/node volgt de Node-versie in Docker (26); mee omhoog als Docker naar 27 gaat.
       - dependency-name: "@types/node"
         versions: [">= 27"]
       # TS 7 wacht op typescript-eslint (geen JS-API in TS 7.0), zie #327.
@@ -92,13 +94,14 @@ updates:
       base-images:
         patterns: ["*"]
     ignore:
-      # Enkel LTS: .NET 10 -> 12, Node 26 -> 28.
+      # Enkel LTS: .NET 10 -> 12, Node 26 -> 27. Vanaf Node 27 wordt elke major LTS,
+      # in oktober van het releasejaar: een Node 27-PR niet vóór oktober 2027 mergen.
       - dependency-name: dotnet/sdk
         versions: [">= 11, < 12", ">= 13, < 14"]
       - dependency-name: dotnet/aspnet
         versions: [">= 11, < 12", ">= 13, < 14"]
       - dependency-name: node
-        versions: [">= 23, < 24", ">= 25, < 26", ">= 27, < 28"]
+        versions: [">= 23, < 24", ">= 25, < 26"]
     labels: [dependencies, docker]
 
   - package-ecosystem: github-actions
