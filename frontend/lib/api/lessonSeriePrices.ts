@@ -12,6 +12,8 @@ export interface LessonSeriePriceDto {
 }
 
 export interface LessonSeriePriceRequest {
+  /** Gevuld = bestaande optie bijwerken, leeg = nieuwe optie. */
+  id?: string;
   label: string;
   description?: string | null;
   totalPrice: number;

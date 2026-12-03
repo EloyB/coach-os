@@ -95,7 +95,7 @@ export function EnrollmentDetailDialog({
 
   // De prijsoptie is één gedeelde waarde voor de groep (de leider = `enrollment` draagt de
   // betaling). Vergrendeld zodra een betaling loopt/geslaagd is of de groep geannuleerd is — gelijk aan de gate.
-  const groupPriceLocked = isPriceOptionLocked([enrollment, ...(groupMembers ?? [])]);
+  const groupPriceLocked = isPriceOptionLocked(enrollment, groupMembers);
 
   // Voorkeuren van déze inschrijving, geïndexeerd op slot-id.
   const prefMap = useMemo(() => {

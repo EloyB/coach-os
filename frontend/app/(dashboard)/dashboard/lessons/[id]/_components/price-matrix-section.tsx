@@ -103,6 +103,7 @@ export function PriceMatrixSection({
       }
 
       payload.push({
+        id: draft.id.startsWith("new-") ? undefined : draft.id,
         label: draft.label.trim(),
         description: draft.description.trim() || null,
         totalPrice: amount,
@@ -114,13 +115,13 @@ export function PriceMatrixSection({
 
     setSaving(true);
     try {
-      await saveLessonSeriePrices(seriesId, payload);
+      const saved = await saveLessonSeriePrices(seriesId, payload);
       toast.success(
         payload.length === 0
           ? "Prijsopties gewist — de reeks gebruikt weer de standaardprijs"
           : "Prijsopties opgeslagen",
       );
-      queryClient.invalidateQueries({ queryKey: ["lessonSeriePrices", seriesId] });
+      queryClient.setQueryData(["lessonSeriePrices", seriesId], saved);
       setDirty(false);
       return true;
     } catch {
@@ -156,10 +157,8 @@ export function PriceMatrixSection({
       totalPrice: newPrice,
       isPublic: !newAdminOnly,
     };
-    const next = [...drafts, option];
-    const ok = await persist(next);
+    const ok = await persist([...drafts, option]);
     if (ok) {
-      setDrafts(next);
       setAddOpen(false);
       setNewLabel("");
       setNewPrice("");
