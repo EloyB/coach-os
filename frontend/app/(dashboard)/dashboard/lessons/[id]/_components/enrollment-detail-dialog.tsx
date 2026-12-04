@@ -93,12 +93,15 @@ export function EnrollmentDetailDialog({
     enabled: open && onChangeGroupPriceOption != null,
   });
 
-  // De prijsoptie is één gedeelde waarde voor de groep (de leider = `enrollment` draagt de
-  // betaling). Vergrendeld zodra de groep betaald/bevestigd/geannuleerd is — gelijk aan de gate.
+  // Groepskeuze loopt via de leider (= `enrollment`, draagt de betaling). Vergrendeld zodra die
+  // betaald/bevestigd/geannuleerd is — gelijk aan de gate.
   const groupPriceLocked =
     enrollment.status === "Confirmed" ||
     enrollment.status === "PendingPayment" ||
     enrollment.status === "Cancelled";
+
+  const groupPriceMixed =
+    groupMembers?.some((m) => m.selectedPriceOptionId !== enrollment.selectedPriceOptionId) ?? false;
 
   // Voorkeuren van déze inschrijving, geïndexeerd op slot-id.
   const prefMap = useMemo(() => {
@@ -361,10 +364,13 @@ export function EnrollmentDetailDialog({
                   </p>
                 ) : (
                   <select
-                    value={enrollment.selectedPriceOptionId ?? ""}
+                    value={groupPriceMixed ? "mixed" : (enrollment.selectedPriceOptionId ?? "")}
                     onChange={(e) => onChangeGroupPriceOption(e.target.value || null)}
                     className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm focus:border-tennis-green focus:outline-none"
                   >
+                    {groupPriceMixed && (
+                      <option value="mixed" disabled>{t("groupPriceMixed")}</option>
+                    )}
                     <option value="">{t("groupPriceNone")}</option>
                     {priceOptions
                       .slice()

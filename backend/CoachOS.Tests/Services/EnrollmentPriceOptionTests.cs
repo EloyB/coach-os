@@ -204,4 +204,76 @@ public class EnrollmentPriceOptionTests
         e.StudentPhone.Should().Be("+32470000000");
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    private (Enrollment Leader, Enrollment Member) ArrangeGroup(Guid? leaderOption, Guid? memberOption)
+    {
+        var leader = SoloEnrollment(EnrollmentStatus.Pending, leaderOption);
+        var member = SoloEnrollment(EnrollmentStatus.Pending, memberOption);
+        var group = new EnrollmentGroup { Id = Guid.NewGuid(), Members = new List<Enrollment> { leader, member } };
+        foreach (var e in group.Members)
+        {
+            e.EnrollmentGroupId = group.Id;
+            e.EnrollmentGroup = group;
+            _enrollmentRepo.Setup(r => r.GetByIdAsync(e.Id, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
+            _enrollmentRepo.Setup(r => r.GetByIdWithGroupAsync(e.Id, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
+        }
+        return (leader, member);
+    }
+
+    private Task<Result<LessonSerieEnrollmentDto>> Update(Enrollment e, Guid? option, bool? toGroup) =>
+        _service.UpdateBasicEnrollmentAsync(
+            SeriesId, e.Id, OrgId, Request(option) with { ApplyPriceToGroup = toGroup }, CancellationToken.None);
+
+    [Test]
+    public async Task Group_MemberScope_ChangesOnlyThatMember()
+    {
+        var (leader, member) = ArrangeGroup(OptionA, OptionA);
+
+        (await Update(member, OptionB, toGroup: false)).IsSuccess.Should().BeTrue();
+
+        member.SelectedPriceOptionId.Should().Be(OptionB);
+        leader.SelectedPriceOptionId.Should().Be(OptionA);
+    }
+
+    [Test]
+    public async Task Group_MemberScope_ClearingOption_ReturnsValidation()
+    {
+        var (_, member) = ArrangeGroup(OptionA, OptionA);
+
+        (await Update(member, null, toGroup: false)).IsSuccess.Should().BeFalse();
+
+        member.SelectedPriceOptionId.Should().Be(OptionA);
+    }
+
+    [Test]
+    public async Task Group_GroupScope_AppliesEvenWhenLeaderAlreadyHasOption()
+    {
+        var (leader, member) = ArrangeGroup(OptionA, OptionB);
+
+        (await Update(leader, OptionA, toGroup: true)).IsSuccess.Should().BeTrue();
+
+        member.SelectedPriceOptionId.Should().Be(OptionA);
+    }
+
+    [Test]
+    public async Task Group_UnspecifiedScope_UnchangedOption_KeepsMixedGroup()
+    {
+        var (leader, member) = ArrangeGroup(OptionA, OptionB);
+
+        (await Update(leader, OptionA, toGroup: null)).IsSuccess.Should().BeTrue();
+
+        member.SelectedPriceOptionId.Should().Be(OptionB);
+    }
+
+    [Test]
+    public async Task Group_GroupScope_SkipsPaidMember()
+    {
+        var (leader, member) = ArrangeGroup(OptionA, OptionA);
+        member.Status = EnrollmentStatus.Confirmed;
+
+        (await Update(leader, OptionB, toGroup: true)).IsSuccess.Should().BeTrue();
+
+        leader.SelectedPriceOptionId.Should().Be(OptionB);
+        member.SelectedPriceOptionId.Should().Be(OptionA);
+    }
 }

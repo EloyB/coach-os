@@ -536,6 +536,10 @@ public class EnrollmentService(
         return Result<List<EnrollmentWithPreferencesDto>>.Ok(dtos);
     }
 
+    /// <summary>Niet meer aanpasbaar zodra betaald/bevestigd, geannuleerd of een betaling loopt.</summary>
+    private static bool IsPriceLocked(Enrollment enrollment) => enrollment.Status
+        is EnrollmentStatus.Confirmed or EnrollmentStatus.PendingPayment or EnrollmentStatus.Cancelled;
+
     public async Task<Result<LessonSerieEnrollmentDto>> UpdateBasicEnrollmentAsync(
         Guid lessonSeriesId, Guid enrollmentId, Guid organizationId,
         UpdateBasicEnrollmentRequest request, CancellationToken ct = default)
@@ -574,14 +578,20 @@ public class EnrollmentService(
         enrollment.IsOpenToGrouping = request.IsOpenToGrouping;
         enrollment.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
 
-        // Prijsoptie: enkel behandelen wanneer ze effectief wijzigt.
-        if (request.SelectedPriceOptionId != enrollment.SelectedPriceOptionId)
+        // Prijsoptie: enkel behandelen wanneer ze wijzigt, of bij een expliciete keuze voor de hele groep.
+        var toGroup = enrollment.EnrollmentGroupId is not null && request.ApplyPriceToGroup != false;
+        if (request.SelectedPriceOptionId != enrollment.SelectedPriceOptionId
+            || (toGroup && request.ApplyPriceToGroup == true))
         {
             // Gate: niet meer aanpasbaar zodra betaald/bevestigd of een betaling loopt.
-            if (enrollment.Status is EnrollmentStatus.Confirmed
-                or EnrollmentStatus.PendingPayment or EnrollmentStatus.Cancelled)
+            if (IsPriceLocked(enrollment))
                 return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Conflict,
                     "De prijsoptie kan niet meer aangepast worden: deze inschrijving is al betaald, bevestigd of geannuleerd."));
+
+            // Eén lid zonder optie naast leden mét optie maakt de groepsprijs onberekenbaar.
+            if (request.SelectedPriceOptionId is null && enrollment.EnrollmentGroupId is not null && !toGroup)
+                return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Validation,
+                    "Een groepslid moet een prijsoptie hebben."));
 
             // Validatie: een gekozen optie moet bij deze reeks horen (null = optie wissen, toegestaan).
             if (request.SelectedPriceOptionId is Guid optionId)
@@ -593,14 +603,14 @@ public class EnrollmentService(
                         "Geselecteerde prijsoptie hoort niet bij deze lessenreeks."));
             }
 
-            // Propagatie: groep → alle leden; solo → enkel deze inschrijving.
-            if (enrollment.EnrollmentGroupId is not null)
+            // Propagatie: hele groep (betaalde/geannuleerde leden houden hun optie), anders enkel deze inschrijving.
+            if (toGroup)
             {
                 Enrollment? withGroup =
                     await enrollmentRepo.GetByIdWithGroupAsync(enrollmentId, organizationId, ct);
                 List<Enrollment> members =
                     withGroup?.EnrollmentGroup?.Members.ToList() ?? [enrollment];
-                foreach (Enrollment member in members)
+                foreach (Enrollment member in members.Where(m => !IsPriceLocked(m)))
                 {
                     member.SelectedPriceOptionId = request.SelectedPriceOptionId;
                     member.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;

@@ -80,6 +80,7 @@ export function EditEnrollmentDialog({
         dateOfBirth: values.dateOfBirth,
         isOpenToGrouping: values.isOpenToGrouping,
         selectedPriceOptionId: values.selectedPriceOptionId || undefined,
+        applyPriceToGroup: false,
       }),
     onSuccess: () => {
       toast.success(t("toastUpdated"));
@@ -163,7 +164,7 @@ export function EditEnrollmentDialog({
                     {...form.register("selectedPriceOptionId")}
                     className={inputClass}
                   >
-                    <option value="">{t("priceOptionNone")}</option>
+                    <option value="" disabled={inGroup}>{t("priceOptionNone")}</option>
                     {priceOptions
                       .slice()
                       .sort((a, b) => a.sortOrder - b.sortOrder)

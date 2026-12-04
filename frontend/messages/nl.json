@@ -401,7 +401,7 @@
     "priceOptionLabel": "Prijsoptie",
     "priceOptionNone": "Geen prijsoptie",
     "priceOptionLocked": "Vergrendeld: deze inschrijving is al betaald of bevestigd.",
-    "priceOptionGroupHint": "Geldt voor de hele groep."
+    "priceOptionGroupHint": "Geldt enkel voor deze deelnemer. Voor de hele groep: tab Groepsleden."
   },
   "enrollmentDetail": {
     "title": "Details inschrijving",
@@ -415,7 +415,8 @@
     "groupPriceLabel": "Prijsoptie (hele groep)",
     "groupPriceNone": "Geen prijsoptie",
     "groupPriceLocked": "Vergrendeld: deze groep is al betaald of bevestigd.",
-    "groupPriceHint": "Geldt voor alle leden van de groep.",
+    "groupPriceHint": "Geldt voor alle leden. Leden die al betaald hebben of een lopende betaling hebben, behouden hun optie.",
+    "groupPriceMixed": "Verschillend per lid",
     "sectionAvailability": "Beschikbaarheden",
     "sectionResponses": "Formulierantwoorden",
     "contact": "Contact",
