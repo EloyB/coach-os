@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "columns": [
+    {
+      "id": "4f62fe73-79ce-4e14-a91d-e451f5799aa2",
+      "name": "To Do",
+      "role": "todo",
+      "icon": "layers",
+      "color": "#6b7280"
+    },
+    {
+      "id": "b40d8a81-61b4-4aa1-9eec-b34841dc2541",
+      "name": "Planning",
+      "icon": "map",
+      "color": "#8b5cf6",
+      "autoSpawn": true,
+      "permissionMode": "plan",
+      "modelOverride": "opus",
+      "effortOverride": "high",
+      "planApproval": "automatic",
+      "planExitTarget": "Executing"
+    },
+    {
+      "id": "1d89ff0c-5696-4490-a661-db8662103629",
+      "name": "Executing",
+      "icon": "square-terminal",
+      "autoSpawn": true,
+      "modelOverride": "sonnet",
+      "effortOverride": "medium",
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Instructie bij start",
+            "type": "send_message",
+            "message": "When the task is implemented, tested and committed, end your reply with the line `Ready for review` as the very last line. Never write it when you are asking a question, when tests fail or when work is left over.",
+            "mode": "deferred"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Done → Code Review",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Ready for review"
+            },
+            "targetColumn": "Code Review"
+          }
+        ]
+      }
+    },
+    {
+      "id": "d7016860-75f1-40ee-8ad5-fcf08ee1b633",
+      "name": "Code Review",
+      "icon": "code",
+      "color": "#f59e0b",
+      "autoSpawn": true,
+      "modelOverride": "opus",
+      "effortOverride": "high",
+      "sessionTarget": "isolated",
+      "sessionSpawnStrategy": "always_spawn_new",
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Review uitvoeren",
+            "type": "send_message",
+            "message": "You are an independent reviewer of task #{{taskNumber}} \"{{title}}\": you did not write this code. Read the task description with the Kangentic task tools. Run `git fetch origin`, then /code-review medium on this branch's changes against origin/main, and check that they do what the task asks. Fix real bugs and commit. If nothing serious is left, end your reply with the line `Review passed` as the very last line. Otherwise say what is still open and do not write that line.",
+            "mode": "deferred"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Review ok → Testing",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Review passed"
+            },
+            "targetColumn": "Testing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "373d82c4-d280-4793-ae72-bf1382eaee42",
+      "name": "Testing",
+      "icon": "flask-conical",
+      "color": "#06b6d4",
+      "autoSpawn": true,
+      "modelOverride": "sonnet",
+      "effortOverride": "medium",
+      "maxAgents": 1,
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Testen met volledige stack",
+            "type": "send_message",
+            "message": "Test this branch:\n0. Before anything else, check that ports 5317, 5142, 5432, 1025, 3001 and 5050 are free (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). Playwright silently reuses a server already on 5317 and would then test other code. If any port is taken, say which process holds it and wait. Never stop it yourself.\n1. Run `dotnet test`, the frontend build, the e2e typecheck and the mocked Playwright tests. If the branch changes website/, build the website too.\n2. Start the separate test stack: `docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build`, then seed it with backend/Scripts/seed-demo-data.sh (must exit 0). If docker-compose.test.yml is missing in this branch, write `git show origin/main:docker-compose.test.yml` to a temporary file and use that; if main does not have it either, tell me and stop. Never stop, wipe or reuse my local containers or data.\n3. Run the live Playwright tests against it. Only if users see a change (UI or email): add a live test for this feature that walks through the working flow and saves a screenshot of each step to pr-screenshots/<feature>/. Use only seed data: no real names, email addresses or secrets on screen. For changes users do not see (dependencies, refactors, security fixes), skip the new test and screenshots and say so.\n4. If you made screenshots, look at every one to confirm it shows what it claims, then commit them with the test.\n5. Remove only the stack you started, with the same -f files and `down -v`.\nIf everything is green, end your reply with the line `Tests passed` as the very last line. Otherwise fix and rerun, or say what fails and do not write that line.",
+            "mode": "deferred"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Tests ok → Merge",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Tests passed"
+            },
+            "targetColumn": "Merge"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ec9639ec-91e0-4a59-9381-21f950788d34",
+      "name": "Merge",
+      "icon": "merge",
+      "color": "#f97316",
+      "autoSpawn": true,
+      "modelOverride": "sonnet",
+      "effortOverride": "medium",
+      "automations": {
+        "onEnter": [
+          {
+            "name": "PR openen en CI volgen",
+            "type": "send_message",
+            "message": "First run `git fetch origin` and merge origin/main into this branch, resolving any conflicts. If that brought in code changes, rerun `dotnet test`, the frontend build, the e2e typecheck and the mocked Playwright tests (check first that port 5317 is free, otherwise Playwright tests another server; if it is taken, tell me and wait). If the merge needed conflict resolution or added EF migrations, also rerun the seed on the separate test stack (docker-compose.test.yml, `down -v` afterwards, never touch my local containers). Only when green: push this branch and open a PR to main, or update the existing one. If pr-screenshots/ has screenshots for this feature, put them in the description as a table with a caption per step, linked by commit SHA so they survive branch deletion. Watch CI until it finishes and fix failures. Report the PR link and what I should check. Never merge the PR: I do that.",
+            "mode": "deferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "5a3c9f0c-05d8-4160-b512-648d755e42aa",
+      "name": "Prod Check",
+      "description": "After the PR is merged: follows the CI/CD runs on main and does a read-only production health check.",
+      "icon": "activity",
+      "color": "#ec4899",
+      "autoSpawn": true,
+      "modelOverride": "haiku",
+      "effortOverride": "medium",
+      "sessionTarget": "isolated",
+      "sessionSpawnStrategy": "always_spawn_new",
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Message",
+            "type": "send_message",
+            "message": "The PR for this task should now be merged. Do a quick, read-only production check.\n1. Find the PR and its merge commit with `gh pr view`. If it is not merged, say so and stop.\n2. List the GitHub Actions runs for that commit (`gh run list --commit <sha>`) and wait until they all finish. The deploy workflows are path-filtered, so report which of backend, frontend, website and infra were deployed and which were not expected to run. If a later merge to main replaced or included this deploy, check those runs too.\n3. After the deploys, check that https://app.coach-os.be/api/health, https://app.coach-os.be/login and https://coach-os.be/ each return 200.\n4. Open the failed step logs of any failed run and explain the cause.\nOnly read: no SSH, no rerunning or triggering workflows, no deploys, no logging in, no creating or changing production data. If something is broken, tell me what and propose a fix, but do not apply it.\nReport briefly: runs, health results, anything to look at. Only if the PR is merged, every run that should have run succeeded and all three URLs return 200, end your reply with the line `Prod healthy` as the very last line. Otherwise do not write that line.",
+            "mode": "deferred"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Prod ok → Done",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Prod healthy"
+            },
+            "targetColumn": "Done"
+          }
+        ]
+      }
+    },
+    {
+      "id": "1aaf2383-7ecd-43cb-9768-92db064d46bd",
+      "name": "Done",
+      "role": "done",
+      "icon": "circle-check-big",
+      "color": "#10b981"
+    }
+  ],
+  "_modifiedBy": "5b23230a15ab"
+}
