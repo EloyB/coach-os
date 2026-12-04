@@ -95,9 +95,24 @@ test("gemengde groep: eigen tarief bij inschrijven en aanpassen per lid of voor 
   // ── Beheer: één lid ────────────────────────────────────────────────────
   await loginUi(page, auth);
   await page.goto(`/dashboard/lessons/${id}`);
-  await page.getByRole("button", { name: "Acties voor groep van Test Leider" }).first().click();
+  const actions = page.getByRole("button", { name: "Acties voor groep van Test Leider" }).first();
+  await actions.scrollIntoViewIfNeeded();
+  // Enkel de strook rond de groep: de rest van de pagina doet er voor de handleiding niet toe.
+  const around = async (name: string, height: number) => {
+    if (!process.env.PR_SCREENSHOTS) return;
+    const box = (await actions.boundingBox())!;
+    await page.screenshot({
+      path: `${SHOTS}/${name}.jpg`, type: "jpeg", quality: 80, animations: "disabled",
+      clip: { x: 0, y: Math.max(0, box.y - 90), width: 900, height },
+    });
+  };
+  await around("3a-groep-in-de-lijst", 135);
+  await actions.click();
+  await expect(page.getByRole("button", { name: "Details bekijken" })).toBeVisible();
+  await around("3b-menu-details-bekijken", 235);
   await page.getByRole("button", { name: "Details bekijken" }).click();
   const detail = page.getByRole("dialog").filter({ hasText: "Groep · Test Leider" });
+  await shot(detail, "3c-venster-van-de-groep");
   await detail.getByRole("tab", { name: "Groepsleden" }).click();
   const groupSelect = detail.locator("select");
   await expect(groupSelect).toHaveValue("mixed");
