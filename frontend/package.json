@@ -11,7 +11,7 @@
     "typecheck:e2e": "tsc --noEmit -p e2e/tsconfig.json",
     "test:e2e": "playwright test --project=chromium",
     "test:e2e:headed": "playwright test --project=chromium --headed",
-    "test:e2e:live": "playwright test --project=live",
+    "test:e2e:live": "playwright test --project=live --project=live-walkthrough --workers=1",
     "test:e2e:report": "playwright show-report"
   },
   "dependencies": {

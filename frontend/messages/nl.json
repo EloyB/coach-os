@@ -185,6 +185,7 @@
     "indoor": "Overdekt"
   },
   "lessonSeries": {
+    "priceOptionAdminOnly": "Alleen voor beheerder (niet zichtbaar bij het inschrijven)",
     "minimumAvailableSlots": "Min. aantal beschikbare tijdvakken",
     "minimumAvailableSlotsHint": "Zoveel tijdvakken moet een deelnemer minstens aanduiden bij het inschrijven. Maximaal het aantal tijdvakken van de reeks.",
     "title": "Lesreeksen",
@@ -403,7 +404,8 @@
     "groupPriceError": "Kon de prijsoptie van de groep niet aanpassen",
     "priceOptionLabel": "Prijsoptie",
     "priceOptionNone": "Geen prijsoptie",
-    "priceOptionLocked": "Vergrendeld: deze inschrijving is al betaald of bevestigd.",
+    "priceOptionLocked": "Vergrendeld: er loopt een betaling, de inschrijving is betaald of geannuleerd.",
+    "priceOptionHiddenSuffix": "(niet publiek)",
     "priceOptionGroupHint": "Geldt enkel voor deze deelnemer. Voor de hele groep: tab Groepsleden."
   },
   "enrollmentDetail": {
@@ -417,8 +419,9 @@
     "removeMemberLabel": "{name} uit groep halen",
     "groupPriceLabel": "Prijsoptie (hele groep)",
     "groupPriceNone": "Geen prijsoptie",
-    "groupPriceLocked": "Vergrendeld: deze groep is al betaald of bevestigd.",
-    "groupPriceHint": "Geldt voor alle leden. Leden die al betaald hebben of een lopende betaling hebben, behouden hun optie.",
+    "groupPriceLocked": "Vergrendeld: er loopt een betaling, de groep is betaald of geannuleerd.",
+    "priceOptionHiddenSuffix": "(niet publiek)",
+    "groupPriceHint": "Geldt voor alle leden van de groep.",
     "groupPriceMixed": "Verschillend per lid",
     "sectionAvailability": "Beschikbaarheden",
     "sectionResponses": "Formulierantwoorden",

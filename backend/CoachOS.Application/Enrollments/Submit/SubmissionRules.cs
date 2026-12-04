@@ -22,9 +22,9 @@ internal static class SubmissionRules
         new FormResponsesRule(),
         new MemberFormResponsesRule(),
         new EnrollmentModeRule(),
+        new PriceOptionRule(),
         new AgeLimitRule(),
         new MinimumAvailableSlotsRule(),
-        new PriceOptionRule(),
     ];
 
     public static Error? FirstViolation(Submission submission)
@@ -82,6 +82,24 @@ internal sealed class EnrollmentModeRule : ISubmissionRule
     }
 }
 
+/// <summary>
+/// Elke gekozen prijsoptie is er een van deze reeks en is publiek, en zodra iemand er een heeft, heeft iedereen er
+/// een: anders is de groepsprijs niet te berekenen.
+/// </summary>
+internal sealed class PriceOptionRule : ISubmissionRule
+{
+    public Error? Check(Submission submission)
+    {
+        var chosen = submission.Participants.Select(p => p.PriceOptionId).ToList();
+        if (chosen.All(id => id is null))
+            return null;
+
+        return chosen.All(id => submission.Series.Prices.Any(p => p.Id == id && p.IsPublic))
+            ? null
+            : new Error(ErrorCodes.Validation, "Geselecteerde prijsoptie is niet geldig voor deze lessenreeks.");
+    }
+}
+
 /// <summary>Elke deelnemer valt op de startdatum binnen de leeftijdsgrens van de reeks.</summary>
 internal sealed class AgeLimitRule : ISubmissionRule
 {
@@ -116,23 +134,5 @@ internal sealed class MinimumAvailableSlotsRule : ISubmissionRule
             ? null
             : new Error(ErrorCodes.Validation,
                 $"Kies minstens {required} tijdvak{(required == 1 ? "" : "ken")} waarop je kunt.");
-    }
-}
-
-/// <summary>
-/// Elke gekozen prijsoptie hoort bij deze reeks, en zodra iemand er een heeft, heeft iedereen er een:
-/// anders is de groepsprijs niet te berekenen.
-/// </summary>
-internal sealed class PriceOptionRule : ISubmissionRule
-{
-    public Error? Check(Submission submission)
-    {
-        var chosen = submission.Participants.Select(p => p.PriceOptionId).ToList();
-        if (chosen.All(id => id is null))
-            return null;
-
-        return chosen.All(id => submission.Series.Prices.Any(price => price.Id == id))
-            ? null
-            : new Error(ErrorCodes.Validation, "Geselecteerde prijsoptie hoort niet bij deze lessenreeks.");
     }
 }

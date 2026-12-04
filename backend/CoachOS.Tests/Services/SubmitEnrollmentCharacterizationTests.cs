@@ -102,7 +102,7 @@ public partial class SubmitEnrollmentCharacterizationTests
         MinAge = 3,
         MaxAge = 99,
         MinimumAvailableSlots = 1,
-        Prices = [new LessonSeriePrice { Id = PriceOptionId, LessonSerieId = SeriesId, Label = "Standaard", TotalPrice = 120m }],
+        Prices = [new LessonSeriePrice { Id = PriceOptionId, LessonSerieId = SeriesId, Label = "Groep", TotalPrice = 100m }],
         Lessons =
         [
             // Bewust niet op volgorde: de service kiest de eerste les op datum + starttijd met een trainer.
@@ -337,6 +337,27 @@ public partial class SubmitEnrollmentCharacterizationTests
                         new GroupMemberDto { StudentName = "Mats", DateOfBirth = "2012-05-05", SelectedPriceOptionId = Guid.Parse("00000000-0000-0000-0000-0000000000f9") },
                         new GroupMemberDto { StudentName = "Noor", DateOfBirth = "1990-05-05" },
                     ],
+                },
+            };
+        });
+
+        yield return Case("group_member_hidden_price_option", () =>
+        {
+            var series = BaseSeries();
+            var hidden = new Guid("00000000-0000-0000-0000-0000000000f3");
+            series.Prices.Add(new LessonSeriePrice { Id = hidden, LessonSerieId = SeriesId, Label = "Personeel", TotalPrice = 10m, IsPublic = false });
+            return new Scenario
+            {
+                Series = series,
+                Request = new SubmitEnrollmentRequest
+                {
+                    StudentName = "Lea Leider",
+                    StudentEmail = "leider@test.be",
+                    DateOfBirth = "1980-03-03",
+                    EnrollmentType = "group",
+                    SelectedPriceOptionId = PriceOptionId,
+                    TimeSlotPreferences = Prefs((SlotMonId, 1)),
+                    GroupMembers = [new GroupMemberDto { StudentName = "Mats", DateOfBirth = "2012-05-05", SelectedPriceOptionId = hidden }],
                 },
             };
         });

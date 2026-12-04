@@ -72,6 +72,7 @@ public class EnrollmentService(
             AllowSoloEnrollment = series.AllowSoloEnrollment,
             AllowGroupEnrollment = series.AllowGroupEnrollment,
             PriceOptions = series.Prices
+                .Where(p => p.IsPublic)
                 .OrderBy(p => p.SortOrder)
                 .Select(LessonSeriePricingService.ToDto)
                 .ToList(),
@@ -262,6 +263,11 @@ public class EnrollmentService(
         if (!DateOfBirthRules.TryParse(request.DateOfBirth, out DateOnly dateOfBirth))
             return Result<Guid>.Fail(new Error(ErrorCodes.Validation, "Geboortedatum is ongeldig."));
 
+        // Ook niet-publieke opties: dit is de beheerder.
+        if (request.SelectedPriceOptionId is Guid optionId && series.Prices.All(o => o.Id != optionId))
+            return Result<Guid>.Fail(new Error(ErrorCodes.Validation,
+                "Geselecteerde prijsoptie hoort niet bij deze lessenreeks."));
+
         Error? ageError = EnrollmentAgeRules.CheckSeriesAgeLimit(series, [(request.StudentName, request.DateOfBirth)]);
         if (ageError is not null)
             return Result<Guid>.Fail(ageError);
@@ -313,6 +319,7 @@ public class EnrollmentService(
                 Status = EnrollmentStatus.Confirmed,
                 EnrolledAt = timeProvider.GetUtcNow().UtcDateTime,
                 IsOpenToGrouping = false,
+                SelectedPriceOptionId = request.SelectedPriceOptionId,
             };
             await enrollmentRepo.AddAsync(enrollment, ct);
 
@@ -536,10 +543,6 @@ public class EnrollmentService(
         return Result<List<EnrollmentWithPreferencesDto>>.Ok(dtos);
     }
 
-    /// <summary>Niet meer aanpasbaar zodra betaald/bevestigd, geannuleerd of een betaling loopt.</summary>
-    private static bool IsPriceLocked(Enrollment enrollment) => enrollment.Status
-        is EnrollmentStatus.Confirmed or EnrollmentStatus.PendingPayment or EnrollmentStatus.Cancelled;
-
     public async Task<Result<LessonSerieEnrollmentDto>> UpdateBasicEnrollmentAsync(
         Guid lessonSeriesId, Guid enrollmentId, Guid organizationId,
         UpdateBasicEnrollmentRequest request, CancellationToken ct = default)
@@ -583,10 +586,23 @@ public class EnrollmentService(
         if (request.SelectedPriceOptionId != enrollment.SelectedPriceOptionId
             || (toGroup && request.ApplyPriceToGroup == true))
         {
-            // Gate: niet meer aanpasbaar zodra betaald/bevestigd of een betaling loopt.
-            if (IsPriceLocked(enrollment))
+            // De hele groep telt mee voor de vergrendeling, ook als enkel deze deelnemer wijzigt.
+            List<Enrollment> affected = [enrollment];
+            if (enrollment.EnrollmentGroupId is not null)
+            {
+                Enrollment? withGroup =
+                    await enrollmentRepo.GetByIdWithGroupAsync(enrollmentId, organizationId, ct);
+                affected = withGroup?.EnrollmentGroup?.Members.ToList() ?? affected;
+            }
+
+            // Gate: vast zodra een betaling loopt of geslaagd is. Confirmed alleen is niet genoeg, want een
+            // handmatige inschrijving is meteen Confirmed en moet nog een tarief kunnen krijgen.
+            Dictionary<Guid, PaymentStatus> payments =
+                await paymentRepo.GetLatestStatusByEnrollmentIdsAsync(affected.Select(m => m.Id), ct);
+            if (enrollment.Status is EnrollmentStatus.PendingPayment or EnrollmentStatus.Cancelled
+                || payments.Values.Any(s => s is PaymentStatus.Pending or PaymentStatus.Paid))
                 return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Conflict,
-                    "De prijsoptie kan niet meer aangepast worden: deze inschrijving is al betaald, bevestigd of geannuleerd."));
+                    "De prijsoptie kan niet meer aangepast worden: er loopt al een betaling, ze is betaald of de inschrijving is geannuleerd."));
 
             // Validatie: een gekozen optie moet bij deze reeks horen (null = optie wissen, toegestaan).
             if (request.SelectedPriceOptionId is Guid optionId)
@@ -598,37 +614,20 @@ public class EnrollmentService(
                         "Geselecteerde prijsoptie hoort niet bij deze lessenreeks."));
             }
 
-            if (enrollment.EnrollmentGroupId is not null)
+            List<Enrollment> changing = toGroup ? affected : [enrollment];
+
+            // Leden met én zonder optie door elkaar maakt de groepsprijs onberekenbaar (PricingService).
+            List<Guid?> after = affected
+                .Select(m => changing.Any(c => c.Id == m.Id) ? request.SelectedPriceOptionId : m.SelectedPriceOptionId)
+                .ToList();
+            if (after.Any(id => id is null) && after.Any(id => id is not null))
+                return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Validation,
+                    "Ofwel heeft elk groepslid een prijsoptie, ofwel geen enkel. Kies eerst een optie voor de hele groep."));
+
+            foreach (Enrollment member in changing)
             {
-                Enrollment? withGroup =
-                    await enrollmentRepo.GetByIdWithGroupAsync(enrollmentId, organizationId, ct);
-                List<Enrollment> members =
-                    withGroup?.EnrollmentGroup?.Members.ToList() ?? [enrollment];
-
-                // Hele groep: leden met een (lopende) betaling houden hun optie. Geannuleerde leden
-                // blijven in de groep en tellen mee in de prijsberekening, dus die volgen wel.
-                HashSet<Guid> changing = toGroup
-                    ? members.Where(m => m.Status is not (EnrollmentStatus.Confirmed or EnrollmentStatus.PendingPayment))
-                        .Select(m => m.Id).ToHashSet()
-                    : [enrollment.Id];
-
-                // Leden met én zonder optie door elkaar maakt de groepsprijs onberekenbaar (PricingService).
-                List<Guid?> after = members
-                    .Select(m => changing.Contains(m.Id) ? request.SelectedPriceOptionId : m.SelectedPriceOptionId)
-                    .ToList();
-                if (after.Any(id => id is null) && after.Any(id => id is not null))
-                    return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Validation,
-                        "Ofwel heeft elk groepslid een prijsoptie, ofwel geen enkel. Kies eerst een optie voor de hele groep."));
-
-                foreach (Enrollment member in members.Where(m => changing.Contains(m.Id)))
-                {
-                    member.SelectedPriceOptionId = request.SelectedPriceOptionId;
-                    member.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
-                }
-            }
-            else
-            {
-                enrollment.SelectedPriceOptionId = request.SelectedPriceOptionId;
+                member.SelectedPriceOptionId = request.SelectedPriceOptionId;
+                member.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
             }
         }
 

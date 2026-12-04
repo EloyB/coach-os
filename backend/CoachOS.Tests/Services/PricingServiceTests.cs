@@ -74,6 +74,19 @@ public class PricingServiceTests
     // ── Gekozen prijsoptie ────────────────────────────────────────────────────
 
     [Test]
+    public async Task Calculate_HiddenOption_IsStillCharged()
+    {
+        ArrangeSeries(legacyPrice: 100m);
+        LessonSeriePrice hidden = Option("Privéles", 350m);
+        hidden.IsPublic = false;
+        ArrangeOptions(hidden);
+
+        var result = await _sut.CalculateForGroupAsync(SeriesId, ParticipantsChoosing(hidden.Id, 1));
+
+        result.Value!.Total.Should().Be(350m);
+    }
+
+    [Test]
     public async Task Calculate_ChosenOption_ChargesPricePerParticipant()
     {
         ArrangeSeries(legacyPrice: 999m);

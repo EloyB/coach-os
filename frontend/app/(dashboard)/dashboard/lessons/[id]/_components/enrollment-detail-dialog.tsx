@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { EnrollmentStatusBadge } from "./enrollment-status-badge";
 import { btnPrimary, btnSecondary } from "@/lib/styles";
-import { getEnrollmentsWithPreferences } from "@/lib/api/enrollments";
+import { getEnrollmentsWithPreferences, isPriceOptionLocked } from "@/lib/api/enrollments";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { getLessonSeriePrices } from "@/lib/api/lessonSeriePrices";
 import { getPublicTimeSlots } from "@/lib/api/timeSlots";
@@ -93,12 +93,9 @@ export function EnrollmentDetailDialog({
     enabled: open && onChangeGroupPriceOption != null,
   });
 
-  // Groepskeuze loopt via de leider (= `enrollment`, draagt de betaling). Vergrendeld zodra die
-  // betaald/bevestigd/geannuleerd is — gelijk aan de gate.
-  const groupPriceLocked =
-    enrollment.status === "Confirmed" ||
-    enrollment.status === "PendingPayment" ||
-    enrollment.status === "Cancelled";
+  // Groepskeuze loopt via de leider (= `enrollment`). Vergrendeld zodra een betaling in de groep loopt/geslaagd is
+  // of de groep geannuleerd is — gelijk aan de gate.
+  const groupPriceLocked = isPriceOptionLocked(enrollment, groupMembers);
 
   const groupPriceMixed =
     groupMembers?.some((m) => m.selectedPriceOptionId !== enrollment.selectedPriceOptionId) ?? false;
@@ -378,6 +375,7 @@ export function EnrollmentDetailDialog({
                       .map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.label} — €{o.totalPrice}
+                          {o.isPublic ? "" : ` ${t("priceOptionHiddenSuffix")}`}
                         </option>
                       ))}
                   </select>

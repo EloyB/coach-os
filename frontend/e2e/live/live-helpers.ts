@@ -291,7 +291,7 @@ export function priceOption(
   sortOrder: number,
   description: string | null = null,
 ): LessonSeriePriceRequest {
-  return { label, description, totalPrice, sortOrder, reusableKey: null };
+  return { label, description, totalPrice, sortOrder, reusableKey: null, isPublic: true };
 }
 
 /** Datum over N dagen als yyyy-MM-dd, voor lesmomenten in de toekomst. */
