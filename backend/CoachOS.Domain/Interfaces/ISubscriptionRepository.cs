@@ -56,10 +56,11 @@ public interface ISubscriptionRepository
     /// <summary>
     /// Zet <see cref="Subscription.ScheduledDeletionOn"/> en <see cref="Subscription.DeletionStage"/>
     /// atomair, maar enkel als ze nog op de verwachte waarden staan. Geeft false terug als een
-    /// andere instantie (of een heractivatie) voor was.
+    /// andere instantie (of een heractivatie) voor was. Met <paramref name="expectedConcurrencyStamp"/>
+    /// telt ook elke andere wijziging sinds het lezen (bv. een plan dat net actief werd).
     /// </summary>
     Task<bool> TrySetDeletionScheduleAsync(
-        Guid subscriptionId,
+        Guid subscriptionId, Guid? expectedConcurrencyStamp,
         DateOnly? expectedScheduledOn, OrganizationDeletionStage? expectedStage,
         DateOnly? newScheduledOn, OrganizationDeletionStage? newStage,
         CancellationToken ct = default);

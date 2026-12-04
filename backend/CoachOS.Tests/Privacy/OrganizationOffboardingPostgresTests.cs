@@ -217,7 +217,7 @@ public class OrganizationOffboardingPostgresTests
     }
 
     [Test]
-    public async Task RetentionJob_FinalNoticeFailed_PostponesAndSendsAgainInsteadOfDeleting()
+    public async Task RetentionJob_FinalNoticeFailed_HandsToSuperAdminInsteadOfDeletingOrRetrying()
     {
         SeededOrg target;
         await using (ApplicationDbContext db = CreateDb())
@@ -234,9 +234,15 @@ public class OrganizationOffboardingPostgresTests
 
         (await OrganizationExistsAsync(target.OrgId)).Should().BeTrue();
         Subscription after = await ReadSubscriptionAsync(target.OrgId);
-        after.ScheduledDeletionOn.Should().Be(deletionOn.AddDays(7));
-        after.DeletionStage.Should().Be(OrganizationDeletionStage.FinalNotice);
-        (await NoticeRowsAsync(target.OrgId)).Should().Contain(m => m.Status == EmailOutboxStatuses.Pending);
+        after.ScheduledDeletionOn.Should().Be(deletionOn);
+        after.DeletionStage.Should().Be(OrganizationDeletionStage.HandedToSuperAdmin);
+        (await NoticeRowsAsync(target.OrgId)).Should().NotContain(m => m.Status == EmailOutboxStatuses.Pending,
+            "een onbestelbaar adres krijgt geen nieuwe verwijdermail");
+
+        // Volgende runs laten de overgedragen club met rust.
+        await RunRetentionAsync(deletionOn.AddDays(7));
+        (await OrganizationExistsAsync(target.OrgId)).Should().BeTrue();
+        (await ReadSubscriptionAsync(target.OrgId)).DeletionStage.Should().Be(OrganizationDeletionStage.HandedToSuperAdmin);
     }
 
     [Test]
@@ -292,12 +298,40 @@ public class OrganizationOffboardingPostgresTests
         await using ApplicationDbContext first = CreateDb();
         await using ApplicationDbContext second = CreateDb();
         bool won = await new SubscriptionRepository(first).TrySetDeletionScheduleAsync(
-            subscriptionId, null, null, Today.AddDays(30), OrganizationDeletionStage.FirstNotice);
+            subscriptionId, null, null, null, Today.AddDays(30), OrganizationDeletionStage.FirstNotice);
         bool lost = await new SubscriptionRepository(second).TrySetDeletionScheduleAsync(
-            subscriptionId, null, null, Today.AddDays(30), OrganizationDeletionStage.FirstNotice);
+            subscriptionId, null, null, null, Today.AddDays(30), OrganizationDeletionStage.FirstNotice);
 
         won.Should().BeTrue();
         lost.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task TrySetDeletionScheduleAsync_SubscriptionSavedSinceRead_ClaimLoses()
+    {
+        Guid subscriptionId;
+        Guid stampAtRead;
+        await using (ApplicationDbContext db = CreateDb())
+        {
+            ApplicationUser shared = await AddUserAsync(db, "stamp");
+            SeededOrg org = await SeedOrganizationAsync(db, "TC Stamp", trialEndedDaysAgo: 70, shared);
+            Subscription read = await db.Subscriptions.AsNoTracking().SingleAsync(s => s.OrganizationId == org.OrgId);
+            (subscriptionId, stampAtRead) = (read.Id, read.ConcurrencyStamp);
+        }
+
+        // Tussen lezen en claimen: een gewone save (zoals een plan via de Mollie-webhook) vernieuwt de stamp.
+        await using (ApplicationDbContext db = CreateDb())
+        {
+            Subscription tracked = await db.Subscriptions.IgnoreQueryFilters().SingleAsync(s => s.Id == subscriptionId);
+            tracked.CurrentPeriodEnd = Today.AddDays(30);
+            await db.SaveChangesAsync();
+        }
+
+        await using ApplicationDbContext claim = CreateDb();
+        bool won = await new SubscriptionRepository(claim).TrySetDeletionScheduleAsync(
+            subscriptionId, stampAtRead, null, null, Today.AddDays(30), OrganizationDeletionStage.FirstNotice);
+
+        won.Should().BeFalse();
     }
 
     /// <summary>

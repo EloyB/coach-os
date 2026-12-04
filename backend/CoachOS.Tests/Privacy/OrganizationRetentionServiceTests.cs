@@ -45,7 +45,7 @@ public class OrganizationRetentionServiceTests
         _noticeStatus.Setup(s => s.GetAsync(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(EmailDeliveryStatus.Sent);
         _subscriptions.Setup(r => r.TrySetDeletionScheduleAsync(
-                It.IsAny<Guid>(), It.IsAny<DateOnly?>(), It.IsAny<OrganizationDeletionStage?>(),
+                It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<DateOnly?>(), It.IsAny<OrganizationDeletionStage?>(),
                 It.IsAny<DateOnly?>(), It.IsAny<OrganizationDeletionStage?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         _offboardingData.Setup(r => r.CountDataAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -104,7 +104,7 @@ public class OrganizationRetentionServiceTests
 
     private void VerifyNoClaim()
         => _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            It.IsAny<Guid>(), It.IsAny<DateOnly?>(), It.IsAny<OrganizationDeletionStage?>(),
+            It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<DateOnly?>(), It.IsAny<OrganizationDeletionStage?>(),
             It.IsAny<DateOnly?>(), It.IsAny<OrganizationDeletionStage?>(), It.IsAny<CancellationToken>()), Times.Never);
 
     private void VerifyNoDelete()
@@ -137,7 +137,7 @@ public class OrganizationRetentionServiceTests
         DateOnly deletionOn = Today.AddDays(30);
         result.Value!.FirstNotices.Should().Be(1);
         _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            trial.Id, null, null, deletionOn, OrganizationDeletionStage.FirstNotice, It.IsAny<CancellationToken>()), Times.Once);
+            trial.Id, It.IsAny<Guid?>(), null, null, deletionOn, OrganizationDeletionStage.FirstNotice, It.IsAny<CancellationToken>()), Times.Once);
         VerifyNotice(deletionOn, finalNotice: false, Times.Once());
         VerifyNoDelete();
     }
@@ -159,7 +159,7 @@ public class OrganizationRetentionServiceTests
     {
         Arrange(EndedTrial(endedDaysAgo: 70));
         _subscriptions.Setup(r => r.TrySetDeletionScheduleAsync(
-                It.IsAny<Guid>(), It.IsAny<DateOnly?>(), It.IsAny<OrganizationDeletionStage?>(),
+                It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<DateOnly?>(), It.IsAny<OrganizationDeletionStage?>(),
                 It.IsAny<DateOnly?>(), It.IsAny<OrganizationDeletionStage?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
@@ -184,7 +184,7 @@ public class OrganizationRetentionServiceTests
 
         result.Value!.Failed.Should().Be(1);
         _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            trial.Id, deletionOn, OrganizationDeletionStage.FirstNotice, null, null, CancellationToken.None), Times.Once);
+            trial.Id, It.IsAny<Guid?>(), deletionOn, OrganizationDeletionStage.FirstNotice, null, null, CancellationToken.None), Times.Once);
     }
 
     [Test]
@@ -226,7 +226,7 @@ public class OrganizationRetentionServiceTests
 
         result.Value!.FinalNotices.Should().Be(1);
         _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            trial.Id, scheduledOn, OrganizationDeletionStage.FirstNotice,
+            trial.Id, It.IsAny<Guid?>(), scheduledOn, OrganizationDeletionStage.FirstNotice,
             scheduledOn, OrganizationDeletionStage.FinalNotice, It.IsAny<CancellationToken>()), Times.Once);
         VerifyNotice(scheduledOn, finalNotice: true, Times.Once());
         VerifyNoDelete();
@@ -301,7 +301,7 @@ public class OrganizationRetentionServiceTests
 
         result.Value!.Cancelled.Should().Be(1);
         _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            active.Id, Today.AddDays(5), OrganizationDeletionStage.FinalNotice, null, null, It.IsAny<CancellationToken>()), Times.Once);
+            active.Id, It.IsAny<Guid?>(), Today.AddDays(5), OrganizationDeletionStage.FinalNotice, null, null, It.IsAny<CancellationToken>()), Times.Once);
         VerifyNoDelete();
         VerifyNoMail();
     }
@@ -318,6 +318,38 @@ public class OrganizationRetentionServiceTests
 
         result.Value!.Cancelled.Should().Be(1);
         VerifyNoDelete();
+        // De club kreeg al een datum: ze hoort dat die niet doorgaat.
+        _email.Verify(e => e.SendOrganizationDeletionCancelledAsync(
+            "info@brederode.be", "TC Brederode", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task RunAsync_ScheduleWithoutNotice_CancelsWithoutClubMail()
+    {
+        Subscription trial = EndedTrial(endedDaysAgo: 120, Today.AddDays(3), OrganizationDeletionStage.HandedToSuperAdmin);
+        trial.TrialEndsAt = Today.AddDays(10);
+        Arrange(trial);
+
+        Result<OrganizationRetentionReport> result = await Sut().RunAsync(dryRun: false);
+
+        result.Value!.Cancelled.Should().Be(1);
+        _email.Verify(e => e.SendOrganizationDeletionCancelledAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task RunAsync_Claim_ExpectsTheConcurrencyStampThatWasRead()
+    {
+        // Wordt het abonnement tussen lezen en claimen gewijzigd (bv. een plan via de Mollie-webhook),
+        // dan klopt de stamp niet meer en vertrekt er geen verwijdermail.
+        Subscription trial = EndedTrial(endedDaysAgo: 70);
+        Arrange(trial);
+
+        await Sut().RunAsync(dryRun: false);
+
+        _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
+            trial.Id, trial.ConcurrencyStamp, null, null, It.IsAny<DateOnly?>(), OrganizationDeletionStage.FirstNotice,
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // --- Betalende clubs ---
@@ -339,7 +371,7 @@ public class OrganizationRetentionServiceTests
 
         result.Value!.HandedToSuperAdmin.Should().Be(1);
         _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            cancelled.Id, null, null, Today.AddDays(-1), OrganizationDeletionStage.HandedToSuperAdmin,
+            cancelled.Id, It.IsAny<Guid?>(), null, null, Today.AddDays(-1), OrganizationDeletionStage.HandedToSuperAdmin,
             It.IsAny<CancellationToken>()), Times.Once);
         _email.Verify(e => e.SendBillingSuperAdminNoticeAsync(
             SuperAdmin, It.IsAny<string>(), It.Is<string>(b => b.Contains("TC Betaald")),
@@ -410,7 +442,7 @@ public class OrganizationRetentionServiceTests
         result.Value!.HandedToSuperAdmin.Should().Be(1);
         result.Value.Failed.Should().Be(0);
         _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            trial.Id, scheduledOn, stage, scheduledOn, OrganizationDeletionStage.HandedToSuperAdmin,
+            trial.Id, It.IsAny<Guid?>(), scheduledOn, stage, scheduledOn, OrganizationDeletionStage.HandedToSuperAdmin,
             It.IsAny<CancellationToken>()), Times.Once);
         _email.Verify(e => e.SendBillingSuperAdminNoticeAsync(
             SuperAdmin, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -450,7 +482,7 @@ public class OrganizationRetentionServiceTests
                 It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("outbox"));
         _subscriptions.Setup(r => r.TrySetDeletionScheduleAsync(
-                trial.Id, It.IsAny<DateOnly?>(), OrganizationDeletionStage.FirstNotice, null, null, CancellationToken.None))
+                trial.Id, It.IsAny<Guid?>(), It.IsAny<DateOnly?>(), OrganizationDeletionStage.FirstNotice, null, null, CancellationToken.None))
             .ThrowsAsync(new InvalidOperationException("db"));
 
         Result<OrganizationRetentionReport> result = await Sut().RunAsync(dryRun: false);
@@ -517,7 +549,7 @@ public class OrganizationRetentionServiceTests
 
         result.Value!.Cancelled.Should().Be(1);
         _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            trial.Id, Today, OrganizationDeletionStage.FinalNotice, null, null, It.IsAny<CancellationToken>()), Times.Once);
+            trial.Id, It.IsAny<Guid?>(), Today, OrganizationDeletionStage.FinalNotice, null, null, It.IsAny<CancellationToken>()), Times.Once);
         VerifyNoDelete();
     }
 
@@ -577,22 +609,47 @@ public class OrganizationRetentionServiceTests
         VerifyNoMail();
     }
 
-    [TestCase(EmailDeliveryStatus.Failed)]
-    [TestCase(EmailDeliveryStatus.Missing)]
-    public async Task RunAsync_FinalNoticeNotDelivered_PostponesAndSendsAgain(EmailDeliveryStatus status)
+    [Test]
+    public async Task RunAsync_FinalNoticeMissing_PostponesAndSendsAgain()
     {
         Subscription trial = EndedTrial(endedDaysAgo: 130, Today, OrganizationDeletionStage.FinalNotice);
         Arrange(trial);
         _noticeStatus.Setup(s => s.GetAsync(trial.OrganizationId, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(status);
+            .ReturnsAsync(EmailDeliveryStatus.Missing);
 
         Result<OrganizationRetentionReport> result = await Sut().RunAsync(dryRun: false);
 
         result.Value!.FinalNotices.Should().Be(1);
         _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            trial.Id, Today, OrganizationDeletionStage.FinalNotice,
+            trial.Id, It.IsAny<Guid?>(), Today, OrganizationDeletionStage.FinalNotice,
             Today.AddDays(7), OrganizationDeletionStage.FinalNotice, It.IsAny<CancellationToken>()), Times.Once);
         VerifyNotice(Today.AddDays(7), finalNotice: true, Times.Once());
+        VerifyNoDelete();
+    }
+
+    [Test]
+    public async Task RunAsync_FinalNoticeFailed_HandsToSuperAdminInsteadOfRetryingForever()
+    {
+        // De outbox gaf het op (onbestelbaar adres): niet elke week opnieuw, maar de superadmin verwittigen.
+        Subscription trial = EndedTrial(endedDaysAgo: 130, Today, OrganizationDeletionStage.FinalNotice);
+        Arrange(trial);
+        _noticeStatus.Setup(s => s.GetAsync(trial.OrganizationId, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(EmailDeliveryStatus.Failed);
+
+        Result<OrganizationRetentionReport> result = await Sut().RunAsync(dryRun: false);
+
+        result.Value!.HandedToSuperAdmin.Should().Be(1);
+        _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
+            trial.Id, It.IsAny<Guid?>(), Today, OrganizationDeletionStage.FinalNotice,
+            Today, OrganizationDeletionStage.HandedToSuperAdmin, It.IsAny<CancellationToken>()), Times.Once);
+        _email.Verify(e => e.SendBillingSuperAdminNoticeAsync(
+            SuperAdmin, It.IsAny<string>(), It.Is<string>(b => b.Contains("kon niet bezorgd worden")),
+            It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        _email.Verify(e => e.SendOrganizationDeletionNoticeAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<bool>(),
+            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _email.Verify(e => e.SendOrganizationDeletionCancelledAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         VerifyNoDelete();
     }
 
@@ -646,7 +703,7 @@ public class OrganizationRetentionServiceTests
         result.Value!.HandedToSuperAdmin.Should().Be(1);
         result.Value.Failed.Should().Be(0);
         _subscriptions.Verify(r => r.TrySetDeletionScheduleAsync(
-            trial.Id, Today, OrganizationDeletionStage.HandedToSuperAdmin, It.IsAny<DateOnly?>(),
+            trial.Id, It.IsAny<Guid?>(), Today, OrganizationDeletionStage.HandedToSuperAdmin, It.IsAny<DateOnly?>(),
             It.IsAny<OrganizationDeletionStage?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

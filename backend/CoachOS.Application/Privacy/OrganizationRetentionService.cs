@@ -21,12 +21,13 @@ namespace CoachOS.Application.Privacy;
 /// <item>7 dagen voor die datum: de laatste mail (ligt de datum al voorbij omdat de job stillag,
 /// dan schuift ze op naar 7 dagen na deze mail).</item>
 /// <item>Op de datum, en pas als de laatste mail echt verstuurd is: verwijderen via
-/// <see cref="IOrganizationOffboardingService.DeleteExpiredAsync"/>. Mislukte of verdwenen laatste
-/// mail: opnieuw versturen met een datum 7 dagen later.</item>
+/// <see cref="IOrganizationOffboardingService.DeleteExpiredAsync"/>. Verdwenen laatste mail: opnieuw
+/// versturen met een datum 7 dagen later. Definitief mislukt (onbestelbaar adres): naar de superadmin.</item>
 /// </list>
 /// Clubs met facturen worden niet verwijderd (wettelijke bewaarplicht): de superadmin krijgt één
 /// melding en een club die al een verwijdermail kreeg, hoort dat de verwijdering niet doorgaat.
-/// Kiest een club opnieuw een plan, dan vervalt de planning. Een verlopen proef telt niet als
+/// Kiest een club opnieuw een plan, dan vervalt de planning; vervalt ze hier (bv. een verlengde
+/// proef) na een verwijdermail, dan hoort de club dat ook. Een verlopen proef telt niet als
 /// einde zolang <see cref="BillingOptions.EnforceTrialExpiry"/> uit staat (volledige toegang).
 /// </summary>
 public class OrganizationRetentionService(
@@ -146,7 +147,8 @@ public class OrganizationRetentionService(
         // Sinds de eerste mail een betaling gestart (bv. een afgebroken checkout): de offboarding
         // weigert dan, dus niet verder aftellen maar de superadmin verwittigen.
         if (await HasSubscriptionPaymentsAsync(subscription, ct))
-            return await HandToSuperAdminAsync(subscription, scheduledOn, deletableFrom.Value, today, dryRun, ct);
+            return await HandToSuperAdminAsync(
+                subscription, scheduledOn, InvoicesMessage(subscription, deletableFrom.Value, today), dryRun, ct);
 
         if (!HasEmail(subscription))
             return Outcome.SkippedNoEmail;
@@ -178,7 +180,7 @@ public class OrganizationRetentionService(
         if (await HasSubscriptionPaymentsAsync(subscription, ct))
         {
             return today >= from
-                ? await HandToSuperAdminAsync(subscription, from, from, today, dryRun, ct)
+                ? await HandToSuperAdminAsync(subscription, from, InvoicesMessage(subscription, from, today), dryRun, ct)
                 : Outcome.None;
         }
 
@@ -204,7 +206,9 @@ public class OrganizationRetentionService(
 
     /// <summary>
     /// Verwijdert enkel als de laatste mail voor exact deze datum verstuurd is. Nog onderweg:
-    /// wachten. Mislukt of verdwenen: opnieuw versturen met een datum 7 dagen later.
+    /// wachten. Verdwenen: opnieuw versturen met een datum 7 dagen later. Mislukt (de outbox gaf het
+    /// na al haar pogingen op, dus het adres is onbestelbaar): niet eindeloos opnieuw proberen maar
+    /// de superadmin verwittigen, anders blijven de gegevens stil langer dan 90 dagen staan.
     /// </summary>
     private async Task<Outcome> DeleteWhenFinalNoticeDeliveredAsync(
         Subscription subscription, DateOnly scheduledOn, DateOnly today, bool dryRun, CancellationToken ct)
@@ -219,6 +223,12 @@ public class OrganizationRetentionService(
                 return await DeleteAsync(subscription, scheduledOn, dryRun, ct);
             case EmailDeliveryStatus.Pending:
                 return Outcome.None;
+            case EmailDeliveryStatus.Failed:
+                return await HandToSuperAdminAsync(subscription, scheduledOn,
+                    $"De laatste verwijdermail aan {subscription.Organization.Name} ({subscription.Organization.Email}) " +
+                    $"kon niet bezorgd worden, dus de automatische verwijdering op {scheduledOn:dd/MM/yyyy} gaat niet door. " +
+                    "Controleer het mailadres en handel dit manueel af.",
+                    dryRun, ct, tellClub: false);
             default:
                 logger.LogWarning(
                     "Organisatieretentie: laatste verwijdermail voor organisatie {OrganizationId} niet verstuurd ({Status}); verwijdering uitgesteld en mail opnieuw ingepland",
@@ -277,9 +287,24 @@ public class OrganizationRetentionService(
         }
     }
 
+    private static bool ClubWasNotified(Subscription subscription)
+        => subscription.DeletionStage is OrganizationDeletionStage.FirstNotice or OrganizationDeletionStage.FinalNotice;
+
+    private static string InvoicesMessage(Subscription subscription, DateOnly deletableFrom, DateOnly today)
+    {
+        string retention = deletableFrom <= today
+            ? $"De bewaartermijn van {subscription.Organization.Name} liep af op {deletableFrom:dd/MM/yyyy}"
+            : $"De bewaartermijn van {subscription.Organization.Name} loopt af op {deletableFrom:dd/MM/yyyy}";
+        string notified = ClubWasNotified(subscription)
+            ? " De club kreeg al een verwijdermail en hoort nu dat de verwijdering niet doorgaat."
+            : string.Empty;
+        return $"{retention}, maar de club heeft facturen met wettelijke bewaarplicht. " +
+               $"De automatische verwijdering slaat haar over: handel dit manueel af.{notified}";
+    }
+
     private async Task<Outcome> HandToSuperAdminAsync(
-        Subscription subscription, DateOnly scheduleOn, DateOnly deletableFrom, DateOnly today,
-        bool dryRun, CancellationToken ct)
+        Subscription subscription, DateOnly scheduleOn, string message, bool dryRun, CancellationToken ct,
+        bool tellClub = true)
     {
         if (dryRun) return Outcome.HandedToSuperAdmin;
 
@@ -288,32 +313,20 @@ public class OrganizationRetentionService(
         {
             // Niet claimen: zodra het adres ingesteld is, volgt de melding alsnog.
             logger.LogWarning(
-                "Organisatieretentie: organisatie {OrganizationId} heeft facturen en wordt niet automatisch verwijderd; geen superadmin-adres geconfigureerd",
+                "Organisatieretentie: organisatie {OrganizationId} moet manueel afgehandeld worden, maar er is geen superadmin-adres geconfigureerd",
                 subscription.OrganizationId);
             return Outcome.None;
         }
 
-        bool clubWasNotified = subscription.DeletionStage is OrganizationDeletionStage.FirstNotice
-            or OrganizationDeletionStage.FinalNotice;
+        bool clubWasNotified = tellClub && ClubWasNotified(subscription);
 
         if (!await ClaimAsync(subscription, scheduleOn, OrganizationDeletionStage.HandedToSuperAdmin, ct))
             return Outcome.None;
 
         try
         {
-            string retention = deletableFrom <= today
-                ? $"De bewaartermijn van {subscription.Organization.Name} liep af op {deletableFrom:dd/MM/yyyy}"
-                : $"De bewaartermijn van {subscription.Organization.Name} loopt af op {deletableFrom:dd/MM/yyyy}";
-            string notified = clubWasNotified
-                ? " De club kreeg al een verwijdermail en hoort nu dat de verwijdering niet doorgaat."
-                : string.Empty;
             await email.SendBillingSuperAdminNoticeAsync(
-                to,
-                "Organisatie handmatig verwijderen",
-                $"{retention}, maar de club heeft facturen met wettelijke bewaarplicht. " +
-                $"De automatische verwijdering slaat haar over: handel dit manueel af.{notified}",
-                $"{FrontendBaseUrl}/super-admin",
-                ct);
+                to, "Organisatie handmatig verwijderen", message, $"{FrontendBaseUrl}/super-admin", ct);
         }
         catch
         {
@@ -325,7 +338,7 @@ public class OrganizationRetentionService(
             await TellClubDeletionCancelledAsync(subscription, ct);
 
         logger.LogInformation(
-            "Organisatieretentie: organisatie {OrganizationId} heeft facturen, gemeld aan de superadmin",
+            "Organisatieretentie: organisatie {OrganizationId} gemeld aan de superadmin voor manuele afhandeling",
             subscription.OrganizationId);
         return Outcome.HandedToSuperAdmin;
     }
@@ -371,13 +384,17 @@ public class OrganizationRetentionService(
         if (dryRun) return Outcome.Cancelled;
 
         bool cancelled = await subscriptions.TrySetDeletionScheduleAsync(
-            subscription.Id, subscription.ScheduledDeletionOn, subscription.DeletionStage, null, null, ct);
-        if (cancelled)
-        {
-            logger.LogInformation("Organisatieretentie: geplande verwijdering van organisatie {OrganizationId} vervallen",
-                subscription.OrganizationId);
-        }
-        return cancelled ? Outcome.Cancelled : Outcome.None;
+            subscription.Id, subscription.ConcurrencyStamp, subscription.ScheduledDeletionOn, subscription.DeletionStage,
+            null, null, ct);
+        if (!cancelled)
+            return Outcome.None;
+
+        logger.LogInformation("Organisatieretentie: geplande verwijdering van organisatie {OrganizationId} vervallen",
+            subscription.OrganizationId);
+        // Bv. een verlengde proef: de club kreeg een datum die nu niet meer geldt.
+        if (ClubWasNotified(subscription))
+            await TellClubDeletionCancelledAsync(subscription, ct);
+        return Outcome.Cancelled;
     }
 
     private string FrontendBaseUrl => appOptions.Value.FrontendBaseUrl.TrimEnd('/');
@@ -385,7 +402,8 @@ public class OrganizationRetentionService(
     private Task<bool> ClaimAsync(
         Subscription subscription, DateOnly deletionOn, OrganizationDeletionStage stage, CancellationToken ct)
         => subscriptions.TrySetDeletionScheduleAsync(
-            subscription.Id, subscription.ScheduledDeletionOn, subscription.DeletionStage, deletionOn, stage, ct);
+            subscription.Id, subscription.ConcurrencyStamp, subscription.ScheduledDeletionOn, subscription.DeletionStage,
+            deletionOn, stage, ct);
 
     /// <summary>
     /// Draait een claim terug na een mislukte mail, zonder het (mogelijk geannuleerde) token.
@@ -396,8 +414,9 @@ public class OrganizationRetentionService(
     {
         try
         {
+            // Zonder stamp: de claim zelf gaf al een nieuwe; de verwachte planning volstaat.
             await subscriptions.TrySetDeletionScheduleAsync(
-                subscription.Id, deletionOn, stage, subscription.ScheduledDeletionOn, subscription.DeletionStage,
+                subscription.Id, null, deletionOn, stage, subscription.ScheduledDeletionOn, subscription.DeletionStage,
                 CancellationToken.None);
         }
         catch (Exception ex)

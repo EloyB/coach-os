@@ -94,7 +94,7 @@ public class SubscriptionRepository(ApplicationDbContext context) : ISubscriptio
             .ToListAsync(ct);
 
     public async Task<bool> TrySetDeletionScheduleAsync(
-        Guid subscriptionId,
+        Guid subscriptionId, Guid? expectedConcurrencyStamp,
         DateOnly? expectedScheduledOn, OrganizationDeletionStage? expectedStage,
         DateOnly? newScheduledOn, OrganizationDeletionStage? newStage,
         CancellationToken ct = default)
@@ -106,7 +106,8 @@ public class SubscriptionRepository(ApplicationDbContext context) : ISubscriptio
             .IgnoreQueryFilters()
             .Where(s => s.Id == subscriptionId
                         && s.ScheduledDeletionOn == expectedScheduledOn
-                        && s.DeletionStage == expectedStage)
+                        && s.DeletionStage == expectedStage
+                        && (expectedConcurrencyStamp == null || s.ConcurrencyStamp == expectedConcurrencyStamp))
             // Nieuwe ConcurrencyStamp: een gelijktijdige tracked save (bv. ActivatePaidPlan via de
             // Mollie-webhook) krijgt dan een conflict en leest opnieuw, in plaats van de planning
             // stil te laten staan.
