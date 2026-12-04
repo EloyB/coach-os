@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import { Euro, Info, Plus, Trash2 } from "lucide-react";
 import {
   getLessonSeriePrices,
@@ -14,17 +15,20 @@ import { inputClass, btnPrimary, btnSecondary } from "@/lib/styles";
 import { localId } from "@/lib/local-id";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DescriptionEditor, keepDialogForLinkField } from "@/components/forms/rich-text-editor";
 
 type PriceDraft = {
   id: string;
   label: string;
   description: string;
   totalPrice: string;
+  isPublic: boolean;
 };
 
 function toDraft(p: LessonSeriePriceDto, index: number): PriceDraft {
@@ -33,6 +37,7 @@ function toDraft(p: LessonSeriePriceDto, index: number): PriceDraft {
     label: p.label,
     description: p.description ?? "",
     totalPrice: String(p.totalPrice),
+    isPublic: p.isPublic,
   };
 }
 
@@ -49,6 +54,7 @@ export function PriceMatrixSection({
   seriesId: string;
   legacyPrice: number;
 }) {
+  const t = useTranslations("lessonSeries");
   const queryClient = useQueryClient();
   const [drafts, setDrafts] = useState<PriceDraft[]>([]);
   const [saving, setSaving] = useState(false);
@@ -57,6 +63,7 @@ export function PriceMatrixSection({
   const [newLabel, setNewLabel] = useState("");
   const [newPrice, setNewPrice] = useState("");
   const [newDescription, setNewDescription] = useState("");
+  const [newAdminOnly, setNewAdminOnly] = useState(false);
 
   const { data: prices, isLoading } = useQuery({
     queryKey: ["lessonSeriePrices", seriesId],
@@ -98,23 +105,25 @@ export function PriceMatrixSection({
       }
 
       payload.push({
+        id: draft.id.startsWith("new-") ? undefined : draft.id,
         label: draft.label.trim(),
         description: draft.description.trim() || null,
         totalPrice: amount,
         sortOrder: index,
         reusableKey: null,
+        isPublic: draft.isPublic,
       });
     }
 
     setSaving(true);
     try {
-      await saveLessonSeriePrices(seriesId, payload);
+      const saved = await saveLessonSeriePrices(seriesId, payload);
       toast.success(
         payload.length === 0
           ? "Prijsopties gewist — de reeks gebruikt weer de standaardprijs"
           : "Prijsopties opgeslagen",
       );
-      queryClient.invalidateQueries({ queryKey: ["lessonSeriePrices", seriesId] });
+      queryClient.setQueryData(["lessonSeriePrices", seriesId], saved);
       setDirty(false);
       return true;
     } catch {
@@ -148,15 +157,15 @@ export function PriceMatrixSection({
       label,
       description: newDescription.trim(),
       totalPrice: newPrice,
+      isPublic: !newAdminOnly,
     };
-    const next = [...drafts, option];
-    const ok = await persist(next);
+    const ok = await persist([...drafts, option]);
     if (ok) {
-      setDrafts(next);
       setAddOpen(false);
       setNewLabel("");
       setNewPrice("");
       setNewDescription("");
+      setNewAdminOnly(false);
     }
   }
 
@@ -244,13 +253,23 @@ export function PriceMatrixSection({
                   {/* Regel 2 — beschrijving over de volle breedte */}
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">Beschrijving</label>
-                    <textarea
-                      className={inputClass + " min-h-16"}
-                      value={option.description}
-                      placeholder="Optioneel — voor wie of wanneer geldt dit tarief?"
-                      onChange={(e) => update(option.id, { description: e.target.value })}
+                    <DescriptionEditor
+                      compact
+                      initialValue={option.description}
+                      label="Beschrijving"
+                      onChange={(description) => update(option.id, { description })}
                     />
                   </div>
+
+                  <label className="flex items-start gap-2 text-xs text-gray-600">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={!option.isPublic}
+                      onChange={(e) => update(option.id, { isPublic: !e.target.checked })}
+                    />
+                    {t("priceOptionAdminOnly")}
+                  </label>
                 </div>
               ))}
             </div>
@@ -276,11 +295,12 @@ export function PriceMatrixSection({
         <DialogContent
           className="sm:max-w-md"
           onOpenAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={keepDialogForLinkField}
         >
           <DialogHeader>
             <DialogTitle>Prijsoptie toevoegen</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <DialogBody className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem]">
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-600">
@@ -316,14 +336,23 @@ export function PriceMatrixSection({
               <label className="mb-1 block text-xs font-medium text-gray-600">
                 Beschrijving
               </label>
-              <textarea
-                className={inputClass + " min-h-16"}
-                value={newDescription}
-                placeholder="Optioneel — voor wie of wanneer geldt dit tarief?"
-                onChange={(e) => setNewDescription(e.target.value)}
+              <DescriptionEditor
+                compact
+                initialValue={newDescription}
+                label="Beschrijving"
+                onChange={setNewDescription}
               />
             </div>
-          </div>
+            <label className="flex items-start gap-2 text-xs text-gray-600">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={newAdminOnly}
+                onChange={(e) => setNewAdminOnly(e.target.checked)}
+              />
+              {t("priceOptionAdminOnly")}
+            </label>
+          </DialogBody>
           <DialogFooter>
             <button
               type="button"

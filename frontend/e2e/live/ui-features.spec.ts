@@ -69,9 +69,9 @@ test.describe("Live UI — lessenreeks detailpagina", () => {
     await expect(dialog).toBeVisible();
 
     // De labels hebben geen htmlFor-koppeling, dus via input-locators binnen de dialog.
-    await dialog.locator('input:not([type="number"])').fill("Jeugdtarief");
+    await dialog.locator('input:not([type="number"]):not([type="checkbox"])').fill("Jeugdtarief");
     await dialog.locator('input[type="number"]').fill("95");
-    await dialog.locator("textarea").fill("Tot en met 17 jaar");
+    await dialog.getByRole("textbox", { name: "Beschrijving" }).fill("Tot en met 17 jaar");
     await dialog.getByRole("button", { name: "Toevoegen", exact: true }).click();
 
     await expect(page.getByText("Prijsopties opgeslagen")).toBeVisible();
@@ -85,7 +85,7 @@ test.describe("Live UI — lessenreeks detailpagina", () => {
     expect(prices).toHaveLength(1);
     expect(prices[0].label).toBe("Jeugdtarief");
     expect(prices[0].totalPrice).toBe(95);
-    expect(prices[0].description).toBe("Tot en met 17 jaar");
+    expect(prices[0].description).toBe("<p>Tot en met 17 jaar</p>");
 
     // Opruimen zodat de reeks weer op de standaardprijs staat.
     const clear = await request.put(`${API_URL}/lessonseries/${seriesId}/prices`, {
@@ -134,6 +134,7 @@ test.describe("Live UI — lessenreeks detailpagina", () => {
         data: {
           studentName,
           studentEmail: email,
+          studentPhone: "0470 12 34 56",
           dateOfBirth: "1991-03-03",
           responses: [],
         },
@@ -183,6 +184,7 @@ test.describe("Live UI — lessenreeks detailpagina", () => {
         data: {
           studentName,
           studentEmail: email,
+          studentPhone: "0470 12 34 56",
           dateOfBirth: child.toISOString().slice(0, 10),
           responses: [],
         },
@@ -247,6 +249,7 @@ test.describe("Live UI — publiek inschrijfformulier", () => {
     await textInputs.nth(0).fill("E2E");
     await textInputs.nth(1).fill("Formulier");
     await page.locator('input[type="email"]').fill(email);
+    await page.locator('input[type="tel"]').fill("0470 12 34 56");
     await page.getByLabel("Geboortedatum").fill("1988-09-09");
 
     await page.getByRole("button", { name: "Inschrijven" }).click();

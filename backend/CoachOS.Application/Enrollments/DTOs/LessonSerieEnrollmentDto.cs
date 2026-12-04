@@ -1,3 +1,5 @@
+using CoachOS.Application.OrganizationTerms.DTOs;
+
 namespace CoachOS.Application.Enrollments.DTOs;
 
 public class LessonSerieEnrollmentDto
@@ -63,6 +65,9 @@ public class LessonSerieEnrollmentDto
     /// namens de leerling, ook al bestaat er nog geen betaling.
     /// </summary>
     public bool IsAwaitingConfirmation { get; set; }
+
+    /// <summary>Aanvaarde algemene voorwaarden van de organisatie; null als er niets aanvaard is.</summary>
+    public AcceptedTermsDto? AcceptedTerms { get; set; }
 
     public List<EnrollmentResponseItemDto> FormResponses { get; set; } = new();
 }

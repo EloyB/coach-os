@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { EnrollmentStatusBadge } from "./enrollment-status-badge";
 import { btnPrimary, btnSecondary } from "@/lib/styles";
-import { getEnrollmentsWithPreferences } from "@/lib/api/enrollments";
+import { getEnrollmentsWithPreferences, isPriceOptionLocked } from "@/lib/api/enrollments";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { getLessonSeriePrices } from "@/lib/api/lessonSeriePrices";
 import { getPublicTimeSlots } from "@/lib/api/timeSlots";
@@ -94,11 +94,8 @@ export function EnrollmentDetailDialog({
   });
 
   // De prijsoptie is één gedeelde waarde voor de groep (de leider = `enrollment` draagt de
-  // betaling). Vergrendeld zodra de groep betaald/bevestigd/geannuleerd is — gelijk aan de gate.
-  const groupPriceLocked =
-    enrollment.status === "Confirmed" ||
-    enrollment.status === "PendingPayment" ||
-    enrollment.status === "Cancelled";
+  // betaling). Vergrendeld zodra een betaling loopt/geslaagd is of de groep geannuleerd is — gelijk aan de gate.
+  const groupPriceLocked = isPriceOptionLocked(enrollment, groupMembers);
 
   // Voorkeuren van déze inschrijving, geïndexeerd op slot-id.
   const prefMap = useMemo(() => {
@@ -120,6 +117,9 @@ export function EnrollmentDetailDialog({
   const waPhone = enrollment.studentPhone?.replace(/[^0-9+]/g, "").replace(/^\+/, "");
 
   const hasGroup = !!(groupMembers && groupMembers.length > 0);
+  // Algemene antwoorden (één keer per inschrijving) staan bij de leider en krijgen een eigen kop.
+  const generalResponses = enrollment.formResponses.filter((r) => r.scope === 1);
+  const personalResponses = enrollment.formResponses.filter((r) => r.scope !== 1);
   const tabs: { id: TabId; label: string }[] = [
     { id: "gegevens", label: t("sectionBasic") },
     ...(hasGroup ? [{ id: "leden" as TabId, label: t("tabMembers") }] : []),
@@ -287,21 +287,50 @@ export function EnrollmentDetailDialog({
                   </dd>
                 </div>
               )}
+              {enrollment.acceptedTerms && (
+                <DetailRow
+                  label={t("acceptedTerms")}
+                  value={t(enrollment.acceptedTerms.type === "link" ? "acceptedTermsLink" : "acceptedTermsText", {
+                    version: enrollment.acceptedTerms.version,
+                    url: enrollment.acceptedTerms.url ?? "",
+                    date: new Date(enrollment.acceptedTerms.acceptedAt).toLocaleString("nl-BE", {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    }),
+                  })}
+                />
+              )}
               <DetailRow
                 label={t("openToGrouping")}
                 value={enrollment.isOpenToGrouping ? t("yes") : t("no")}
               />
             </dl>
 
+            {generalResponses.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                  {t("sectionGeneralResponses")}
+                </h3>
+                <dl className="space-y-3">
+                  {generalResponses.map((r, i) => (
+                    <div key={i}>
+                      <dt className="text-xs text-gray-500">{r.fieldLabel}</dt>
+                      <dd className="mt-0.5 text-sm text-gray-800">{r.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
             <div className="space-y-2">
               <h3 className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
                 {t("sectionResponses")}
               </h3>
-              {enrollment.formResponses.length === 0 ? (
+              {personalResponses.length === 0 ? (
                 <p className="text-sm text-gray-400">{t("noResponses")}</p>
               ) : (
                 <dl className="space-y-3">
-                  {enrollment.formResponses.map((r, i) => (
+                  {personalResponses.map((r, i) => (
                     <div key={i}>
                       <dt className="text-xs text-gray-500">{r.fieldLabel}</dt>
                       <dd className="mt-0.5 text-sm text-gray-800">{r.value}</dd>
@@ -340,6 +369,7 @@ export function EnrollmentDetailDialog({
                       .map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.label} — €{o.totalPrice}
+                          {o.isPublic ? "" : ` ${t("priceOptionHiddenSuffix")}`}
                         </option>
                       ))}
                   </select>

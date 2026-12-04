@@ -3,12 +3,14 @@ using System.Reflection;
 using CoachOS.Application.Camps;
 using CoachOS.Application.Dashboard;
 using CoachOS.Application.Enrollments;
+using CoachOS.Application.Enrollments.Submit;
 using CoachOS.Application.Export;
 using CoachOS.Application.LessonReschedule;
 using CoachOS.Application.LessonSerie;
 using CoachOS.Application.Mappings;
 using CoachOS.Application.Onboarding;
 using CoachOS.Application.OrganizationSettings;
+using CoachOS.Application.OrganizationTerms;
 using CoachOS.Application.Payments;
 using CoachOS.Application.Planning;
 using CoachOS.Application.Privacy;
@@ -29,6 +31,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddLocalization();
+        services.AddScoped<AccountEmail.IAccountEmailService, AccountEmail.AccountEmailService>();
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
         services.AddScoped<ApplicationMapper>();
         services.AddScoped<WebsiteContact.IWebsiteContactService, WebsiteContact.WebsiteContactService>();
@@ -41,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<ITennisClubService, TennisClubService>();
         services.AddScoped<ITrainerAvailabilityService, TrainerAvailabilityService>();
         services.AddScoped<IEnrollmentService, EnrollmentService>();
+        services.AddScoped<IEnrollmentSubmissionService, EnrollmentSubmissionService>();
         services.AddScoped<IPricingService, PricingService>();
         services.AddScoped<ILessonSeriePricingService, LessonSeriePricingService>();
         services.AddScoped<IPlanningService, PlanningService>();
@@ -54,12 +59,14 @@ public static class DependencyInjection
         services.AddScoped<IStandaloneLessonService, StandaloneLessonService>();
         services.AddScoped<IInvitationPublicService, InvitationPublicService>();
         services.AddScoped<IOrganizationSettingsService, OrganizationSettingsService>();
+        services.AddScoped<IOrganizationTermsService, OrganizationTermsService>();
         services.AddScoped<IOnboardingService, OnboardingService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<IPlanningExportService, PlanningExportService>();
         services.AddScoped<ICampExportService, CampExportService>();
         services.AddScoped<ISubscriptionAccessService, SubscriptionAccessService>();
+        services.AddScoped<IActiveStudentCountService, ActiveStudentCountService>();
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<PlayerErasureExecutor>();
         services.AddScoped<IPlayerErasureService, PlayerErasureService>();

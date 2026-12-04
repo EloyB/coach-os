@@ -1,5 +1,6 @@
 import apiClient from "@/lib/api-client";
 import publicApiClient from "@/lib/public-api-client";
+import type { AcceptedTermsDto, PublicTermsDto } from "./organizationTerms";
 
 export interface CampDayTrainerDto {
   trainerId: string;
@@ -66,6 +67,7 @@ export interface CampDetailDto {
 }
 
 export interface PublicCampDto {
+  terms?: PublicTermsDto | null;
   id: string;
   name: string;
   description: string | null;
@@ -139,16 +141,21 @@ export interface CampGroupMemberRequest {
   participantName: string;
   participantEmail: string;
   participantPhone?: string;
+  /** yyyy-MM-dd */
+  dateOfBirth: string;
   responses: { campFormFieldId: string; value: string }[];
 }
 
 export interface SubmitCampEnrollmentRequest {
   participantName: string;
   participantEmail: string;
-  participantPhone?: string;
+  participantPhone: string;
+  /** yyyy-MM-dd */
+  dateOfBirth: string;
   responses: { campFormFieldId: string; value: string }[];
   enrollmentType?: string; // "solo" | "group"
   groupMembers?: CampGroupMemberRequest[];
+  acceptedTermsVersionId?: string;
 }
 
 export interface SubmitCampEnrollmentResult {
@@ -162,10 +169,13 @@ export interface CampPaymentOptions {
 }
 
 export interface CampEnrollmentDto {
+  acceptedTerms?: AcceptedTermsDto | null;
   id: string;
   participantName: string;
   participantEmail: string;
   participantPhone: string | null;
+  /** yyyy-MM-dd; oude inschrijvingen hebben er geen. */
+  dateOfBirth: string | null;
   status: string;
   enrolledAt: string;
   groupName: string | null;
@@ -204,7 +214,8 @@ export async function deleteCamp(id: string): Promise<void> {
 }
 export async function getCampForm(campId: string): Promise<CampEnrollmentFormDto | null> {
   const { data } = await publicApiClient.get<CampEnrollmentFormDto | null>(`/public/camps/${campId}/form`);
-  return data;
+  // Een kamp zonder formulier geeft 200 met een lege body: axios levert dan "" i.p.v. null.
+  return data || null;
 }
 export async function saveCampForm(campId: string, fields: SaveCampFormFieldRequest[]): Promise<string> {
   const { data } = await apiClient.put<string>(`/camps/${campId}/form`, { fields });
@@ -218,6 +229,8 @@ export interface CreateManualCampEnrollmentRequest {
   participantName: string;
   participantEmail: string;
   participantPhone: string | null;
+  /** yyyy-MM-dd */
+  dateOfBirth: string;
   /** true = cash al ontvangen (bevestigd); false = nog te betalen. Enkel relevant voor betaalde kampen. */
   paid: boolean;
   /** Gekozen tarief; null = hoofdprijs. */
@@ -238,6 +251,8 @@ export interface AddCampGroupMemberRequest {
   participantName: string;
   participantEmail: string;
   participantPhone: string | null;
+  /** yyyy-MM-dd */
+  dateOfBirth: string;
   /** Gekozen tarief; null = hoofdprijs. */
   campPriceId?: string | null;
   responses: { campFormFieldId: string; value: string }[];
@@ -257,6 +272,8 @@ export interface UpdateCampEnrollmentRequest {
   participantName: string;
   participantEmail: string;
   participantPhone: string | null;
+  /** yyyy-MM-dd */
+  dateOfBirth?: string | null;
   /** Gekozen tarief; null = hoofdprijs. */
   campPriceId?: string | null;
   responses: { campFormFieldId: string; value: string }[];

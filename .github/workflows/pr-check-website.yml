@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'website/**'
+      - 'docs/legal/**'
       - '!website/**/*.md'
       - '.github/workflows/pr-check-website.yml'
 
@@ -21,10 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Zelfde major als het productie-image (website/Dockerfile.prod: node:24-alpine).
+      # Zelfde major als het productie-image (website/Dockerfile.prod: node:26-alpine).
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
 
       - uses: oven-sh/setup-bun@v2
         with:

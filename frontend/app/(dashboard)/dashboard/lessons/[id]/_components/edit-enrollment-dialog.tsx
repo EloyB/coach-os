@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/forms/field-error";
 import { inputClass, btnPrimary, btnSecondary } from "@/lib/styles";
-import { updateBasicEnrollment } from "@/lib/api/enrollments";
+import { getLessonSeriesEnrollments, isPriceOptionLocked, updateBasicEnrollment } from "@/lib/api/enrollments";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { getLessonSeriePrices } from "@/lib/api/lessonSeriePrices";
 
@@ -50,12 +50,17 @@ export function EditEnrollmentDialog({
     queryFn: () => getLessonSeriePrices(seriesId),
   });
 
-  // Prijsoptie is vergrendeld zodra er betaald/bevestigd is of een betaling loopt.
-  const priceLocked =
-    enrollment.status === "Confirmed" ||
-    enrollment.status === "PendingPayment" ||
-    enrollment.status === "Cancelled";
   const inGroup = enrollment.enrollmentGroupId !== null;
+  // Ook de andere leden: de betaling van de groep staat bij de leider.
+  const { data: enrollments = [] } = useQuery({
+    queryKey: ["enrollments", seriesId],
+    queryFn: () => getLessonSeriesEnrollments(seriesId),
+    enabled: open && inGroup,
+  });
+  const priceLocked = isPriceOptionLocked(
+    enrollment,
+    inGroup ? enrollments.filter((e) => e.enrollmentGroupId === enrollment.enrollmentGroupId) : [],
+  );
 
   const form = useForm<BasicEnrollmentFormValues>({
     resolver: zodResolver(basicEnrollmentSchema),
@@ -170,6 +175,7 @@ export function EditEnrollmentDialog({
                       .map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.label} — €{o.totalPrice}
+                          {o.isPublic ? "" : ` ${t("priceOptionHiddenSuffix")}`}
                         </option>
                       ))}
                   </select>

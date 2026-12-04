@@ -48,6 +48,7 @@ public class ApplicationDbContext(
     public DbSet<HeadTrainerClub> HeadTrainerClubs { get; set; } = null!;
     public DbSet<RescheduleRequest> RescheduleRequests { get; set; } = null!;
     public DbSet<LessonInvitation> LessonInvitations { get; set; } = null!;
+    public DbSet<OrganizationTermsVersion> OrganizationTermsVersions { get; set; } = null!;
     public DbSet<OrganizationSettings> OrganizationSettings { get; set; } = null!;
     public DbSet<MollieConnection> MollieConnections { get; set; } = null!;
     public DbSet<OAuthState> OAuthStates { get; set; } = null!;
@@ -103,6 +104,7 @@ public class ApplicationDbContext(
         builder.ApplyConfiguration(new RescheduleRequestConfiguration());
         builder.ApplyConfiguration(new LessonInvitationConfiguration());
         builder.ApplyConfiguration(new OrganizationSettingsConfiguration());
+        builder.ApplyConfiguration(new OrganizationTermsVersionConfiguration());
         builder.ApplyConfiguration(new MollieConnectionConfiguration());
         builder.ApplyConfiguration(new OAuthStateConfiguration());
         builder.ApplyConfiguration(new CampConfiguration());
@@ -164,6 +166,8 @@ public class ApplicationDbContext(
             _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
         builder.Entity<LessonInvitation>().HasQueryFilter(e =>
             _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
+        builder.Entity<OrganizationTermsVersion>().HasQueryFilter(e =>
+            _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
         builder.Entity<OrganizationSettings>().HasQueryFilter(e =>
             _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
         builder.Entity<MollieConnection>().HasQueryFilter(e =>
@@ -207,6 +211,29 @@ public class ApplicationDbContext(
         return base.SaveChanges();
     }
 
+    /// <summary>
+    /// Zet ActiveSince bij inschrijvingen die zonder bevestigingslink meteen actief zijn: een nieuwe
+    /// kampinschrijving (PendingPayment of Confirmed) en een nieuwe les-inschrijving die direct Confirmed is
+    /// (handmatig). Lesinschrijvingen via de planning krijgen ActiveSince pas wanneer de leerling de
+    /// mail-link bevestigt (StudentConfirmationService).
+    /// </summary>
+    private void StampActiveSince(DateTime now)
+    {
+        foreach (var entry in ChangeTracker.Entries<Enrollment>())
+        {
+            if (entry.State == EntityState.Added && entry.Entity.ActiveSince is null
+                && entry.Entity.Status == Domain.Enums.EnrollmentStatus.Confirmed)
+                entry.Entity.ActiveSince = now;
+        }
+
+        foreach (var entry in ChangeTracker.Entries<CampEnrollment>())
+        {
+            if (entry.State == EntityState.Added && entry.Entity.ActiveSince is null
+                && entry.Entity.Status is Domain.Enums.EnrollmentStatus.Confirmed or Domain.Enums.EnrollmentStatus.PendingPayment)
+                entry.Entity.ActiveSince = now;
+        }
+    }
+
     private void UpdateAuditFields()
     {
         var now = DateTime.UtcNow;
@@ -229,6 +256,8 @@ public class ApplicationDbContext(
                     subscription.ConcurrencyStamp = Guid.NewGuid();
             }
         }
+
+        StampActiveSince(now);
 
         foreach (var entry in
             ChangeTracker.Entries<ApplicationUser>())

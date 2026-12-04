@@ -18,4 +18,7 @@ public record SubmitEnrollmentRequest
     public bool IsOpenToGrouping { get; init; }
     public Guid? SelectedPriceOptionId { get; init; }
     public List<GroupMemberDto>? GroupMembers { get; init; }
+
+    /// <summary>De versie van de algemene voorwaarden waarmee de indiener akkoord ging; geldt voor de hele groep.</summary>
+    public Guid? AcceptedTermsVersionId { get; init; }
 }

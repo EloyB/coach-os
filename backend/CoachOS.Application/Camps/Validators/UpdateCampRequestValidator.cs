@@ -16,6 +16,10 @@ public class UpdateCampRequestValidator : AbstractValidator<UpdateCampRequest>
 
     public UpdateCampRequestValidator()
     {
+        // Ruime grens op de ruwe invoer; de echte limiet geldt na het saneren (CampService).
+        RuleFor(x => x.Description)
+            .MaximumLength(20_000).WithMessage("De omschrijving is te lang.");
+
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Naam is verplicht")
             .MaximumLength(200).WithMessage("Naam mag maximaal 200 karakters zijn");
@@ -55,12 +59,9 @@ public class UpdateCampRequestValidator : AbstractValidator<UpdateCampRequest>
                 .WithMessage("Eindtijd moet na starttijd zijn")
                 .When(d => BeValidTime(d.StartTime) && BeValidTime(d.EndTime));
 
-            day.RuleForEach(d => d.Trainers).Must((d, trainer) =>
-                    string.Compare(trainer.StartTime, d.StartTime, StringComparison.Ordinal) >= 0
-                    && string.Compare(trainer.EndTime, d.EndTime, StringComparison.Ordinal) <= 0
-                    && string.Compare(trainer.EndTime, trainer.StartTime, StringComparison.Ordinal) > 0)
-                .WithMessage("Trainer-uren moeten binnen de kampuren van die dag vallen")
-                .When(d => BeValidTime(d.StartTime) && BeValidTime(d.EndTime));
+            day.RuleForEach(d => d.Trainers)
+                .Must(trainer => string.Compare(trainer.EndTime, trainer.StartTime, StringComparison.Ordinal) > 0)
+                .WithMessage("Eindtijd van een shift moet na de starttijd liggen");
 
             day.RuleFor(d => d.Trainers)
                 .Must(trainers => !CampShiftRules.HasOverlappingShifts(trainers))

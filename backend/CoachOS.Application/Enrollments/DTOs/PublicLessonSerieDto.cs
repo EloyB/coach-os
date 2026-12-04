@@ -1,4 +1,5 @@
 using CoachOS.Application.LessonSerie.DTOs;
+using CoachOS.Application.OrganizationTerms.DTOs;
 
 namespace CoachOS.Application.Enrollments.DTOs;
 
@@ -17,9 +18,11 @@ public class PublicLessonSerieDto
     public int MinAge { get; set; }
     public int MaxAge { get; set; }
     public int EnrollmentCount { get; set; }
+    public int MinimumAvailableSlots { get; set; }
     public bool AllowSoloEnrollment { get; set; }
     public bool AllowGroupEnrollment { get; set; }
     public List<LessonSeriePriceDto> PriceOptions { get; set; } = [];
     public List<WeeklyTemplateEntryDto> WeeklyTemplate { get; set; } = [];
     public List<LessonDto> Lessons { get; set; } = [];
+    public PublicTermsDto? Terms { get; set; }
 }

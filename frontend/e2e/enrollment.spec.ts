@@ -115,6 +115,21 @@ test.describe("Public Enrollment", () => {
     await expect(page.getByRole("button", { name: "Inschrijven" })).toBeVisible();
   });
 
+  test("links to the player terms and privacy statement under the submit button", async ({ page }) => {
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}`, TEST_PUBLIC_SERIES);
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}/form`, null, 204);
+
+    await page.goto(`/enroll/${seriesId}`);
+
+    await expect(
+      page.getByRole("link", { name: "voorwaarden voor inschrijving" })
+    ).toHaveAttribute("href", /\/spelersvoorwaarden$/);
+    await expect(page.getByRole("link", { name: "privacyverklaring" })).toHaveAttribute(
+      "href",
+      /\/privacy$/
+    );
+  });
+
   test("submits enrollment successfully", async ({ page }) => {
     await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}`, TEST_PUBLIC_SERIES);
     await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}/form`, null, 204);
@@ -127,6 +142,7 @@ test.describe("Public Enrollment", () => {
     await inputs.nth(0).fill("Sophie");
     await inputs.nth(1).fill("De Vries");
     await page.locator('input[type="email"]').fill("sophie@example.be");
+    await page.locator('input[type="tel"]').fill("0470 12 34 56");
     // Geboortedatum is verplicht sinds de tariefcategorieën (volwassene/jeugd).
     await page.locator('input[type="date"]').fill("1990-05-12");
     await page.getByRole("button", { name: "Inschrijven" }).click();
@@ -145,6 +161,7 @@ test.describe("Public Enrollment", () => {
     await inputs.nth(0).fill("Sophie");
     await inputs.nth(1).fill("De Vries");
     await page.locator('input[type="email"]').fill("sophie@example.be");
+    await page.locator('input[type="tel"]').fill("0470 12 34 56");
     // Geboortedatum is verplicht sinds de tariefcategorieën (volwassene/jeugd).
     await page.locator('input[type="date"]').fill("1990-05-12");
     await page.getByRole("button", { name: "Inschrijven" }).click();
@@ -180,6 +197,7 @@ test.describe("Public Enrollment", () => {
     await inputs.nth(0).fill("Els");
     await inputs.nth(1).fill("Peeters");
     await page.locator('input[type="email"]').fill("ouder@example.com");
+    await page.locator('input[type="tel"]').fill("0470 12 34 56");
     await page.getByLabel(/geboortedatum/i).first().fill("1985-01-01");
 
     // Switch to group enrollment. The radio input is visually hidden (sr-only),
@@ -254,6 +272,7 @@ test.describe("Public Enrollment", () => {
     await inputs.nth(0).fill("Sophie");
     await inputs.nth(1).fill("De Vries");
     await page.locator('input[type="email"]').fill("sophie@example.be");
+    await page.locator('input[type="tel"]').fill("0470 12 34 56");
     await page.locator('input[type="date"]').fill("1990-05-12");
     await page.getByRole("button", { name: "Inschrijven" }).click();
 
@@ -268,6 +287,54 @@ test.describe("Public Enrollment", () => {
         { weeklyTemplateEntryId: "aaaaaaaa-0000-0000-0000-000000000002", preference: 2 },
         { weeklyTemplateEntryId: "aaaaaaaa-0000-0000-0000-000000000003", preference: 2 },
       ]);
+  });
+
+  test("blocks enrollment below the series minimum of available time slots", async ({
+    page,
+  }) => {
+    const slots = [
+      { id: "cccccccc-0000-0000-0000-000000000001", dayOfWeek: 0, startTime: "10:00", endTime: "11:00", courtName: "Court A", maxStudents: 4 },
+      { id: "cccccccc-0000-0000-0000-000000000002", dayOfWeek: 1, startTime: "10:00", endTime: "11:00", courtName: "Court A", maxStudents: 4 },
+      { id: "cccccccc-0000-0000-0000-000000000003", dayOfWeek: 2, startTime: "10:00", endTime: "11:00", courtName: "Court A", maxStudents: 4 },
+    ];
+
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}`, {
+      ...TEST_PUBLIC_SERIES,
+      minimumAvailableSlots: 2,
+    });
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}/form`, null, 204);
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}/timeslots`, slots);
+
+    let postCount = 0;
+    await page.route(`${API_BASE}/public/lessonseries/${seriesId}/enroll`, (route) => {
+      if (route.request().method() === "POST") {
+        postCount += 1;
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify("enrollment-id-123"),
+        });
+      }
+      return route.continue();
+    });
+
+    await page.goto(`/enroll/${seriesId}`);
+
+    await expect(page.getByText("Kies minstens 2 tijdvakken waarop je kunt.")).toBeVisible();
+
+    const inputs = page.locator('input[type="text"]');
+    await inputs.nth(0).fill("Sophie");
+    await inputs.nth(1).fill("De Vries");
+    await page.locator('input[type="email"]').fill("sophie@example.be");
+    await page.locator('input[type="tel"]').fill("0470 12 34 56");
+    await page.locator('input[type="date"]').fill("1990-05-12");
+
+    // Slechts één tijdvak gekozen: geblokkeerd met foutmelding.
+    const rows = page.locator(".sm\\:grid");
+    await rows.filter({ hasText: "10:00 — 11:00" }).first().getByRole("radio").first().check({ force: true });
+    await page.getByRole("button", { name: "Inschrijven" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Kies minstens 2 tijdvakken" })).toBeVisible();
+    expect(postCount).toBe(0);
   });
 
   test("shows enrollment form with custom fields", async ({ page }) => {
@@ -301,5 +368,33 @@ test.describe("Public Enrollment", () => {
 
     await expect(page.getByLabel("Geboortedatum *")).toBeVisible();
     await expect(page.getByText("Eerder les gehad?")).toBeVisible();
+  });
+
+  test("toont de opgemaakte omschrijving zonder scripts of ongewenste tags", async ({ page }) => {
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}`, {
+      ...TEST_PUBLIC_SERIES,
+      description:
+        '<p>Hallo <strong>spelers</strong></p><script>window.__xss=1</script><img src="x" onerror="window.__xss=1"><p><a href="javascript:window.__xss=1">klik</a></p>',
+    });
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}/form`, null, 204);
+
+    await page.goto(`/enroll/${seriesId}`);
+
+    const description = page.locator(".ProseMirror");
+    await expect(description.locator("strong")).toHaveText("spelers");
+    await expect(description.locator("script, img:not(.ProseMirror-separator), [onerror], a[href^='javascript']")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+  });
+
+  test("behoudt regeleinden van een platte omschrijving", async ({ page }) => {
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}`, {
+      ...TEST_PUBLIC_SERIES,
+      description: "Eerste regel\nA < B & C",
+    });
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}/form`, null, 204);
+
+    await page.goto(`/enroll/${seriesId}`);
+
+    await expect(page.locator(".ProseMirror p")).toHaveText(["Eerste regel", "A < B & C"]);
   });
 });

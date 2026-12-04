@@ -4,6 +4,8 @@ using System.Text.Json;
 using CoachOS.Application.Camps.DTOs;
 using CoachOS.Application.Common;
 using CoachOS.Application.MollieConnect;
+using CoachOS.Application.OrganizationTerms;
+using CoachOS.Application.OrganizationTerms.DTOs;
 using CoachOS.Application.MollieConnect.DTOs;
 using CoachOS.Application.Payments;
 using CoachOS.Application.Payments.DTOs;
@@ -19,6 +21,8 @@ public class CampEnrollmentService(
     ICampRepository camps,
     ICampEnrollmentRepository enrollments,
     ICampEnrollmentFormRepository forms,
+    IOrganizationSettingsRepository orgSettings,
+    IOrganizationTermsRepository termsRepo,
     IPaymentService paymentService,
     IPaymentRepository payments,
     IUnitOfWork unitOfWork,
@@ -45,7 +49,8 @@ public class CampEnrollmentService(
             camp.RegistrationDeadline, camp.TennisClub?.Name ?? string.Empty,
             camp.MaxParticipants, participants, days,
             camp.Prices.OrderBy(p => p.SortOrder)
-                .Select(p => new CampPriceDto(p.Id, p.Label, p.Description, p.Amount)).ToList()));
+                .Select(p => new CampPriceDto(p.Id, p.Label, p.Description, p.Amount)).ToList(),
+            PublicTermsDto.From(await termsRepo.GetActiveAsync(camp.OrganizationId, ct))));
     }
 
     public async Task<Result<CampEnrollmentFormDto?>> GetPublicFormAsync(Guid campId, CancellationToken ct = default)
@@ -77,6 +82,12 @@ public class CampEnrollmentService(
         if (DateTime.UtcNow > camp.RegistrationDeadline)
             return Result<SubmitCampEnrollmentResultDto>.Fail(new Error(ErrorCodes.Validation, "De inschrijvingsdeadline is verstreken."));
 
+        Guid? termsVersionId =
+            (await orgSettings.GetByOrganizationReadOnlyAsync(camp.OrganizationId, ct))?.ActiveTermsVersionId;
+        if (OrganizationTermsRules.Check(termsVersionId, request.AcceptedTermsVersionId) is { } terms)
+            return Result<SubmitCampEnrollmentResultDto>.Fail(terms);
+        DateTime? termsAcceptedAt = termsVersionId is null ? null : DateTime.UtcNow;
+
         CampEnrollmentForm? form = await forms.GetByCampIdReadOnlyAsync(campId, ct);
         // Altijd valideren, ook zonder formulier: dan is de veldenset leeg en wordt elk antwoord
         // met een onbekend veld-id (bv. uit een ander kamp) netjes geweigerd i.p.v. opgeslagen.
@@ -85,6 +96,11 @@ public class CampEnrollmentService(
             request.Responses.Select(r => (r.CampFormFieldId, r.Value)));
         if (formError is not null)
             return Result<SubmitCampEnrollmentResultDto>.Fail(formError);
+
+        // Elk groepslid beantwoordt dezelfde vragen als de leider (zelfde verplicht-regels).
+        Error? memberFormError = ValidateGroupMemberResponses(form, request);
+        if (memberFormError is not null)
+            return Result<SubmitCampEnrollmentResultDto>.Fail(memberFormError);
 
         int groupSize = request.EnrollmentType == "group" && request.GroupMembers is not null
             ? request.GroupMembers.Count + 1
@@ -144,9 +160,12 @@ public class CampEnrollmentService(
                 CampId = camp.Id,
                 ParticipantName = request.ParticipantName,
                 ParticipantEmail = request.ParticipantEmail,
+                DateOfBirth = DateOfBirthRules.ParseOrNull(request.DateOfBirth),
                 ParticipantPhone = request.ParticipantPhone,
                 Status = initialStatus,
                 EnrolledAt = DateTime.UtcNow,
+                AcceptedTermsVersionId = termsVersionId,
+                TermsAcceptedAt = termsAcceptedAt,
             };
             await enrollments.AddAsync(enrollment, ct);
 
@@ -181,10 +200,13 @@ public class CampEnrollmentService(
                         CampId = camp.Id,
                         ParticipantName = member.ParticipantName,
                         ParticipantEmail = member.ParticipantEmail,
+                        DateOfBirth = DateOfBirthRules.ParseOrNull(member.DateOfBirth),
                         ParticipantPhone = member.ParticipantPhone,
                         Status = initialStatus,
                         EnrolledAt = DateTime.UtcNow,
                         CampEnrollmentGroupId = group.Id,
+                        AcceptedTermsVersionId = termsVersionId,
+                        TermsAcceptedAt = termsAcceptedAt,
                     };
                     await enrollments.AddAsync(memberEnrollment, ct);
 
@@ -219,6 +241,30 @@ public class CampEnrollmentService(
 
         return Result<SubmitCampEnrollmentResultDto>.Ok(
             new SubmitCampEnrollmentResultDto(enrollment.Id, RequiresPayment: isPaid));
+    }
+
+    /// <summary>
+    /// Valideert de antwoorden van elk groepslid tegen de velden van het kampformulier, net als die van
+    /// de leider. Enkel bij een groepsinschrijving; bij solo worden meegestuurde leden genegeerd.
+    /// </summary>
+    private static Error? ValidateGroupMemberResponses(CampEnrollmentForm? form, SubmitCampEnrollmentRequest request)
+    {
+        if (request.EnrollmentType != "group" || request.GroupMembers is null)
+            return null;
+
+        List<(Guid Id, bool IsRequired, string Label)> fields =
+            (form?.Fields ?? []).Select(f => (f.Id, f.IsRequired, f.Label)).ToList();
+
+        foreach (CampGroupMemberDto member in request.GroupMembers)
+        {
+            Error? error = FormResponseValidator.Validate(
+                fields,
+                (member.Responses ?? []).Select(r => (r.CampFormFieldId, r.Value)));
+            if (error is not null)
+                return new Error(error.Code, $"{member.ParticipantName}: {error.Message}");
+        }
+
+        return null;
     }
 
     public async Task<Result<Guid>> CreateManualAsync(
@@ -270,6 +316,7 @@ public class CampEnrollmentService(
                 CampId = campId,
                 ParticipantName = request.ParticipantName.Trim(),
                 ParticipantEmail = email,
+                DateOfBirth = DateOfBirthRules.ParseOrNull(request.DateOfBirth),
                 ParticipantPhone = string.IsNullOrWhiteSpace(request.ParticipantPhone)
                     ? null
                     : request.ParticipantPhone.Trim(),

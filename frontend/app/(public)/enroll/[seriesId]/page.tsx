@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { OrganizationTermsAcceptance } from "@/components/forms/organization-terms";
+import { DescriptionView } from "@/components/forms/rich-text-editor";
+import { EnrollmentLegalNotice } from "@/components/forms/enrollment-legal-notice";
 import {
   CalendarDays,
   MapPin,
@@ -63,6 +66,25 @@ type GroupMember = {
   email: string;
   dateOfBirth: string;
   hasOwnEmail: boolean;
+  /** Antwoorden op de extra vragen van dit groepslid, per formulierveld. */
+  fieldValues: Record<string, string>;
+};
+
+type MemberErrors = {
+  name?: string;
+  email?: string;
+  dateOfBirth?: string;
+  /** Fouten op de extra vragen van dit groepslid, per formulierveld. */
+  fields?: Record<string, string>;
+};
+
+/** De antwoorden van één persoon (leider of groepslid) op de extra vragen. */
+type AnswerScope = {
+  /** Maakt de radio-groepen per persoon uniek. */
+  idPrefix: string;
+  values: Record<string, string>;
+  errors: Record<string, string>;
+  onChange: (fieldId: string, value: string) => void;
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -161,6 +183,10 @@ export default function EnrollPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // De versie waarmee akkoord gegaan is: wijzigen de voorwaarden, dan staat het vinkje vanzelf weer uit.
+  const [acceptedTermsId, setAcceptedTermsId] = useState<string | null>(null);
+  const [showTermsError, setShowTermsError] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   // Form values
@@ -175,6 +201,7 @@ export default function EnrollPage() {
     firstName?: string;
     lastName?: string;
     email?: string;
+    phone?: string;
     dateOfBirth?: string;
   }>({});
 
@@ -191,9 +218,7 @@ export default function EnrollPage() {
   const [isOpenToGrouping, setIsOpenToGrouping] = useState(false);
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
   const [selectedPriceOptionId, setSelectedPriceOptionId] = useState<string>("");
-  const [memberErrors, setMemberErrors] = useState<
-    Record<number, { name?: string; email?: string; dateOfBirth?: string }>
-  >({});
+  const [memberErrors, setMemberErrors] = useState<Record<number, MemberErrors>>({});
 
   const user = getAuthUser();
   const isAdminOrTrainer = user?.role === "Admin" || user?.role === "Trainer";
@@ -261,6 +286,8 @@ export default function EnrollPage() {
   async function resetForm() {
     setSubmitted(false);
     setSubmitError(null);
+    setAcceptedTermsId(null);
+    setShowTermsError(false);
     setFirstName("");
     setLastName("");
     setEmail("");
@@ -299,15 +326,27 @@ export default function EnrollPage() {
     }
   }
 
+  // Minimum aantal tijdvakken (uur-groepen) met "Beschikbaar" (1) of "Voorkeur" (2);
+  // "Niet beschikbaar" (3) telt niet mee. Begrensd door het aantal tijdvakken.
+  const requiredSlots =
+    slotGroups.length > 0
+      ? Math.min(series?.minimumAvailableSlots ?? 1, slotGroups.length)
+      : 0;
+  const availableSlotCount = slotGroups.filter((group) => {
+    const pref = preferences[group.key];
+    return pref === 1 || pref === 2;
+  }).length;
+
   function setPreference(groupKey: string, pref: number) {
     setPreferences((prev) => ({ ...prev, [groupKey]: pref }));
+    setSlotsError(null);
   }
 
   function addGroupMember() {
     if (groupMembers.length >= 3) return;
     setGroupMembers((prev) => [
       ...prev,
-      { name: "", email: "", dateOfBirth: "", hasOwnEmail: false },
+      { name: "", email: "", dateOfBirth: "", hasOwnEmail: false, fieldValues: {} },
     ]);
   }
 
@@ -337,6 +376,21 @@ export default function EnrollPage() {
     }
   }
 
+  function setMemberFieldValue(index: number, fieldId: string, value: string) {
+    setGroupMembers((prev) =>
+      prev.map((m, i) =>
+        i === index ? { ...m, fieldValues: { ...m.fieldValues, [fieldId]: value } } : m
+      )
+    );
+    if (memberErrors[index]?.fields?.[fieldId]) {
+      setMemberErrors((prev) => {
+        const fields = { ...prev[index]?.fields };
+        delete fields[fieldId];
+        return { ...prev, [index]: { ...prev[index], fields } };
+      });
+    }
+  }
+
   function toggleMemberOwnEmail(index: number, hasOwnEmail: boolean) {
     setGroupMembers((prev) =>
       prev.map((m, i) =>
@@ -356,12 +410,16 @@ export default function EnrollPage() {
   // ─── Validation ─────────────────────────────────────────────────────────
 
   function validate(): boolean {
+    const termsMissing = !!series?.terms && acceptedTermsId !== series.terms.versionId;
+    setShowTermsError(termsMissing);
+
     const errors: typeof baseErrors = {};
     if (!firstName.trim()) errors.firstName = "Voornaam is verplicht";
     if (!lastName.trim()) errors.lastName = "Achternaam is verplicht";
     if (!email.trim()) errors.email = "E-mailadres is verplicht";
     else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
       errors.email = "Ongeldig e-mailadres";
+    if (!phone.trim()) errors.phone = t("form_phone_required");
     const dobError = validateBirthDate(dateOfBirth);
     if (dobError) errors.dateOfBirth = dobError;
     if (series) {
@@ -382,13 +440,10 @@ export default function EnrollPage() {
     }
     setFieldErrors(fErrors);
 
-    const mErrors: Record<
-      number,
-      { name?: string; email?: string; dateOfBirth?: string }
-    > = {};
+    const mErrors: Record<number, MemberErrors> = {};
     if (enrollmentType === "group") {
       groupMembers.forEach((m, i) => {
-        const e: { name?: string; email?: string; dateOfBirth?: string } = {};
+        const e: MemberErrors = {};
         if (!m.name.trim()) e.name = "Naam is verplicht";
         if (m.hasOwnEmail) {
           if (!m.email.trim()) e.email = "E-mailadres is verplicht";
@@ -403,7 +458,15 @@ export default function EnrollPage() {
             e.dateOfBirth = `Leeftijd moet tussen ${series.minAge} en ${series.maxAge} jaar zijn`;
           }
         }
-        if (e.name || e.email || e.dateOfBirth) mErrors[i] = e;
+        // Elk groepslid beantwoordt dezelfde verplichte vragen als de leider.
+        const memberFieldErrors: Record<string, string> = {};
+        for (const field of (form?.fields ?? []).filter((f) => f.scope !== 1)) {
+          if (field.isRequired && !m.fieldValues[field.id]?.trim()) {
+            memberFieldErrors[field.id] = `${field.label} is verplicht`;
+          }
+        }
+        if (Object.keys(memberFieldErrors).length > 0) e.fields = memberFieldErrors;
+        if (e.name || e.email || e.dateOfBirth || e.fields) mErrors[i] = e;
       });
 
       // Dubbele deelnemer (naam + geboortedatum) — spiegelt de backend zonder
@@ -424,17 +487,38 @@ export default function EnrollPage() {
     }
     setMemberErrors(mErrors);
 
+    if (availableSlotCount < requiredSlots) {
+      setSlotsError(t("min_slots_error", { count: requiredSlots }));
+      return false;
+    }
+    setSlotsError(null);
+
     const requiresPriceChoice = priceOptions().length > 0;
     if (requiresPriceChoice && !selectedPriceOptionId) {
       setSubmitError("Kies een prijsoptie om verder te gaan.");
       return false;
     }
 
-    return (
+    const isValid =
+      !termsMissing &&
       Object.keys(errors).length === 0 &&
       Object.keys(fErrors).length === 0 &&
-      Object.keys(mErrors).length === 0
-    );
+      Object.keys(mErrors).length === 0;
+
+    // De algemene vragen staan onderaan, ver van de verzendknop: scroll er naartoe als hier de enige fout zit.
+    const generalIds = new Set(generalFields.map((f) => f.id));
+    const onlyGeneralErrors =
+      Object.keys(errors).length === 0 &&
+      Object.keys(mErrors).length === 0 &&
+      Object.keys(fErrors).length > 0 &&
+      Object.keys(fErrors).every((id) => generalIds.has(id));
+    if (onlyGeneralErrors) {
+      requestAnimationFrame(() =>
+        document.getElementById("general-questions")?.scrollIntoView({ behavior: "smooth", block: "center" })
+      );
+    }
+
+    return isValid;
   }
 
   // ─── Submit ─────────────────────────────────────────────────────────────
@@ -446,9 +530,11 @@ export default function EnrollPage() {
 
     setSubmitting(true);
     try {
-      const responses = Object.entries(fieldValues)
-        .filter(([, v]) => v.trim())
-        .map(([formFieldId, value]) => ({ formFieldId, value }));
+      const toResponses = (values: Record<string, string>) =>
+        Object.entries(values)
+          .filter(([, v]) => v.trim())
+          .map(([formFieldId, value]) => ({ formFieldId, value }));
+      const responses = toResponses(fieldValues);
 
       // Klap de per-uur keuze uit naar elke parallelle baan in die groep — de
       // backend verwacht één preference per weeklyTemplateEntryId.
@@ -464,12 +550,13 @@ export default function EnrollPage() {
       await submitEnrollment(seriesId, {
         studentName: `${firstName.trim()} ${lastName.trim()}`,
         studentEmail: email.trim(),
-        studentPhone: phone.trim() || undefined,
+        studentPhone: phone.trim(),
         dateOfBirth: dateOfBirth,
         responses,
         timeSlotPreferences:
           timeSlotPreferences.length > 0 ? timeSlotPreferences : undefined,
         enrollmentType,
+        acceptedTermsVersionId: acceptedTermsId ?? undefined,
         isOpenToGrouping,
         selectedPriceOptionId: selectedPriceOptionId || undefined,
         groupMembers:
@@ -478,13 +565,15 @@ export default function EnrollPage() {
                 studentName: m.name.trim(),
                 studentEmail: m.hasOwnEmail ? m.email.trim() : null,
                 dateOfBirth: m.dateOfBirth,
-                responses: [],
+                responses: toResponses(m.fieldValues),
               }))
             : undefined,
       });
       setSubmitted(true);
     } catch {
       setSubmitError(t("form_error"));
+      // Zijn de voorwaarden intussen gewijzigd, dan moet de speler de nieuwe zien.
+      getPublicLessonSeries(seriesId).then(setSeries).catch(() => {});
     } finally {
       setSubmitting(false);
     }
@@ -496,15 +585,20 @@ export default function EnrollPage() {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  // Vragen per speler stelt elke persoon; algemene vragen (scope 1) komen één keer, onderaan, bij de leider.
+  const perParticipantFields = (form?.fields ?? []).filter((f) => f.scope !== 1);
+  const generalFields = (form?.fields ?? []).filter((f) => f.scope === 1);
+
   // ─── Custom field renderer ──────────────────────────────────────────────
 
-  function renderCustomField(field: FormFieldDto) {
-    const value = fieldValues[field.id] ?? "";
-    const hasError = !!fieldErrors[field.id];
+  function renderCustomField(field: FormFieldDto, scope: AnswerScope) {
+    const value = scope.values[field.id] ?? "";
+    const hasError = !!scope.errors[field.id];
+    const setValue = (v: string) => scope.onChange(field.id, v);
 
     if (field.type === FIELD_TYPE_MULTIPLE_CHOICE && field.options) {
       return (
-        <div key={field.id} className="space-y-1.5">
+        <div key={`${scope.idPrefix}_${field.id}`} className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
             {field.label}
             {field.isRequired && <span className="text-red-500 ml-1">*</span>}
@@ -514,24 +608,24 @@ export default function EnrollPage() {
               <label key={opt} className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name={`field_${field.id}`}
+                  name={`field_${scope.idPrefix}_${field.id}`}
                   value={opt}
                   checked={value === opt}
-                  onChange={() => setFieldValue(field.id, opt)}
+                  onChange={() => setValue(opt)}
                   className="w-4 h-4 text-tennis-green focus:ring-tennis-green"
                 />
                 <span className="text-sm text-gray-700">{opt}</span>
               </label>
             ))}
           </div>
-          {hasError && <p className="text-xs text-red-500">{fieldErrors[field.id]}</p>}
+          {hasError && <p className="text-xs text-red-500">{scope.errors[field.id]}</p>}
         </div>
       );
     }
 
     if (field.type === FIELD_TYPE_YES_NO) {
       return (
-        <div key={field.id} className="space-y-1.5">
+        <div key={`${scope.idPrefix}_${field.id}`} className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
             {field.label}
             {field.isRequired && <span className="text-red-500 ml-1">*</span>}
@@ -541,23 +635,23 @@ export default function EnrollPage() {
               <label key={opt} className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name={`field_${field.id}`}
+                  name={`field_${scope.idPrefix}_${field.id}`}
                   value={opt}
                   checked={value === opt}
-                  onChange={() => setFieldValue(field.id, opt)}
+                  onChange={() => setValue(opt)}
                   className="w-4 h-4 text-tennis-green focus:ring-tennis-green"
                 />
                 <span className="text-sm text-gray-700">{opt}</span>
               </label>
             ))}
           </div>
-          {hasError && <p className="text-xs text-red-500">{fieldErrors[field.id]}</p>}
+          {hasError && <p className="text-xs text-red-500">{scope.errors[field.id]}</p>}
         </div>
       );
     }
 
     return (
-      <div key={field.id} className="space-y-1.5">
+      <div key={`${scope.idPrefix}_${field.id}`} className="space-y-1.5">
         <label className="block text-sm font-medium text-gray-700">
           {field.label}
           {field.isRequired && <span className="text-red-500 ml-1">*</span>}
@@ -565,12 +659,29 @@ export default function EnrollPage() {
         <input
           type="text"
           value={value}
-          onChange={(e) => setFieldValue(field.id, e.target.value)}
+          onChange={(e) => setValue(e.target.value)}
           className={inputClass(hasError)}
         />
-        {hasError && <p className="text-xs text-red-500">{fieldErrors[field.id]}</p>}
+        {hasError && <p className="text-xs text-red-500">{scope.errors[field.id]}</p>}
       </div>
     );
+  }
+
+  /** Antwoorden van de leider op de extra vragen. */
+  const leaderAnswers: AnswerScope = {
+    idPrefix: "leader",
+    values: fieldValues,
+    errors: fieldErrors,
+    onChange: setFieldValue,
+  };
+
+  function memberAnswers(index: number): AnswerScope {
+    return {
+      idPrefix: `member-${index}`,
+      values: groupMembers[index]?.fieldValues ?? {},
+      errors: memberErrors[index]?.fields ?? {},
+      onChange: (fieldId, value) => setMemberFieldValue(index, fieldId, value),
+    };
   }
 
   // ─── Preference button component ────────────────────────────────────────
@@ -679,9 +790,9 @@ export default function EnrollPage() {
           )}
           <h1 className="text-2xl font-bold text-gray-900 mb-2">{series.name}</h1>
           {series.description && (
-            <p className="text-gray-600 text-sm mb-4 leading-relaxed">
-              {series.description}
-            </p>
+            <div className="mb-4">
+              <DescriptionView text={series.description} />
+            </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -759,11 +870,15 @@ export default function EnrollPage() {
                           className="mt-1 w-4 h-4 text-tennis-green focus:ring-tennis-green"
                         />
                         <div className="flex-1">
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                             <span className="text-sm font-medium text-gray-800">{option.label}</span>
                             <span className="text-sm font-semibold text-tennis-green whitespace-nowrap">{formatPriceOption(option)}</span>
                           </div>
-                          {option.description && <p className="text-xs text-gray-500 mt-1">{option.description}</p>}
+                          {option.description && (
+                            <div className="mt-1">
+                              <DescriptionView text={option.description} compact />
+                            </div>
+                          )}
                         </div>
                       </div>
                     </label>
@@ -873,15 +988,21 @@ export default function EnrollPage() {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                        {t("form_phone")}
+                        {t("form_phone")} *
                       </label>
                       <input
                         type="tel"
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
+                        onChange={(e) => {
+                          setPhone(e.target.value);
+                          setBaseErrors((p) => ({ ...p, phone: undefined }));
+                        }}
                         placeholder="+32 471 23 45 67"
-                        className={inputClass(false)}
+                        className={inputClass(!!baseErrors.phone)}
                       />
+                      {baseErrors.phone && (
+                        <p className="text-xs text-red-500 mt-1">{baseErrors.phone}</p>
+                      )}
                     </div>
                     <div>
                       <label
@@ -916,6 +1037,9 @@ export default function EnrollPage() {
                         </p>
                       )}
                     </div>
+
+                    {/* Extra vragen van de club, direct onder de vaste vragen */}
+                    {perParticipantFields.map((field) => renderCustomField(field, leaderAnswers))}
                   </div>
                 </div>
 
@@ -1139,6 +1263,14 @@ export default function EnrollPage() {
                                 </p>
                               )}
                             </div>
+                            {/* Dezelfde extra vragen als de leider, voor dit groepslid */}
+                            {perParticipantFields.length > 0 && (
+                              <div className="sm:col-span-2 space-y-4">
+                                {perParticipantFields.map((field) =>
+                                  renderCustomField(field, memberAnswers(i))
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1157,6 +1289,11 @@ export default function EnrollPage() {
                       <p className="text-xs text-gray-500 mb-4">
                         {t("availability_desc")}
                       </p>
+                      {requiredSlots > 0 && (
+                        <p className="text-sm font-medium text-gray-800 mb-4">
+                          {t("min_slots_hint", { count: requiredSlots })}
+                        </p>
+                      )}
 
                       {/* Mobile legend — de bolletjes zijn ook kleurgecodeerd (zie PrefButton),
                           dus deze legende bevestigt enkel de betekenis van de kleuren. */}
@@ -1290,6 +1427,12 @@ export default function EnrollPage() {
                         })()}
                       </div>
 
+                      {slotsError && (
+                        <p role="alert" className="text-sm text-red-600 mt-3">
+                          {slotsError}
+                        </p>
+                      )}
+
                       {/* Legend — desktop only (mobile has inline labels) */}
                       <div className="hidden sm:flex items-center gap-4 mt-3 text-xs text-gray-500">
                         <PrefLegend />
@@ -1298,16 +1441,16 @@ export default function EnrollPage() {
                   </>
                 )}
 
-                {/* ── Custom form fields ── */}
-                {form && form.fields.length > 0 && (
+                {/* ── Algemene vragen: één keer voor de hele inschrijving ── */}
+                {generalFields.length > 0 && (
                   <>
                     <hr className="border-gray-100" />
-                    <div>
+                    <div id="general-questions">
                       <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                        Extra vragen
+                        {t("general_title")}
                       </h3>
                       <div className="space-y-4">
-                        {form.fields.map((field) => renderCustomField(field))}
+                        {generalFields.map((field) => renderCustomField(field, leaderAnswers))}
                       </div>
                     </div>
                   </>
@@ -1327,6 +1470,16 @@ export default function EnrollPage() {
                 <p className="text-xs text-gray-400 text-center mt-3">
                   Je ontvangt een bevestiging per e-mail
                 </p>
+                {series?.terms && (
+                  <OrganizationTermsAcceptance
+                    terms={series.terms}
+                    checked={acceptedTermsId === series.terms.versionId}
+                    onChange={(checked) => setAcceptedTermsId(checked ? series.terms!.versionId : null)}
+                    isGroup={enrollmentType === "group"}
+                    showError={showTermsError}
+                  />
+                )}
+                <EnrollmentLegalNotice />
               </div>
             </form>
           )}

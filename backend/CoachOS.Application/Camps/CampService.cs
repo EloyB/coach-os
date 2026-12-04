@@ -1,3 +1,4 @@
+using CoachOS.Application.OrganizationTerms.DTOs;
 using CoachOS.Application.Abstractions;
 using System.Data;
 using System.Globalization;
@@ -20,7 +21,8 @@ public class CampService(
     IUserLookupService users,
     IPaymentRepository payments,
     IUnitOfWork unitOfWork,
-    IPaymentService paymentService) : ICampService
+    IPaymentService paymentService,
+    IRichTextSanitizer sanitizer) : ICampService
 {
     private const string DateFormat = "yyyy-MM-dd";
 
@@ -58,6 +60,11 @@ public class CampService(
         Error? validation = await ValidateClubAndTrainersAsync(organizationId, request.TennisClubId, request.Days, ct);
         if (validation is not null) return Result<Guid>.Fail(validation);
 
+        var description = sanitizer.CleanDescription(request.Description);
+        var prices = CleanPrices(request.Prices);
+        if (IsTooLong(description, prices)) return Result<Guid>.Fail(RichTextDescription.TooLong);
+        request = request with { Description = description, Prices = prices };
+
         Camp camp = BuildCamp(organizationId, request);
         await camps.AddAsync(camp, ct);
         await unitOfWork.SaveChangesAsync(ct);
@@ -71,6 +78,11 @@ public class CampService(
 
         Error? validation = await ValidateClubAndTrainersAsync(organizationId, request.TennisClubId, request.Days, ct);
         if (validation is not null) return Result.Fail(validation);
+
+        var description = sanitizer.CleanDescription(request.Description);
+        var prices = CleanPrices(request.Prices);
+        if (IsTooLong(description, prices)) return Result.Fail(RichTextDescription.TooLong);
+        request = request with { Description = description, Prices = prices };
 
         camp.Name = request.Name;
         camp.Description = request.Description;
@@ -213,7 +225,8 @@ public class CampService(
                     r.CampFormFieldId, r.CampFormField?.Label ?? string.Empty, r.Value)).ToList(),
                 payment?.Method?.ToString(), payment?.Status.ToString(),
                 payment?.Amount, payment?.PaidAt, payment?.MolliePaymentId,
-                e.CampPriceId, e.Price?.Label);
+                e.CampPriceId, e.Price?.Label, e.DateOfBirth?.ToString("yyyy-MM-dd"),
+                AcceptedTermsDto.From(e.AcceptedTermsVersion, e.TermsAcceptedAt));
         }).ToList();
         return Result<List<CampEnrollmentDto>>.Ok(dtos);
     }
@@ -305,6 +318,8 @@ public class CampService(
 
         enrollment.ParticipantName = request.ParticipantName.Trim();
         enrollment.ParticipantEmail = email;
+        if (DateOfBirthRules.ParseOrNull(request.DateOfBirth) is DateOnly dateOfBirth)
+            enrollment.DateOfBirth = dateOfBirth;
         enrollment.ParticipantPhone = string.IsNullOrWhiteSpace(request.ParticipantPhone)
             ? null
             : request.ParticipantPhone.Trim();
@@ -411,6 +426,7 @@ public class CampService(
                 CampId = campId,
                 ParticipantName = request.ParticipantName.Trim(),
                 ParticipantEmail = email,
+                DateOfBirth = DateOfBirthRules.ParseOrNull(request.DateOfBirth),
                 ParticipantPhone = string.IsNullOrWhiteSpace(request.ParticipantPhone)
                     ? null
                     : request.ParticipantPhone.Trim(),
@@ -630,6 +646,14 @@ public class CampService(
                 t.StartTime.ToString("HH\\:mm"), t.EndTime.ToString("HH\\:mm"))).ToList())).ToList();
     }
 
+    // null blijft null: dan laat een update de prijsopties ongemoeid.
+    private List<SaveCampPriceRequest>? CleanPrices(List<SaveCampPriceRequest>? prices)
+        => prices?.Select(p => p with { Description = sanitizer.CleanDescription(p.Description) }).ToList();
+
+    private static bool IsTooLong(string? description, List<SaveCampPriceRequest>? prices)
+        => description?.Length > RichTextDescription.MaxLength
+            || prices?.Any(p => p.Description?.Length > RichTextDescription.MaxPriceLength) == true;
+
     private static List<CampPriceDto> MapPrices(Camp camp)
         => camp.Prices.OrderBy(p => p.SortOrder)
             .Select(p => new CampPriceDto(p.Id, p.Label, p.Description, p.Amount)).ToList();
@@ -638,7 +662,7 @@ public class CampService(
     {
         OrganizationId = organizationId,
         Label = p.Label.Trim(),
-        Description = string.IsNullOrWhiteSpace(p.Description) ? null : p.Description.Trim(),
+        Description = p.Description,
         Amount = p.Amount,
         SortOrder = order,
     };
@@ -674,7 +698,7 @@ public class CampService(
             else
             {
                 existing.Label = dto.Label.Trim();
-                existing.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+                existing.Description = dto.Description;
                 existing.Amount = dto.Amount;
                 existing.SortOrder = order;
             }

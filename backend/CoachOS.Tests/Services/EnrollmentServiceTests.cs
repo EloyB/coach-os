@@ -1,6 +1,7 @@
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Enrollments;
 using CoachOS.Application.Enrollments.DTOs;
+using CoachOS.Application.Enrollments.Submit;
 using CoachOS.Application.Mappings;
 using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
@@ -32,6 +33,7 @@ public class EnrollmentServiceTests
     private Mock<ILogger<EnrollmentService>> _logger = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
     private EnrollmentService _service = null!;
+    private EnrollmentSubmissionService _submitService = null!;
 
     private static readonly Guid OrgId = Guid.NewGuid();
     private static readonly Guid SeriesId = Guid.NewGuid();
@@ -72,7 +74,7 @@ public class EnrollmentServiceTests
             _paymentRepo.Object,
             _timeSlotPreferenceRepo.Object,
             _orgSettingsRepo.Object,
-            _userLookup.Object,
+            new Mock<IOrganizationTermsRepository>().Object,
             _emailOutboxRepository.Object,
             _priceRepo.Object,
             _scheduleAssignmentRepo.Object,
@@ -80,7 +82,13 @@ public class EnrollmentServiceTests
             _mapper,
             _logger.Object,
             TimeProvider.System);
+        _submitService = NewSubmitService(TimeProvider.System);
     }
+
+    private EnrollmentSubmissionService NewSubmitService(TimeProvider clock) => new(
+        _lessonSeriesRepo.Object, _enrollmentFormRepo.Object, _orgSettingsRepo.Object, _enrollmentRepo.Object,
+        _enrollmentGroupRepo.Object, _emailOutboxRepository.Object, _userLookup.Object, _unitOfWork.Object,
+        new Mock<ILogger<EnrollmentSubmissionService>>().Object, clock);
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -426,6 +434,56 @@ public class EnrollmentServiceTests
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Test]
+    public async Task SaveForm_StoresTheScopeOfEachField()
+    {
+        _lessonSeriesRepo
+            .Setup(r => r.ExistsAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _enrollmentFormRepo
+            .Setup(r => r.GetBySeriesIdWithFieldsAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((EnrollmentForm?)null);
+        EnrollmentForm? saved = null;
+        _enrollmentFormRepo
+            .Setup(r => r.AddAsync(It.IsAny<EnrollmentForm>(), It.IsAny<CancellationToken>()))
+            .Callback<EnrollmentForm, CancellationToken>((f, _) => saved = f)
+            .Returns(Task.CompletedTask);
+
+        SaveEnrollmentFormRequest request = new()
+        {
+            Fields = new()
+            {
+                new() { Label = "Ervaring", Type = (int)FormFieldType.Text },
+                new() { Label = "Hoe gevonden?", Type = (int)FormFieldType.Text, Scope = (int)FormFieldScope.PerEnrollment },
+            },
+        };
+
+        var result = await _service.SaveFormAsync(SeriesId, OrgId, request);
+
+        result.IsSuccess.Should().BeTrue();
+        saved!.Fields.Select(f => f.Scope).Should().Equal(FormFieldScope.PerParticipant, FormFieldScope.PerEnrollment);
+    }
+
+    [Test]
+    public async Task GetForm_ReturnsTheScopeOfEachField()
+    {
+        _enrollmentFormRepo
+            .Setup(r => r.GetBySeriesIdReadOnlyAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EnrollmentForm
+            {
+                Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,
+                Fields =
+                [
+                    new FormField { Id = Guid.NewGuid(), Label = "Ervaring", Type = FormFieldType.Text, Order = 0 },
+                    new FormField { Id = Guid.NewGuid(), Label = "Hoe gevonden?", Type = FormFieldType.Text, Order = 1, Scope = FormFieldScope.PerEnrollment },
+                ],
+            });
+
+        var result = await _service.GetEnrollmentFormAsync(SeriesId);
+
+        result.Value!.Fields.Select(f => f.Scope).Should().Equal(0, 1);
+    }
+
     // ── SubmitEnrollmentAsync ────────────────────────────────────────────────
 
     [Test]
@@ -441,7 +499,7 @@ public class EnrollmentServiceTests
             StudentEmail = "test@test.be",
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.NotFound);
@@ -470,7 +528,7 @@ public class EnrollmentServiceTests
             DateOfBirth = "1990-05-12",
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Conflict);
@@ -489,7 +547,7 @@ public class EnrollmentServiceTests
             DateOfBirth = "1990-05-12",
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeTrue();
         _emailOutboxRepository.Verify(r => r.AddRangeAsync(
@@ -531,7 +589,7 @@ public class EnrollmentServiceTests
             DateOfBirth = "1990-05-12",
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeTrue();
         _enrollmentRepo.Verify(
@@ -559,7 +617,7 @@ public class EnrollmentServiceTests
             StudentEmail = "anna@test.be",
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Conflict);
@@ -585,7 +643,7 @@ public class EnrollmentServiceTests
             Responses = new(), // Missing required field response
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Validation);
@@ -617,7 +675,7 @@ public class EnrollmentServiceTests
             },
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeTrue();
         // Leader enrollment
@@ -632,9 +690,10 @@ public class EnrollmentServiceTests
         _enrollmentRepo.Verify(
             r => r.AddAsync(It.Is<Enrollment>(e => e.StudentName == "Member A" || e.StudentName == "Member B"), It.IsAny<CancellationToken>()),
             Times.Exactly(2));
-        // Preferences saved
-        _timeSlotPreferenceRepo.Verify(
-            r => r.AddRangeAsync(It.IsAny<IEnumerable<TimeSlotPreference>>(), It.IsAny<CancellationToken>()),
+        // Voorkeuren staan op de inschrijving van de leider
+        _enrollmentRepo.Verify(
+            r => r.AddAsync(It.Is<Enrollment>(e => e.StudentName == "Leader" && e.TimeSlotPreferences.Count == 1),
+                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -663,7 +722,7 @@ public class EnrollmentServiceTests
             },
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Conflict);
@@ -691,7 +750,7 @@ public class EnrollmentServiceTests
             },
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Conflict);
@@ -725,7 +784,7 @@ public class EnrollmentServiceTests
             StudentEmail = "anna@test.be",
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Conflict);
@@ -746,7 +805,7 @@ public class EnrollmentServiceTests
             StudentEmail = "anna@test.be",
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Unexpected);
@@ -774,13 +833,11 @@ public class EnrollmentServiceTests
             },
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeTrue();
-        _timeSlotPreferenceRepo.Verify(
-            r => r.AddRangeAsync(
-                It.Is<IEnumerable<TimeSlotPreference>>(prefs => prefs.Count() == 2),
-                It.IsAny<CancellationToken>()),
+        _enrollmentRepo.Verify(
+            r => r.AddAsync(It.Is<Enrollment>(e => e.TimeSlotPreferences.Count == 2), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -797,12 +854,83 @@ public class EnrollmentServiceTests
             EnrollmentType = "solo",
         };
 
-        var result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        var result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeTrue();
-        _timeSlotPreferenceRepo.Verify(
-            r => r.AddRangeAsync(It.IsAny<IEnumerable<TimeSlotPreference>>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        _enrollmentRepo.Verify(
+            r => r.AddAsync(It.Is<Enrollment>(e => e.TimeSlotPreferences.Count == 0), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    // ── Niet-publieke prijsoptie ─────────────────────────────────────────────
+
+    private static LessonSerie SeriesWithHiddenOption(out Guid publicId, out Guid hiddenId)
+    {
+        LessonSerie series = BuildActiveSeries();
+        LessonSeriePrice open = new() { Id = Guid.NewGuid(), Label = "Groep", TotalPrice = 100m };
+        LessonSeriePrice hidden = new() { Id = Guid.NewGuid(), Label = "Privéles", TotalPrice = 350m, IsPublic = false };
+        series.Prices = [open, hidden];
+        publicId = open.Id;
+        hiddenId = hidden.Id;
+        return series;
+    }
+
+    [Test]
+    public async Task GetPublicLessonSerie_OmitsHiddenPriceOptions()
+    {
+        LessonSerie series = SeriesWithHiddenOption(out Guid publicId, out _);
+        _lessonSeriesRepo
+            .Setup(r => r.GetByIdPublicAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(series);
+
+        var result = await _service.GetPublicLessonSerieAsync(SeriesId);
+
+        result.Value!.PriceOptions.Select(p => p.Id).Should().Equal(publicId);
+    }
+
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public async Task SubmitEnrollment_AcceptsOnlyPublicPriceOption(bool usePublic, bool accepted)
+    {
+        LessonSerie series = SeriesWithHiddenOption(out Guid publicId, out Guid hiddenId);
+        SetupSuccessfulEnrollment(series, "bob@test.be");
+
+        var result = await _submitService.SubmitAsync(SeriesId, new SubmitEnrollmentRequest
+        {
+            StudentName = "Bob",
+            StudentEmail = "bob@test.be",
+            EnrollmentType = "solo",
+            SelectedPriceOptionId = usePublic ? publicId : hiddenId,
+        });
+
+        result.IsSuccess.Should().Be(accepted);
+    }
+
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public async Task CreateManualEnrollment_AcceptsHiddenOptionOfThisSeriesOnly(bool ownOption, bool accepted)
+    {
+        LessonSerie series = SeriesWithHiddenOption(out _, out Guid hiddenId);
+        _lessonSeriesRepo
+            .Setup(r => r.GetByIdPublicAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(series);
+        Guid chosen = ownOption ? hiddenId : Guid.NewGuid();
+
+        Result<Guid> result = await _service.CreateManualEnrollmentAsync(
+            SeriesId,
+            new CreateManualEnrollmentRequest
+            {
+                StudentName = "Nieuwe speler",
+                ContactEmail = "parent@example.com",
+                DateOfBirth = "2010-05-10",
+                SelectedPriceOptionId = chosen,
+            },
+            OrgId);
+
+        result.IsSuccess.Should().Be(accepted);
+        _enrollmentRepo.Verify(r => r.AddAsync(
+            It.Is<Enrollment>(e => e.SelectedPriceOptionId == chosen), It.IsAny<CancellationToken>()),
+            accepted ? Times.Once() : Times.Never());
     }
 
     // ── Enrollment-mode gating ───────────────────────────────────────────────
@@ -827,7 +955,7 @@ public class EnrollmentServiceTests
             },
         };
 
-        Result<Guid> result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().Contain(e => e.Code == ErrorCodes.Validation);
@@ -850,7 +978,7 @@ public class EnrollmentServiceTests
             EnrollmentType = "solo",
         };
 
-        Result<Guid> result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().Contain(e => e.Code == ErrorCodes.Validation);
@@ -876,7 +1004,7 @@ public class EnrollmentServiceTests
             DateOfBirth = "2023-01-01",
         };
 
-        Result<Guid> result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Validation);
@@ -900,7 +1028,7 @@ public class EnrollmentServiceTests
             DateOfBirth = "2023-01-01",
         };
 
-        Result<Guid> result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -926,7 +1054,7 @@ public class EnrollmentServiceTests
             },
         };
 
-        Result<Guid> result = await _service.SubmitEnrollmentAsync(SeriesId, request);
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, request);
 
         result.IsSuccess.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Validation);
@@ -1012,6 +1140,38 @@ public class EnrollmentServiceTests
     }
 
     // ── Setup helpers ────────────────────────────────────────────────────────
+
+    // ── Algemene voorwaarden van de organisatie ──────────────────────────────
+
+    [TestCase(null, false)]
+    [TestCase("outdated", false)]
+    [TestCase("current", true)]
+    public async Task SubmitEnrollment_GroupWithTerms_RequiresCurrentVersion_AndStampsEveryRow(string? sent, bool accepted)
+    {
+        var series = BuildActiveSeries();
+        SetupSuccessfulEnrollment(series, "leader@test.be");
+        var current = Guid.NewGuid();
+        _orgSettingsRepo
+            .Setup(r => r.GetByOrganizationReadOnlyAsync(series.OrganizationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CoachOS.Domain.Entities.OrganizationSettings { ActiveTermsVersionId = current });
+        List<Enrollment> added = [];
+        _enrollmentRepo
+            .Setup(r => r.AddAsync(It.IsAny<Enrollment>(), It.IsAny<CancellationToken>()))
+            .Callback<Enrollment, CancellationToken>((e, _) => added.Add(e));
+
+        var result = await _submitService.SubmitAsync(SeriesId, new SubmitEnrollmentRequest
+        {
+            StudentName = "Leader",
+            StudentEmail = "leader@test.be",
+            EnrollmentType = "group",
+            GroupMembers = [new() { StudentName = "Member A", StudentEmail = "a@test.be" }],
+            AcceptedTermsVersionId = sent switch { "current" => current, "outdated" => Guid.NewGuid(), _ => null },
+        });
+
+        result.IsSuccess.Should().Be(accepted);
+        added.Should().HaveCount(accepted ? 2 : 0);
+        added.Should().OnlyContain(e => e.AcceptedTermsVersionId == current && e.TermsAcceptedAt == e.EnrolledAt);
+    }
 
     private void SetupSuccessfulEnrollment(LessonSerie series, string email)
     {
@@ -1519,6 +1679,32 @@ public class EnrollmentServiceTests
     }
 
     [Test]
+    public async Task AddGroupMember_GeneralRequiredQuestion_IsNotAskedOfTheNewMember()
+    {
+        var (_, group, _) = SetupGroup();
+        Guid perParticipantId = Guid.NewGuid();
+        Guid generalId = Guid.NewGuid();
+        _enrollmentFormRepo.Setup(r => r.GetBySeriesIdReadOnlyAsync(SeriesIdG, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EnrollmentForm
+            {
+                Id = Guid.NewGuid(), OrganizationId = OrgIdG, LessonSerieId = SeriesIdG,
+                Fields =
+                [
+                    new FormField { Id = perParticipantId, Label = "Ervaring", Type = FormFieldType.Text, IsRequired = true },
+                    new FormField { Id = generalId, Label = "Bron", Type = FormFieldType.Text, IsRequired = true, Scope = FormFieldScope.PerEnrollment },
+                ],
+            });
+        CreateManualEnrollmentRequest request = MemberRequest() with
+        {
+            Responses = [new FormResponseValueDto { FormFieldId = perParticipantId, Value = "Beginner" }],
+        };
+
+        Result<Guid> result = await _service.AddGroupMemberAsync(SeriesIdG, group.Id, request, OrgIdG, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Test]
     public async Task AddGroupMember_ConfirmedGroup_ReturnsConflict()
     {
         var (_, group, _) = SetupGroup(EnrollmentStatus.Confirmed);
@@ -1614,13 +1800,15 @@ public class EnrollmentServiceTests
             _paymentRepo.Object,
             _timeSlotPreferenceRepo.Object,
             _orgSettingsRepo.Object,
-            _userLookup.Object,
+            new Mock<IOrganizationTermsRepository>().Object,
             _emailOutboxRepository.Object,
             _priceRepo.Object,
             _scheduleAssignmentRepo.Object,
             _unitOfWork.Object,
             _mapper,
             _logger.Object,
+            new TestHelpers.FixedTimeProvider(new DateTimeOffset(2026, 6, 9, 22, 30, 0, TimeSpan.Zero)));
+        _submitService = NewSubmitService(
             new TestHelpers.FixedTimeProvider(new DateTimeOffset(2026, 6, 9, 22, 30, 0, TimeSpan.Zero)));
     }
 
@@ -1696,4 +1884,149 @@ public class EnrollmentServiceTests
         added!.Category.Should().Be(expected);
     }
 
+    [Test]
+    public async Task CreateManualEnrollmentAsync_IsExemptFromMinimumAvailableSlots()
+    {
+        LessonSerie series = BuildActiveSeries(templateEntries: 3);
+        series.MinimumAvailableSlots = 3;
+        _lessonSeriesRepo
+            .Setup(r => r.GetByIdPublicAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(series);
+        _enrollmentRepo
+            .Setup(r => r.CountActiveBySeriesAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0);
+        _enrollmentRepo
+            .Setup(r => r.IsDuplicateParticipantAsync(
+                SeriesId, "parent@example.com", "Nieuwe speler", It.IsAny<DateOnly?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _enrollmentFormRepo
+            .Setup(r => r.GetBySeriesIdReadOnlyAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((EnrollmentForm?)null);
+        _orgSettingsRepo
+            .Setup(r => r.GetByOrganizationReadOnlyAsync(OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((OrganizationSettings?)null);
+        _enrollmentRepo
+            .Setup(r => r.AddAsync(It.IsAny<Enrollment>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        _emailOutboxRepository
+            .Setup(r => r.AddRangeAsync(It.IsAny<IEnumerable<EmailOutboxMessage>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        Result<Guid> result = await _service.CreateManualEnrollmentAsync(
+            SeriesId,
+            new CreateManualEnrollmentRequest
+            {
+                StudentName = "Nieuwe speler",
+                ContactEmail = "parent@example.com",
+                DateOfBirth = "2010-05-10",
+            },
+            OrgId);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    // ── MinimumAvailableSlots ─────────────────────────────────────────────────
+
+    private static SubmitEnrollmentRequest RequestWithPreferences(params (Guid SlotId, int Preference)[] prefs) => new()
+    {
+        StudentName = "Alice",
+        StudentEmail = "alice@test.be",
+        EnrollmentType = "solo",
+        TimeSlotPreferences = prefs
+            .Select(p => new TimeSlotPreferenceDto { WeeklyTemplateEntryId = p.SlotId, Preference = p.Preference })
+            .ToList(),
+    };
+
+    [Test]
+    public async Task SubmitEnrollment_BelowMinimumAvailableSlots_IsRejected()
+    {
+        LessonSerie series = BuildActiveSeries(templateEntries: 4);
+        series.MinimumAvailableSlots = 3;
+        SetupSuccessfulEnrollment(series, "alice@test.be");
+        List<Guid> slots = series.WeeklyTemplate.Select(w => w.Id).ToList();
+
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, RequestWithPreferences(
+            (slots[0], 1), (slots[1], 2)));
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Validation
+            && e.Message == "Kies minstens 3 tijdvakken waarop je kunt.");
+        _enrollmentRepo.Verify(r => r.AddAsync(It.IsAny<Enrollment>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task SubmitEnrollment_UnavailableSlotsDoNotCount()
+    {
+        LessonSerie series = BuildActiveSeries(templateEntries: 4);
+        series.MinimumAvailableSlots = 3;
+        SetupSuccessfulEnrollment(series, "alice@test.be");
+        List<Guid> slots = series.WeeklyTemplate.Select(w => w.Id).ToList();
+
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, RequestWithPreferences(
+            (slots[0], 1), (slots[1], 2), (slots[2], 3), (slots[3], 3)));
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Validation);
+    }
+
+    [Test]
+    public async Task SubmitEnrollment_AvailableAndPreferredCountTowardsMinimum()
+    {
+        LessonSerie series = BuildActiveSeries(templateEntries: 4);
+        series.MinimumAvailableSlots = 3;
+        SetupSuccessfulEnrollment(series, "alice@test.be");
+        List<Guid> slots = series.WeeklyTemplate.Select(w => w.Id).ToList();
+
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, RequestWithPreferences(
+            (slots[0], 1), (slots[1], 2), (slots[2], 1), (slots[3], 3)));
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task SubmitEnrollment_UnknownSlotIdsDoNotCount()
+    {
+        LessonSerie series = BuildActiveSeries(templateEntries: 2);
+        series.MinimumAvailableSlots = 2;
+        SetupSuccessfulEnrollment(series, "alice@test.be");
+        Guid slot = series.WeeklyTemplate.First().Id;
+
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, RequestWithPreferences(
+            (slot, 1), (Guid.NewGuid(), 1)));
+
+        result.IsSuccess.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task SubmitEnrollment_WithoutPreferences_IsRejectedWhenSeriesHasSlots()
+    {
+        LessonSerie series = BuildActiveSeries(templateEntries: 2);
+        SetupSuccessfulEnrollment(series, "alice@test.be");
+
+        Result<Guid> result = await _submitService.SubmitAsync(SeriesId, new SubmitEnrollmentRequest
+        {
+            StudentName = "Alice",
+            StudentEmail = "alice@test.be",
+            EnrollmentType = "solo",
+        });
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.Message == "Kies minstens 1 tijdvak waarop je kunt.");
+    }
+
+    [Test]
+    public async Task GetPublicLessonSerie_ExposesMinimumAvailableSlots()
+    {
+        LessonSerie series = BuildActiveSeries(templateEntries: 3);
+        series.MinimumAvailableSlots = 2;
+        _lessonSeriesRepo
+            .Setup(r => r.GetByIdPublicAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(series);
+
+        Result<PublicLessonSerieDto> result = await _service.GetPublicLessonSerieAsync(SeriesId);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.MinimumAvailableSlots.Should().Be(2);
+    }
 }

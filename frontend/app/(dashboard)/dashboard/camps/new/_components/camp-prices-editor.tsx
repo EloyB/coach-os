@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
+  Controller,
   useFieldArray,
   type Control,
   type FieldErrors,
@@ -11,6 +12,7 @@ import {
 import * as z from "zod";
 import { FieldError } from "@/components/forms/field-error";
 import { inputClass } from "@/lib/styles";
+import { DescriptionEditor } from "@/components/forms/rich-text-editor";
 
 export const campPricesSchema = z
   .array(
@@ -21,7 +23,7 @@ export const campPricesSchema = z
         .trim()
         .min(1, "Naam is verplicht")
         .max(120, "Naam mag maximaal 120 karakters zijn"),
-      description: z.string().max(500, "Uitleg is te lang"),
+      description: z.string().max(8000, "Uitleg is te lang"),
       amount: z
         .number({ message: "Bedrag is verplicht" })
         .min(0, "Bedrag mag niet negatief zijn")
@@ -98,13 +100,17 @@ export function CampPricesEditor({
               </div>
               <div className="flex items-start gap-2">
                 <div className="flex-1">
-                  <input
-                    {...register(`prices.${index}.description`)}
-                    type="text"
-                    maxLength={500}
-                    aria-label={t("priceOptionDescription")}
-                    placeholder={t("priceOptionDescriptionPlaceholder")}
-                    className={inputClass}
+                  <Controller
+                    control={control}
+                    name={`prices.${index}.description`}
+                    render={({ field: descriptionField }) => (
+                      <DescriptionEditor
+                        compact
+                        initialValue={descriptionField.value}
+                        onChange={descriptionField.onChange}
+                        label={t("priceOptionDescription")}
+                      />
+                    )}
                   />
                   <FieldError
                     message={errors.prices?.[index]?.description?.message}

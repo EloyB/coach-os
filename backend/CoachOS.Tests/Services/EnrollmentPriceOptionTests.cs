@@ -23,7 +23,6 @@ public class EnrollmentPriceOptionTests
     private Mock<IPaymentRepository> _paymentRepo = null!;
     private Mock<ITimeSlotPreferenceRepository> _timeSlotPreferenceRepo = null!;
     private Mock<IOrganizationSettingsRepository> _orgSettingsRepo = null!;
-    private Mock<IUserLookupService> _userLookup = null!;
     private Mock<IEmailOutboxRepository> _emailOutboxRepository = null!;
     private Mock<ILessonSeriePriceRepository> _priceRepo = null!;
     private Mock<ILogger<EnrollmentService>> _logger = null!;
@@ -48,9 +47,12 @@ public class EnrollmentPriceOptionTests
             .Setup(r => r.GetLatestByEnrollmentIdsAsync(
                 It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<Guid, Payment>());
+        _paymentRepo
+            .Setup(r => r.GetLatestStatusByEnrollmentIdsAsync(
+                It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, PaymentStatus>());
         _timeSlotPreferenceRepo = new Mock<ITimeSlotPreferenceRepository>();
         _orgSettingsRepo = new Mock<IOrganizationSettingsRepository>();
-        _userLookup = new Mock<IUserLookupService>();
         _emailOutboxRepository = new Mock<IEmailOutboxRepository>();
         _priceRepo = new Mock<ILessonSeriePriceRepository>();
         _logger = new Mock<ILogger<EnrollmentService>>();
@@ -61,7 +63,8 @@ public class EnrollmentPriceOptionTests
             _enrollmentRepo.Object, _enrollmentFormRepo.Object, _lessonSeriesRepo.Object,
             _enrollmentGroupRepo.Object, _paymentRepo.Object, _timeSlotPreferenceRepo.Object,
             _orgSettingsRepo.Object,
-            _userLookup.Object, _emailOutboxRepository.Object, _priceRepo.Object,
+            new Mock<IOrganizationTermsRepository>().Object,
+            _emailOutboxRepository.Object, _priceRepo.Object,
             CoachOS.Tests.TestHelpers.ScheduleAssignmentRepositoryStub.NoneAwaitingConfirmation(),
             _unitOfWork.Object, _mapper, _logger.Object,
             TimeProvider.System);
@@ -131,9 +134,28 @@ public class EnrollmentPriceOptionTests
     }
 
     [Test]
-    public async Task Confirmed_ChangeOption_ReturnsConflict()
+    public async Task Confirmed_WithoutPayment_ChangeOption_Persists()
+    {
+        // Handmatige inschrijving: meteen Confirmed, nog niets te betalen aangemaakt.
+        Enrollment e = SoloEnrollment(EnrollmentStatus.Confirmed, null);
+        _enrollmentRepo.Setup(r => r.GetByIdAsync(e.Id, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
+
+        Result<LessonSerieEnrollmentDto> result =
+            await _service.UpdateBasicEnrollmentAsync(SeriesId, e.Id, OrgId, Request(OptionB), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        e.SelectedPriceOptionId.Should().Be(OptionB);
+    }
+
+    [TestCase(PaymentStatus.Paid)]
+    [TestCase(PaymentStatus.Pending)]
+    public async Task Confirmed_WithPayment_ChangeOption_ReturnsConflict(PaymentStatus payment)
     {
         Enrollment e = SoloEnrollment(EnrollmentStatus.Confirmed, OptionA);
+        _paymentRepo
+            .Setup(r => r.GetLatestStatusByEnrollmentIdsAsync(
+                It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, PaymentStatus> { [e.Id] = payment });
         _enrollmentRepo.Setup(r => r.GetByIdAsync(e.Id, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
 
         Result<LessonSerieEnrollmentDto> result =
