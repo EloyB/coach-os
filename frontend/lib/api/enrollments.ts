@@ -136,6 +136,8 @@ export interface GroupMemberRequest {
   studentPhone?: string;
   /** yyyy-MM-dd — verplicht, bepaalt het tarief (volwassene/jeugd). */
   dateOfBirth: string;
+  /** Weglaten = dezelfde prijsoptie als de leider. */
+  selectedPriceOptionId?: string;
   responses: { formFieldId: string; value: string }[];
 }
 

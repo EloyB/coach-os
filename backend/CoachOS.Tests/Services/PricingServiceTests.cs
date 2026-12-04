@@ -126,6 +126,23 @@ public class PricingServiceTests
     }
 
     [Test]
+    public async Task Calculate_MixedGroupOfFour_ChargesEachParticipantTheirOwnOption()
+    {
+        ArrangeSeries(legacyPrice: 999m);
+        var adult = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var youth = Guid.NewGuid();
+        ArrangeOptions(Option("Niet lid", 165m, adult), Option("Lid", 125m, member), Option("Jeugd", 140m, youth));
+        List<Enrollment> participants = [Participant(adult), Participant(adult), Participant(member), Participant(youth)];
+
+        var total = await _sut.CalculateForGroupAsync(SeriesId, participants);
+        var each = await _sut.CalculatePerParticipantAsync(SeriesId, participants);
+
+        total.Value!.Total.Should().Be(595m);
+        participants.Select(p => each.Value![p.Id]).Should().Equal(165m, 165m, 125m, 140m);
+    }
+
+    [Test]
     public async Task Calculate_InvalidSelectedOption_ReturnsValidationError()
     {
         ArrangeSeries(legacyPrice: 999m);
