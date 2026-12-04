@@ -35,6 +35,7 @@ import { LogoMark } from "@/components/ui/logo-mark";
 import { Spinner } from "@/components/ui/spinner";
 import { formatDateNL, formatDateShort } from "@/lib/date-utils";
 import { formatTodayAsIsoDate, getBirthDateError, type BirthDateError } from "@/lib/birth-date";
+import { DescriptionView } from "@/components/forms/rich-text-editor";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -485,9 +486,9 @@ export default function CampEnrollPage() {
           )}
           <h1 className="text-2xl font-bold text-gray-900 mb-2">{camp.name}</h1>
           {camp.description && (
-            <p className="text-gray-600 text-sm mb-4 leading-relaxed">
-              {camp.description}
-            </p>
+            <div className="mb-4">
+              <DescriptionView text={camp.description} />
+            </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -590,9 +591,9 @@ export default function CampEnrollPage() {
                     <div className="min-w-0">
                       <span className="font-medium text-gray-900">{p.label}</span>
                       {p.description && (
-                        <p className="text-xs text-gray-500 mt-0.5">
-                          {p.description}
-                        </p>
+                        <div className="mt-0.5">
+                          <DescriptionView text={p.description} compact />
+                        </div>
                       )}
                     </div>
                     <span className="font-semibold text-gray-900 whitespace-nowrap">

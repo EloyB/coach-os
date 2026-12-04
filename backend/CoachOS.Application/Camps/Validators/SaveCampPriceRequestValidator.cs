@@ -14,7 +14,7 @@ public class SaveCampPriceRequestValidator : AbstractValidator<SaveCampPriceRequ
             .NotEmpty().WithMessage("Naam van de prijsoptie is verplicht")
             .MaximumLength(120).WithMessage("Naam van de prijsoptie mag maximaal 120 karakters zijn");
         RuleFor(p => p.Description)
-            .MaximumLength(500).WithMessage("Uitleg van de prijsoptie mag maximaal 500 karakters zijn");
+            .MaximumLength(8000).WithMessage("Uitleg van de prijsoptie is te lang"); // echte limiet na het saneren
         RuleFor(p => p.Amount)
             .GreaterThanOrEqualTo(0m).WithMessage("Bedrag van de prijsoptie mag niet negatief zijn");
     }

@@ -1,3 +1,5 @@
+using CoachOS.Application.Abstractions;
+using CoachOS.Application.Common;
 using CoachOS.Application.LessonSerie.DTOs;
 using CoachOS.Domain.Entities;
 using CoachOS.Domain.Interfaces;
@@ -10,7 +12,8 @@ namespace CoachOS.Application.Pricing;
 public class LessonSeriePricingService(
     ILessonSerieRepository lessonSeries,
     ILessonSeriePriceRepository prices,
-    IUnitOfWork unitOfWork) : ILessonSeriePricingService
+    IUnitOfWork unitOfWork,
+    IRichTextSanitizer sanitizer) : ILessonSeriePricingService
 {
     public async Task<Result<List<LessonSeriePriceDto>>> GetPricesAsync(
         Guid lessonSerieId, Guid organizationId, CancellationToken ct = default)
@@ -44,11 +47,14 @@ public class LessonSeriePricingService(
                 OrganizationId = organizationId,
                 LessonSerieId = lessonSerieId,
                 Label = p.Label.Trim(),
-                Description = string.IsNullOrWhiteSpace(p.Description) ? null : p.Description.Trim(),
+                Description = sanitizer.CleanDescription(p.Description),
                 TotalPrice = p.TotalPrice,
                 SortOrder = p.SortOrder == 0 ? index : p.SortOrder,
                 ReusableKey = string.IsNullOrWhiteSpace(p.ReusableKey) ? null : p.ReusableKey.Trim(),
             }).ToList();
+
+        if (rows.Any(r => r.Description?.Length > RichTextDescription.MaxPriceLength))
+            return Result<List<LessonSeriePriceDto>>.Fail(RichTextDescription.TooLong);
 
         await prices.ReplaceForSeriesAsync(lessonSerieId, organizationId, rows, ct);
         await unitOfWork.SaveChangesAsync(ct);

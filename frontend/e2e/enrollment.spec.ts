@@ -369,4 +369,32 @@ test.describe("Public Enrollment", () => {
     await expect(page.getByLabel("Geboortedatum *")).toBeVisible();
     await expect(page.getByText("Eerder les gehad?")).toBeVisible();
   });
+
+  test("toont de opgemaakte omschrijving zonder scripts of ongewenste tags", async ({ page }) => {
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}`, {
+      ...TEST_PUBLIC_SERIES,
+      description:
+        '<p>Hallo <strong>spelers</strong></p><script>window.__xss=1</script><img src="x" onerror="window.__xss=1"><p><a href="javascript:window.__xss=1">klik</a></p>',
+    });
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}/form`, null, 204);
+
+    await page.goto(`/enroll/${seriesId}`);
+
+    const description = page.locator(".ProseMirror");
+    await expect(description.locator("strong")).toHaveText("spelers");
+    await expect(description.locator("script, img:not(.ProseMirror-separator), [onerror], a[href^='javascript']")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+  });
+
+  test("behoudt regeleinden van een platte omschrijving", async ({ page }) => {
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}`, {
+      ...TEST_PUBLIC_SERIES,
+      description: "Eerste regel\nA < B & C",
+    });
+    await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}/form`, null, 204);
+
+    await page.goto(`/enroll/${seriesId}`);
+
+    await expect(page.locator(".ProseMirror p")).toHaveText(["Eerste regel", "A < B & C"]);
+  });
 });

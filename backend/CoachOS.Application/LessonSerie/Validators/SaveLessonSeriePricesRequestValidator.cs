@@ -17,7 +17,7 @@ public class SaveLessonSeriePricesRequestValidator : AbstractValidator<SaveLesso
                 .MaximumLength(120).WithMessage("Naam van de prijsoptie is te lang.");
 
             price.RuleFor(p => p.Description)
-                .MaximumLength(500).WithMessage("Beschrijving van de prijsoptie is te lang.");
+                .MaximumLength(8000).WithMessage("Beschrijving van de prijsoptie is te lang."); // echte limiet na het saneren
 
             price.RuleFor(p => p.TotalPrice)
                 .GreaterThanOrEqualTo(0).WithMessage("Prijs mag niet negatief zijn.")

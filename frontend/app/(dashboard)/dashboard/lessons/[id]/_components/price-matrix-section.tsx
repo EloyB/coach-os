@@ -14,11 +14,13 @@ import { inputClass, btnPrimary, btnSecondary } from "@/lib/styles";
 import { localId } from "@/lib/local-id";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DescriptionEditor, keepDialogForLinkField } from "@/components/forms/rich-text-editor";
 
 type PriceDraft = {
   id: string;
@@ -244,11 +246,11 @@ export function PriceMatrixSection({
                   {/* Regel 2 — beschrijving over de volle breedte */}
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">Beschrijving</label>
-                    <textarea
-                      className={inputClass + " min-h-16"}
-                      value={option.description}
-                      placeholder="Optioneel — voor wie of wanneer geldt dit tarief?"
-                      onChange={(e) => update(option.id, { description: e.target.value })}
+                    <DescriptionEditor
+                      compact
+                      initialValue={option.description}
+                      label="Beschrijving"
+                      onChange={(description) => update(option.id, { description })}
                     />
                   </div>
                 </div>
@@ -276,11 +278,12 @@ export function PriceMatrixSection({
         <DialogContent
           className="sm:max-w-md"
           onOpenAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={keepDialogForLinkField}
         >
           <DialogHeader>
             <DialogTitle>Prijsoptie toevoegen</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <DialogBody className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem]">
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-600">
@@ -316,14 +319,14 @@ export function PriceMatrixSection({
               <label className="mb-1 block text-xs font-medium text-gray-600">
                 Beschrijving
               </label>
-              <textarea
-                className={inputClass + " min-h-16"}
-                value={newDescription}
-                placeholder="Optioneel — voor wie of wanneer geldt dit tarief?"
-                onChange={(e) => setNewDescription(e.target.value)}
+              <DescriptionEditor
+                compact
+                initialValue={newDescription}
+                label="Beschrijving"
+                onChange={setNewDescription}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <button
               type="button"
