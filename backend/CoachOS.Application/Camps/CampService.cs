@@ -21,7 +21,8 @@ public class CampService(
     IUserLookupService users,
     IPaymentRepository payments,
     IUnitOfWork unitOfWork,
-    IPaymentService paymentService) : ICampService
+    IPaymentService paymentService,
+    IRichTextSanitizer sanitizer) : ICampService
 {
     private const string DateFormat = "yyyy-MM-dd";
 
@@ -59,6 +60,11 @@ public class CampService(
         Error? validation = await ValidateClubAndTrainersAsync(organizationId, request.TennisClubId, request.Days, ct);
         if (validation is not null) return Result<Guid>.Fail(validation);
 
+        var description = sanitizer.CleanDescription(request.Description);
+        var prices = CleanPrices(request.Prices);
+        if (IsTooLong(description, prices)) return Result<Guid>.Fail(RichTextDescription.TooLong);
+        request = request with { Description = description, Prices = prices };
+
         Camp camp = BuildCamp(organizationId, request);
         await camps.AddAsync(camp, ct);
         await unitOfWork.SaveChangesAsync(ct);
@@ -72,6 +78,11 @@ public class CampService(
 
         Error? validation = await ValidateClubAndTrainersAsync(organizationId, request.TennisClubId, request.Days, ct);
         if (validation is not null) return Result.Fail(validation);
+
+        var description = sanitizer.CleanDescription(request.Description);
+        var prices = CleanPrices(request.Prices);
+        if (IsTooLong(description, prices)) return Result.Fail(RichTextDescription.TooLong);
+        request = request with { Description = description, Prices = prices };
 
         camp.Name = request.Name;
         camp.Description = request.Description;
@@ -635,6 +646,14 @@ public class CampService(
                 t.StartTime.ToString("HH\\:mm"), t.EndTime.ToString("HH\\:mm"))).ToList())).ToList();
     }
 
+    // null blijft null: dan laat een update de prijsopties ongemoeid.
+    private List<SaveCampPriceRequest>? CleanPrices(List<SaveCampPriceRequest>? prices)
+        => prices?.Select(p => p with { Description = sanitizer.CleanDescription(p.Description) }).ToList();
+
+    private static bool IsTooLong(string? description, List<SaveCampPriceRequest>? prices)
+        => description?.Length > RichTextDescription.MaxLength
+            || prices?.Any(p => p.Description?.Length > RichTextDescription.MaxPriceLength) == true;
+
     private static List<CampPriceDto> MapPrices(Camp camp)
         => camp.Prices.OrderBy(p => p.SortOrder)
             .Select(p => new CampPriceDto(p.Id, p.Label, p.Description, p.Amount)).ToList();
@@ -643,7 +662,7 @@ public class CampService(
     {
         OrganizationId = organizationId,
         Label = p.Label.Trim(),
-        Description = string.IsNullOrWhiteSpace(p.Description) ? null : p.Description.Trim(),
+        Description = p.Description,
         Amount = p.Amount,
         SortOrder = order,
     };
@@ -679,7 +698,7 @@ public class CampService(
             else
             {
                 existing.Label = dto.Label.Trim();
-                existing.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+                existing.Description = dto.Description;
                 existing.Amount = dto.Amount;
                 existing.SortOrder = order;
             }

@@ -25,6 +25,7 @@ import {
 import { FieldError } from "@/components/forms/field-error";
 import { inputClass } from "@/lib/styles";
 import type { TennisClubDto } from "@/lib/api/tennisClubs";
+import { DescriptionEditor } from "@/components/forms/rich-text-editor";
 
 // ─── Shared schema for the camp basis fields ──────────────────────────────────
 
@@ -37,7 +38,7 @@ export const campBasisSchema = z
       .refine((v) => !/[<>]|&#|javascript:|on\w+\s*=/i.test(v), {
         message: "Naam mag geen HTML of scripttekens bevatten",
       }),
-    description: z.string().max(2000, "Omschrijving is te lang").optional(),
+    description: z.string().max(20000, "Omschrijving is te lang").optional(),
     tennisClubId: z.string().min(1, "Club is verplicht"),
     level: z.number().nullable(),
     price: z
@@ -133,11 +134,16 @@ export function CampBasisFields({
       {/* Omschrijving */}
       <div>
         <Label>{t("fieldDescription")}</Label>
-        <textarea
-          {...register("description")}
-          rows={3}
-          placeholder={t("fieldDescriptionPlaceholder")}
-          className={inputClass + " resize-y"}
+        <Controller
+          control={control}
+          name="description"
+          render={({ field }) => (
+            <DescriptionEditor
+              initialValue={field.value ?? ""}
+              onChange={field.onChange}
+              label={t("fieldDescription")}
+            />
+          )}
         />
         <FieldError message={errors.description?.message} />
       </div>

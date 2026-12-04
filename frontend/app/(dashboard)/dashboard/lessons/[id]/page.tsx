@@ -68,6 +68,7 @@ import { useTranslations } from "next-intl";
 import { getAuthUser } from "@/lib/auth";
 import { useClientValue } from "@/lib/hooks/use-client-value";
 import { FieldError } from "@/components/forms/field-error";
+import { DescriptionEditor, DescriptionView } from "@/components/forms/rich-text-editor";
 import { FormPrivacyWarning } from "@/components/forms/form-privacy-warning";
 import { DatePicker } from "@/components/ui/date-picker";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -86,7 +87,7 @@ import { EnrollmentsSection } from "./_components/enrollments-table";
 const editSchema = z
   .object({
     name: z.string().min(1, "Naam is verplicht").max(200),
-    description: z.string().max(1000).optional(),
+    description: z.string().max(20000, "De omschrijving is te lang").optional(),
     tennisClubId: z.string().min(1, "Tennisclub is verplicht"),
     price: z.number().min(0),
     registrationDeadline: z.string().optional(),
@@ -194,14 +195,21 @@ function EditSeriesForm({
           <FieldError message={errors.name?.message} />
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">
-            Omschrijving
-          </label>
-          <textarea
-            {...register("description")}
-            rows={2}
-            className={inputClass + " resize-none"}
+          <span className="block text-xs font-medium text-gray-600 mb-1">
+            {t("description")}
+          </span>
+          <Controller
+            control={control}
+            name="description"
+            render={({ field }) => (
+              <DescriptionEditor
+                initialValue={field.value ?? ""}
+                onChange={field.onChange}
+                label={t("description")}
+              />
+            )}
           />
+          <FieldError message={errors.description?.message} />
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1">
@@ -1841,9 +1849,9 @@ export default function LessonSeriesDetailPage({
                   </span>
                 </div>
                 {series.description && (
-                  <p className="text-sm text-gray-500 mb-3">
-                    {series.description}
-                  </p>
+                  <div className="mb-3">
+                    <DescriptionView text={series.description} />
+                  </div>
                 )}
 
                 {!editing && (

@@ -15,7 +15,7 @@ public class LessonSeriePriceConfiguration : IEntityTypeConfiguration<LessonSeri
             .IsRequired();
 
         builder.Property(p => p.Description)
-            .HasMaxLength(500);
+            .HasMaxLength(2000);
 
         builder.Property(p => p.TotalPrice)
             .HasPrecision(10, 2)

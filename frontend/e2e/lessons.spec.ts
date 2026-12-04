@@ -314,5 +314,46 @@ test.describe("Lesson Series", () => {
       // De lesmomenten staan zowel in een (verborgen) mobiele als desktopweergave.
       await expect(page.getByText("Baan 1").filter({ visible: true }).first()).toBeVisible();
     });
+
+    test("bewerkt de omschrijving met opmaak en behoudt regeleinden van platte tekst", async ({ page }) => {
+      const seriesId = "66666666-6666-6666-6666-666666666666";
+      let body: { description?: string } = {};
+      await page.route(`**/api/lessonseries/${seriesId}`, (route) => {
+        if (route.request().method() === "PUT") body = route.request().postDataJSON();
+        return route.fulfill({ json: { ...TEST_SERIES[0], description: "Regel een\nRegel twee" } });
+      });
+
+      await page.goto(`/dashboard/lessons/${seriesId}`);
+      await page.getByRole("button", { name: "Bewerken" }).first().click();
+
+      const editor = page.getByRole("textbox", { name: "Omschrijving" });
+      await expect(editor.locator("p")).toHaveText(["Regel een", "Regel twee"]);
+      await editor.locator("p").last().click();
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Vet" }).click();
+      await page.keyboard.type("Reglement");
+      await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+
+      await expect
+        .poll(() => body.description)
+        .toBe("<p>Regel een</p><p>Regel twee</p><p><strong>Reglement</strong></p>");
+    });
+
+    test("prijsoptiedialoog: Escape sluit enkel het linkveld en de knoppen blijven bereikbaar", async ({ page }) => {
+      await mockApi(page, "GET", "/lessonseries/66666666-6666-6666-6666-666666666666/prices", []);
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await page.goto("/dashboard/lessons/66666666-6666-6666-6666-666666666666");
+      await page.getByRole("button", { name: "Optie toevoegen" }).click();
+      const dialog = page.getByRole("dialog", { name: "Prijsoptie toevoegen" });
+      await dialog.getByRole("textbox", { name: "Beschrijving" }).fill("regel\n".repeat(30));
+      await expect(dialog.getByRole("button", { name: "Toevoegen", exact: true })).toBeInViewport();
+
+      await dialog.getByRole("button", { name: "Link" }).click();
+      await dialog.getByRole("textbox", { name: "Adres van de link" }).press("Escape");
+
+      await expect(dialog.getByRole("textbox", { name: "Adres van de link" })).toBeHidden();
+      await expect(dialog).toBeVisible();
+    });
   });
 });

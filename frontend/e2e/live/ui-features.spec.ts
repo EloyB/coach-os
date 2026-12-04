@@ -71,7 +71,7 @@ test.describe("Live UI — lessenreeks detailpagina", () => {
     // De labels hebben geen htmlFor-koppeling, dus via input-locators binnen de dialog.
     await dialog.locator('input:not([type="number"]):not([type="checkbox"])').fill("Jeugdtarief");
     await dialog.locator('input[type="number"]').fill("95");
-    await dialog.locator("textarea").fill("Tot en met 17 jaar");
+    await dialog.getByRole("textbox", { name: "Beschrijving" }).fill("Tot en met 17 jaar");
     await dialog.getByRole("button", { name: "Toevoegen", exact: true }).click();
 
     await expect(page.getByText("Prijsopties opgeslagen")).toBeVisible();
@@ -85,7 +85,7 @@ test.describe("Live UI — lessenreeks detailpagina", () => {
     expect(prices).toHaveLength(1);
     expect(prices[0].label).toBe("Jeugdtarief");
     expect(prices[0].totalPrice).toBe(95);
-    expect(prices[0].description).toBe("Tot en met 17 jaar");
+    expect(prices[0].description).toBe("<p>Tot en met 17 jaar</p>");
 
     // Opruimen zodat de reeks weer op de standaardprijs staat.
     const clear = await request.put(`${API_URL}/lessonseries/${seriesId}/prices`, {

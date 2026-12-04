@@ -36,7 +36,8 @@ public class LessonSeriePriceSaveTests
         var unitOfWork = new Mock<IUnitOfWork>();
         unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns((CancellationToken ct) => _db.SaveChangesAsync(ct));
-        _sut = new LessonSeriePricingService(series.Object, new LessonSeriePriceRepository(_db), unitOfWork.Object);
+        _sut = new LessonSeriePricingService(
+            series.Object, new LessonSeriePriceRepository(_db), unitOfWork.Object, new Mock<IRichTextSanitizer>().Object);
 
         _groupId = (await Save(new LessonSeriePriceRequest { Label = "Groep", TotalPrice = 180 })).Value![0].Id;
         _db.Enrollments.Add(new Enrollment

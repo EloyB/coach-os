@@ -1,3 +1,4 @@
+using CoachOS.Infrastructure.Security;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Configuration;
 using CoachOS.Application.LessonReschedule;
@@ -82,6 +83,7 @@ public class LessonCourtConflictTests
             _unitOfWork.Object,
             TimeProvider.System,
             _mapper,
+            new RichTextSanitizer(),
             NullLogger<LessonSerieService>.Instance);
 
         _standaloneService = new StandaloneLessonService(
