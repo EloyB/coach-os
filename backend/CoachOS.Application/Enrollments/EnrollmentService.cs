@@ -588,11 +588,6 @@ public class EnrollmentService(
                 return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Conflict,
                     "De prijsoptie kan niet meer aangepast worden: deze inschrijving is al betaald, bevestigd of geannuleerd."));
 
-            // Eén lid zonder optie naast leden mét optie maakt de groepsprijs onberekenbaar.
-            if (request.SelectedPriceOptionId is null && enrollment.EnrollmentGroupId is not null && !toGroup)
-                return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Validation,
-                    "Een groepslid moet een prijsoptie hebben."));
-
             // Validatie: een gekozen optie moet bij deze reeks horen (null = optie wissen, toegestaan).
             if (request.SelectedPriceOptionId is Guid optionId)
             {
@@ -603,14 +598,29 @@ public class EnrollmentService(
                         "Geselecteerde prijsoptie hoort niet bij deze lessenreeks."));
             }
 
-            // Propagatie: hele groep (betaalde/geannuleerde leden houden hun optie), anders enkel deze inschrijving.
-            if (toGroup)
+            if (enrollment.EnrollmentGroupId is not null)
             {
                 Enrollment? withGroup =
                     await enrollmentRepo.GetByIdWithGroupAsync(enrollmentId, organizationId, ct);
                 List<Enrollment> members =
                     withGroup?.EnrollmentGroup?.Members.ToList() ?? [enrollment];
-                foreach (Enrollment member in members.Where(m => !IsPriceLocked(m)))
+
+                // Hele groep: leden met een (lopende) betaling houden hun optie. Geannuleerde leden
+                // blijven in de groep en tellen mee in de prijsberekening, dus die volgen wel.
+                HashSet<Guid> changing = toGroup
+                    ? members.Where(m => m.Status is not (EnrollmentStatus.Confirmed or EnrollmentStatus.PendingPayment))
+                        .Select(m => m.Id).ToHashSet()
+                    : [enrollment.Id];
+
+                // Leden met én zonder optie door elkaar maakt de groepsprijs onberekenbaar (PricingService).
+                List<Guid?> after = members
+                    .Select(m => changing.Contains(m.Id) ? request.SelectedPriceOptionId : m.SelectedPriceOptionId)
+                    .ToList();
+                if (after.Any(id => id is null) && after.Any(id => id is not null))
+                    return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Validation,
+                        "Ofwel heeft elk groepslid een prijsoptie, ofwel geen enkel. Kies eerst een optie voor de hele groep."));
+
+                foreach (Enrollment member in members.Where(m => changing.Contains(m.Id)))
                 {
                     member.SelectedPriceOptionId = request.SelectedPriceOptionId;
                     member.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;

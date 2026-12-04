@@ -276,4 +276,37 @@ public class EnrollmentPriceOptionTests
         leader.SelectedPriceOptionId.Should().Be(OptionB);
         member.SelectedPriceOptionId.Should().Be(OptionA);
     }
+
+    [Test]
+    public async Task Group_MemberScope_FirstOptionInOptionlessGroup_ReturnsValidation()
+    {
+        var (leader, member) = ArrangeGroup(null, null);
+
+        (await Update(member, OptionA, toGroup: false)).IsSuccess.Should().BeFalse();
+
+        member.SelectedPriceOptionId.Should().BeNull();
+        leader.SelectedPriceOptionId.Should().BeNull();
+    }
+
+    [Test]
+    public async Task Group_GroupScope_ClearWhilePaidMemberKeepsOption_ReturnsValidation()
+    {
+        var (leader, member) = ArrangeGroup(OptionA, OptionA);
+        member.Status = EnrollmentStatus.Confirmed;
+
+        (await Update(leader, null, toGroup: true)).IsSuccess.Should().BeFalse();
+
+        leader.SelectedPriceOptionId.Should().Be(OptionA);
+    }
+
+    [Test]
+    public async Task Group_GroupScope_CancelledMemberFollows()
+    {
+        var (leader, member) = ArrangeGroup(null, null);
+        member.Status = EnrollmentStatus.Cancelled;
+
+        (await Update(leader, OptionA, toGroup: true)).IsSuccess.Should().BeTrue();
+
+        member.SelectedPriceOptionId.Should().Be(OptionA);
+    }
 }
