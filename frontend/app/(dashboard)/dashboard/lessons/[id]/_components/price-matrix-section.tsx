@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import { Euro, Info, Plus, Trash2 } from "lucide-react";
 import {
   getLessonSeriePrices,
@@ -27,6 +28,7 @@ type PriceDraft = {
   label: string;
   description: string;
   totalPrice: string;
+  isPublic: boolean;
 };
 
 function toDraft(p: LessonSeriePriceDto, index: number): PriceDraft {
@@ -35,6 +37,7 @@ function toDraft(p: LessonSeriePriceDto, index: number): PriceDraft {
     label: p.label,
     description: p.description ?? "",
     totalPrice: String(p.totalPrice),
+    isPublic: p.isPublic,
   };
 }
 
@@ -51,6 +54,7 @@ export function PriceMatrixSection({
   seriesId: string;
   legacyPrice: number;
 }) {
+  const t = useTranslations("lessonSeries");
   const queryClient = useQueryClient();
   const [drafts, setDrafts] = useState<PriceDraft[]>([]);
   const [saving, setSaving] = useState(false);
@@ -59,6 +63,7 @@ export function PriceMatrixSection({
   const [newLabel, setNewLabel] = useState("");
   const [newPrice, setNewPrice] = useState("");
   const [newDescription, setNewDescription] = useState("");
+  const [newAdminOnly, setNewAdminOnly] = useState(false);
 
   const { data: prices, isLoading } = useQuery({
     queryKey: ["lessonSeriePrices", seriesId],
@@ -100,23 +105,25 @@ export function PriceMatrixSection({
       }
 
       payload.push({
+        id: draft.id.startsWith("new-") ? undefined : draft.id,
         label: draft.label.trim(),
         description: draft.description.trim() || null,
         totalPrice: amount,
         sortOrder: index,
         reusableKey: null,
+        isPublic: draft.isPublic,
       });
     }
 
     setSaving(true);
     try {
-      await saveLessonSeriePrices(seriesId, payload);
+      const saved = await saveLessonSeriePrices(seriesId, payload);
       toast.success(
         payload.length === 0
           ? "Prijsopties gewist — de reeks gebruikt weer de standaardprijs"
           : "Prijsopties opgeslagen",
       );
-      queryClient.invalidateQueries({ queryKey: ["lessonSeriePrices", seriesId] });
+      queryClient.setQueryData(["lessonSeriePrices", seriesId], saved);
       setDirty(false);
       return true;
     } catch {
@@ -150,15 +157,15 @@ export function PriceMatrixSection({
       label,
       description: newDescription.trim(),
       totalPrice: newPrice,
+      isPublic: !newAdminOnly,
     };
-    const next = [...drafts, option];
-    const ok = await persist(next);
+    const ok = await persist([...drafts, option]);
     if (ok) {
-      setDrafts(next);
       setAddOpen(false);
       setNewLabel("");
       setNewPrice("");
       setNewDescription("");
+      setNewAdminOnly(false);
     }
   }
 
@@ -253,6 +260,16 @@ export function PriceMatrixSection({
                       onChange={(description) => update(option.id, { description })}
                     />
                   </div>
+
+                  <label className="flex items-start gap-2 text-xs text-gray-600">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={!option.isPublic}
+                      onChange={(e) => update(option.id, { isPublic: !e.target.checked })}
+                    />
+                    {t("priceOptionAdminOnly")}
+                  </label>
                 </div>
               ))}
             </div>
@@ -326,6 +343,15 @@ export function PriceMatrixSection({
                 onChange={setNewDescription}
               />
             </div>
+            <label className="flex items-start gap-2 text-xs text-gray-600">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={newAdminOnly}
+                onChange={(e) => setNewAdminOnly(e.target.checked)}
+              />
+              {t("priceOptionAdminOnly")}
+            </label>
           </DialogBody>
           <DialogFooter>
             <button

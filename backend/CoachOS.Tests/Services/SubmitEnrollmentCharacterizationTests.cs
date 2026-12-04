@@ -102,6 +102,7 @@ public partial class SubmitEnrollmentCharacterizationTests
         MinAge = 3,
         MaxAge = 99,
         MinimumAvailableSlots = 1,
+        Prices = [new LessonSeriePrice { Id = PriceOptionId, LessonSerieId = SeriesId, Label = "Groep", TotalPrice = 100m }],
         Lessons =
         [
             // Bewust niet op volgorde: de service kiest de eerste les op datum + starttijd met een trainer.

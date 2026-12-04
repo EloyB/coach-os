@@ -40,10 +40,14 @@ public class LessonSeriePricingService(
                 new Error(ErrorCodes.NotFound, "Lessenreeks niet gevonden."));
         }
 
+        // Een Id telt enkel als het al bij deze reeks hoort, en maar één keer.
+        var existing = await prices.GetBySeriesAsync(lessonSerieId, organizationId, ct);
+        var unclaimed = existing.Select(p => p.Id).ToHashSet();
+
         List<LessonSeriePrice> rows = request.Prices
             .Select((p, index) => new LessonSeriePrice
             {
-                Id = Guid.NewGuid(),
+                Id = p.Id is Guid id && unclaimed.Remove(id) ? id : Guid.NewGuid(),
                 OrganizationId = organizationId,
                 LessonSerieId = lessonSerieId,
                 Label = p.Label.Trim(),
@@ -51,10 +55,19 @@ public class LessonSeriePricingService(
                 TotalPrice = p.TotalPrice,
                 SortOrder = p.SortOrder == 0 ? index : p.SortOrder,
                 ReusableKey = string.IsNullOrWhiteSpace(p.ReusableKey) ? null : p.ReusableKey.Trim(),
+                IsPublic = p.IsPublic,
             }).ToList();
 
         if (rows.Any(r => r.Description?.Length > RichTextDescription.MaxPriceLength))
             return Result<List<LessonSeriePriceDto>>.Fail(RichTextDescription.TooLong);
+
+        // Wat overblijft verdwijnt. Zolang er opties overblijven, faalt de prijsberekening op een verwijderde
+        // keuze; een volledig lege lijst valt terug op de standaardprijs en mag dus wel.
+        if (rows.Count > 0 && unclaimed.Count > 0 && await prices.IsAnyInUseAsync(unclaimed, organizationId, ct))
+        {
+            return Result<List<LessonSeriePriceDto>>.Fail(new Error(ErrorCodes.Conflict,
+                "Een prijsoptie die al aan een inschrijving gekoppeld is, kan niet verwijderd worden. Zet ze op alleen voor beheerder."));
+        }
 
         await prices.ReplaceForSeriesAsync(lessonSerieId, organizationId, rows, ct);
         await unitOfWork.SaveChangesAsync(ct);
@@ -71,5 +84,6 @@ public class LessonSeriePricingService(
         TotalPrice = p.TotalPrice,
         SortOrder = p.SortOrder,
         ReusableKey = p.ReusableKey,
+        IsPublic = p.IsPublic,
     };
 }
