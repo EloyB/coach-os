@@ -291,6 +291,77 @@ public partial class SubmitEnrollmentCharacterizationTests
             },
         });
 
+        yield return Case("group_member_own_price_option", () =>
+        {
+            var series = BaseSeries();
+            var memberOption = new Guid("00000000-0000-0000-0000-0000000000f2");
+            series.Prices.Add(new LessonSeriePrice { Id = memberOption, LessonSerieId = SeriesId, Label = "Jeugd", TotalPrice = 90m });
+            return new Scenario
+            {
+                Series = series,
+                Request = new SubmitEnrollmentRequest
+                {
+                    StudentName = "Lea Leider",
+                    StudentEmail = "leider@test.be",
+                    DateOfBirth = "1980-03-03",
+                    EnrollmentType = "group",
+                    SelectedPriceOptionId = PriceOptionId,
+                    TimeSlotPreferences = Prefs((SlotMonId, 1)),
+                    GroupMembers =
+                    [
+                        new GroupMemberDto { StudentName = "Mats", DateOfBirth = "2012-05-05", SelectedPriceOptionId = memberOption },
+                        new GroupMemberDto { StudentName = "Noor", DateOfBirth = "1990-05-05" },
+                    ],
+                },
+            };
+        });
+
+        yield return Case("group_member_unknown_price_option", () =>
+        {
+            var series = BaseSeries();
+            var memberOption = new Guid("00000000-0000-0000-0000-0000000000f2");
+            series.Prices.Add(new LessonSeriePrice { Id = memberOption, LessonSerieId = SeriesId, Label = "Jeugd", TotalPrice = 90m });
+            return new Scenario
+            {
+                Series = series,
+                Request = new SubmitEnrollmentRequest
+                {
+                    StudentName = "Lea Leider",
+                    StudentEmail = "leider@test.be",
+                    DateOfBirth = "1980-03-03",
+                    EnrollmentType = "group",
+                    SelectedPriceOptionId = PriceOptionId,
+                    TimeSlotPreferences = Prefs((SlotMonId, 1)),
+                    GroupMembers =
+                    [
+                        new GroupMemberDto { StudentName = "Mats", DateOfBirth = "2012-05-05", SelectedPriceOptionId = Guid.Parse("00000000-0000-0000-0000-0000000000f9") },
+                        new GroupMemberDto { StudentName = "Noor", DateOfBirth = "1990-05-05" },
+                    ],
+                },
+            };
+        });
+
+        yield return Case("group_member_hidden_price_option", () =>
+        {
+            var series = BaseSeries();
+            var hidden = new Guid("00000000-0000-0000-0000-0000000000f3");
+            series.Prices.Add(new LessonSeriePrice { Id = hidden, LessonSerieId = SeriesId, Label = "Personeel", TotalPrice = 10m, IsPublic = false });
+            return new Scenario
+            {
+                Series = series,
+                Request = new SubmitEnrollmentRequest
+                {
+                    StudentName = "Lea Leider",
+                    StudentEmail = "leider@test.be",
+                    DateOfBirth = "1980-03-03",
+                    EnrollmentType = "group",
+                    SelectedPriceOptionId = PriceOptionId,
+                    TimeSlotPreferences = Prefs((SlotMonId, 1)),
+                    GroupMembers = [new GroupMemberDto { StudentName = "Mats", DateOfBirth = "2012-05-05", SelectedPriceOptionId = hidden }],
+                },
+            };
+        });
+
         yield return Case("group_trainer_lookup_throws", () => new Scenario
         {
             Series = BaseSeries(),

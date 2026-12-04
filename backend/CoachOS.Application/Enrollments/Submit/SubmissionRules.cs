@@ -82,14 +82,22 @@ internal sealed class EnrollmentModeRule : ISubmissionRule
     }
 }
 
-/// <summary>Een gekozen prijsoptie is er een van deze reeks en is publiek.</summary>
+/// <summary>
+/// Elke gekozen prijsoptie is er een van deze reeks en is publiek, en zodra iemand er een heeft, heeft iedereen er
+/// een: anders is de groepsprijs niet te berekenen.
+/// </summary>
 internal sealed class PriceOptionRule : ISubmissionRule
 {
     public Error? Check(Submission submission)
-        => submission.Request.SelectedPriceOptionId is Guid id
-           && !submission.Series.Prices.Any(p => p.Id == id && p.IsPublic)
-            ? new Error(ErrorCodes.Validation, "Geselecteerde prijsoptie is niet geldig voor deze lessenreeks.")
-            : null;
+    {
+        var chosen = submission.Participants.Select(p => p.PriceOptionId).ToList();
+        if (chosen.All(id => id is null))
+            return null;
+
+        return chosen.All(id => submission.Series.Prices.Any(p => p.Id == id && p.IsPublic))
+            ? null
+            : new Error(ErrorCodes.Validation, "Geselecteerde prijsoptie is niet geldig voor deze lessenreeks.");
+    }
 }
 
 /// <summary>Elke deelnemer valt op de startdatum binnen de leeftijdsgrens van de reeks.</summary>

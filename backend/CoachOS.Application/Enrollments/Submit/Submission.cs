@@ -13,6 +13,7 @@ internal sealed record Participant(
     string? StudentEmail,
     string? Phone,
     bool IsOpenToGrouping,
+    Guid? PriceOptionId,
     IReadOnlyList<FormResponseValueDto> Responses);
 
 /// <summary>
@@ -58,6 +59,7 @@ internal sealed class Submission
             EnrollmentEmails.Normalize(request.StudentEmail),
             request.StudentPhone,
             request.IsOpenToGrouping,
+            request.SelectedPriceOptionId,
             request.Responses);
 
         List<Participant> members = request.EnrollmentType == "group" && request.GroupMembers is not null
@@ -68,6 +70,7 @@ internal sealed class Submission
                 string.IsNullOrWhiteSpace(member.StudentEmail) ? null : EnrollmentEmails.Normalize(member.StudentEmail),
                 member.StudentPhone,
                 IsOpenToGrouping: false,
+                member.SelectedPriceOptionId ?? request.SelectedPriceOptionId,
                 member.Responses ?? [])).ToList()
             : [];
 
@@ -137,8 +140,7 @@ internal sealed class Submission
             EnrollmentGroupId = groupId,
             DateOfBirth = DateOfBirthRules.ParseOrNull(participant.DateOfBirth),
             Category = EnrollmentAgeRules.ResolveCategory(participant.DateOfBirth, youthMaxAge, enrolledOn),
-            // Leden erven de prijsoptie die de leider koos.
-            SelectedPriceOptionId = Request.SelectedPriceOptionId,
+            SelectedPriceOptionId = participant.PriceOptionId,
             FormResponses = participant.Responses
                 .Select(r => new FormResponse { EnrollmentId = id, FormFieldId = r.FormFieldId, Value = r.Value })
                 .ToList(),

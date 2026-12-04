@@ -227,4 +227,104 @@ public class EnrollmentPriceOptionTests
         e.StudentPhone.Should().Be("+32470000000");
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    private (Enrollment Leader, Enrollment Member) ArrangeGroup(Guid? leaderOption, Guid? memberOption)
+    {
+        var leader = SoloEnrollment(EnrollmentStatus.Pending, leaderOption);
+        var member = SoloEnrollment(EnrollmentStatus.Pending, memberOption);
+        var group = new EnrollmentGroup { Id = Guid.NewGuid(), Members = new List<Enrollment> { leader, member } };
+        foreach (var e in group.Members)
+        {
+            e.EnrollmentGroupId = group.Id;
+            e.EnrollmentGroup = group;
+            _enrollmentRepo.Setup(r => r.GetByIdAsync(e.Id, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
+            _enrollmentRepo.Setup(r => r.GetByIdWithGroupAsync(e.Id, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
+        }
+        return (leader, member);
+    }
+
+    private Task<Result<LessonSerieEnrollmentDto>> Update(Enrollment e, Guid? option, bool? toGroup) =>
+        _service.UpdateBasicEnrollmentAsync(
+            SeriesId, e.Id, OrgId, Request(option) with { ApplyPriceToGroup = toGroup }, CancellationToken.None);
+
+    [Test]
+    public async Task Group_MemberScope_ChangesOnlyThatMember()
+    {
+        var (leader, member) = ArrangeGroup(OptionA, OptionA);
+
+        (await Update(member, OptionB, toGroup: false)).IsSuccess.Should().BeTrue();
+
+        member.SelectedPriceOptionId.Should().Be(OptionB);
+        leader.SelectedPriceOptionId.Should().Be(OptionA);
+    }
+
+    [Test]
+    public async Task Group_MemberScope_ClearingOption_ReturnsValidation()
+    {
+        var (_, member) = ArrangeGroup(OptionA, OptionA);
+
+        (await Update(member, null, toGroup: false)).IsSuccess.Should().BeFalse();
+
+        member.SelectedPriceOptionId.Should().Be(OptionA);
+    }
+
+    [Test]
+    public async Task Group_GroupScope_AppliesEvenWhenLeaderAlreadyHasOption()
+    {
+        var (leader, member) = ArrangeGroup(OptionA, OptionB);
+
+        (await Update(leader, OptionA, toGroup: true)).IsSuccess.Should().BeTrue();
+
+        member.SelectedPriceOptionId.Should().Be(OptionA);
+    }
+
+    [Test]
+    public async Task Group_UnspecifiedScope_UnchangedOption_KeepsMixedGroup()
+    {
+        var (leader, member) = ArrangeGroup(OptionA, OptionB);
+
+        (await Update(leader, OptionA, toGroup: null)).IsSuccess.Should().BeTrue();
+
+        member.SelectedPriceOptionId.Should().Be(OptionB);
+    }
+
+    // De betaling van een groep staat bij de leider, dus ze zet ook de prijs van elk lid vast.
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Group_PaymentOnAnotherMember_LocksBothScopes(bool toGroup)
+    {
+        var (leader, member) = ArrangeGroup(OptionA, OptionA);
+        _paymentRepo
+            .Setup(r => r.GetLatestStatusByEnrollmentIdsAsync(
+                It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, PaymentStatus> { [leader.Id] = PaymentStatus.Paid });
+
+        var result = await Update(member, OptionB, toGroup);
+
+        result.Errors.Should().Contain(x => x.Code == ErrorCodes.Conflict);
+        leader.SelectedPriceOptionId.Should().Be(OptionA);
+        member.SelectedPriceOptionId.Should().Be(OptionA);
+    }
+
+    [Test]
+    public async Task Group_MemberScope_FirstOptionInOptionlessGroup_ReturnsValidation()
+    {
+        var (leader, member) = ArrangeGroup(null, null);
+
+        (await Update(member, OptionA, toGroup: false)).IsSuccess.Should().BeFalse();
+
+        member.SelectedPriceOptionId.Should().BeNull();
+        leader.SelectedPriceOptionId.Should().BeNull();
+    }
+
+    [Test]
+    public async Task Group_GroupScope_CancelledMemberFollows()
+    {
+        var (leader, member) = ArrangeGroup(null, null);
+        member.Status = EnrollmentStatus.Cancelled;
+
+        (await Update(leader, OptionA, toGroup: true)).IsSuccess.Should().BeTrue();
+
+        member.SelectedPriceOptionId.Should().Be(OptionA);
+    }
 }

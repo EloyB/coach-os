@@ -17,6 +17,12 @@ public record UpdateBasicEnrollmentRequest
 
     public bool IsOpenToGrouping { get; init; }
 
-    /// <summary>Nieuwe prijsoptie voor deze inschrijving (en, bij een groep, alle leden). Null laat ze ongemoeid/leeg.</summary>
+    /// <summary>Nieuwe prijsoptie. Null wist de optie.</summary>
     public Guid? SelectedPriceOptionId { get; init; }
+
+    /// <summary>
+    /// Enkel relevant in een groep. False: alleen deze deelnemer. True: alle leden, ook als deze deelnemer de optie
+    /// al had (gemengde groep). Null (oude clients): alle leden, maar enkel wanneer de optie van deze deelnemer wijzigt.
+    /// </summary>
+    public bool? ApplyPriceToGroup { get; init; }
 }
