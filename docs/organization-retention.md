@@ -4,6 +4,9 @@ De voorwaarden (art. 14) en de verwerkersovereenkomst (art. 10) beloven: na het 
 of een proef zonder abonnement worden alle gegevens van de club binnen 90 dagen verwijderd.
 `OrganizationRetentionWorker` doet dat automatisch. Hij staat **standaard uit**.
 
+Een opgezegd abonnement staat vanaf de dag na `CancelAt` op enkel-lezen: inloggen, raadplegen,
+exporteren en een nieuw plan kiezen blijven werken (`SubscriptionAccessService`).
+
 ## Instellingen
 
 `OrganizationRetention` in appsettings (productie: env `OrganizationRetention__…` op de API):
