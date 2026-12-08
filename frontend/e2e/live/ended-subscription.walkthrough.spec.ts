@@ -34,6 +34,17 @@ function sql(query: string): string {
   ).trim();
 }
 
+function testStackRunning(): boolean {
+  try {
+    return sql("select 1") === "1";
+  } catch {
+    return false;
+  }
+}
+
+// Op de gewone dev-stack overslaan in plaats van falen.
+test.skip(!testStackRunning(), "draait enkel op de teststack (docker-compose.test.yml)");
+
 /** Opgezegd abonnement dat eindigt op vandaag + `days`. */
 function cancelledEnding(days: number): void {
   sql(`update "Subscriptions" set "Status"=4, "Plan"=1, "CancelAt"=current_date+(${days}),
