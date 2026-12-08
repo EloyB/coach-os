@@ -16,7 +16,8 @@ public class SubscriptionAccessMiddleware(RequestDelegate next)
 {
     // Paden die ook in enkel-lezen moeten blijven werken (sessiebeheer, eigen account).
     // /api/billing: een vergrendelde club moet altijd een plan kunnen kiezen en betalen.
-    private static readonly string[] AlwaysAllowedPrefixes = ["/api/auth", "/api/subscription", "/api/super-admin", "/api/billing"];
+    // /api/privacy: AVG-wisverzoeken van spelers moeten ook in enkel-lezen uitvoerbaar blijven.
+    private static readonly string[] AlwaysAllowedPrefixes = ["/api/auth", "/api/subscription", "/api/super-admin", "/api/billing", "/api/privacy"];
 
     // Geen snelkoppeling op Billing:EnforceTrialExpiry: een vergrendeld account (Locked) is altijd
     // enkel-lezen. ISubscriptionAccessService past die instelling zelf toe op verlopen proeven.

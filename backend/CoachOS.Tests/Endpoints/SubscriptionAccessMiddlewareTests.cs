@@ -64,6 +64,14 @@ public class SubscriptionAccessMiddlewareTests
     }
 
     [Test]
+    public async Task Cancelled_PlayerErasure_Passes()
+    {
+        (_, bool nextCalled) = await InvokeAsync("POST", $"/api/privacy/enrollments/{Guid.NewGuid()}/erasure", "Cancelled", "ReadOnly");
+
+        nextCalled.Should().BeTrue();
+    }
+
+    [Test]
     public async Task Locked_ReadRequest_Passes()
     {
         (_, bool nextCalled) = await InvokeAsync("GET", "/api/tennisclubs", "Locked", "ReadOnly");

@@ -5,7 +5,7 @@ of een proef zonder abonnement worden alle gegevens van de club binnen 90 dagen 
 `OrganizationRetentionWorker` doet dat automatisch. Hij staat **standaard uit**.
 
 Een opgezegd abonnement staat vanaf de dag na `CancelAt` op enkel-lezen: inloggen, raadplegen,
-exporteren en een nieuw plan kiezen blijven werken (`SubscriptionAccessService`).
+exporteren, spelers wissen (AVG) en een nieuw plan kiezen blijven werken (`SubscriptionAccessService`).
 
 ## Instellingen
 
