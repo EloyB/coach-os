@@ -54,7 +54,10 @@ export function SubscriptionStatusCard({ overview, cancelling, onCancel }: Subsc
           : t("statusActive", { plan, interval, date: periodEnd });
       break;
     case "Cancelled":
-      text = t("statusCancelled", { plan, date: overview.cancelAt ? formatDateNL(overview.cancelAt) : periodEnd });
+      text = t(overview.cancelAt && overview.cancelAt < today ? "statusCancelledEnded" : "statusCancelled", {
+        plan,
+        date: overview.cancelAt ? formatDateNL(overview.cancelAt) : periodEnd,
+      });
       break;
     case "Locked":
       text = t("statusLocked");

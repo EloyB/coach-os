@@ -1595,6 +1595,7 @@
     "statusActiveUpcoming": "{plan} per {interval}. Je betaalde periode start op {date}.",
     "statusDeal": "{plan} (afspraak met CoachOS) tot en met {date}.",
     "statusCancelled": "{plan} is opgezegd en loopt nog tot en met {date}.",
+    "statusCancelledEnded": "{plan} is opgezegd en liep af op {date}.",
     "statusLocked": "Je account is vergrendeld. Kies een abonnement om verder te werken.",
     "intervalMonth": "maand",
     "intervalYear": "jaar",
