@@ -322,6 +322,9 @@
     "member_email": "E-mailadres",
     "form_date_of_birth": "Geboortedatum",
     "form_date_of_birth_hint": "Bepaalt het tarief (volwassene of jeugd)",
+    "member_price_label": "Prijsoptie van dit groepslid",
+    "member_price_same": "Zelfde als jouw keuze",
+    "group_total": "Totaal voor de groep: €{total}",
     "form_member_date_of_birth": "Geboortedatum",
     "member_has_own_email": "Dit lid heeft een eigen e-mailadres",
     "member_contact_via_leader": "Alle communicatie loopt via {email}",
@@ -403,7 +406,7 @@
     "priceOptionNone": "Geen prijsoptie",
     "priceOptionLocked": "Vergrendeld: er loopt een betaling, de inschrijving is betaald of geannuleerd.",
     "priceOptionHiddenSuffix": "(niet publiek)",
-    "priceOptionGroupHint": "Geldt voor de hele groep."
+    "priceOptionGroupHint": "Geldt enkel voor deze deelnemer. Voor de hele groep: tab Groepsleden."
   },
   "enrollmentDetail": {
     "title": "Details inschrijving",
@@ -419,6 +422,7 @@
     "groupPriceLocked": "Vergrendeld: er loopt een betaling, de groep is betaald of geannuleerd.",
     "priceOptionHiddenSuffix": "(niet publiek)",
     "groupPriceHint": "Geldt voor alle leden van de groep.",
+    "groupPriceMixed": "Verschillend per lid",
     "sectionAvailability": "Beschikbaarheden",
     "sectionResponses": "Formulierantwoorden",
     "contact": "Contact",

@@ -66,6 +66,8 @@ type GroupMember = {
   email: string;
   dateOfBirth: string;
   hasOwnEmail: boolean;
+  /** Leeg = dezelfde prijsoptie als de leider. */
+  priceOptionId: string;
   /** Antwoorden op de extra vragen van dit groepslid, per formulierveld. */
   fieldValues: Record<string, string>;
 };
@@ -346,7 +348,7 @@ export default function EnrollPage() {
     if (groupMembers.length >= 3) return;
     setGroupMembers((prev) => [
       ...prev,
-      { name: "", email: "", dateOfBirth: "", hasOwnEmail: false, fieldValues: {} },
+      { name: "", email: "", dateOfBirth: "", hasOwnEmail: false, priceOptionId: "", fieldValues: {} },
     ]);
   }
 
@@ -361,13 +363,13 @@ export default function EnrollPage() {
 
   function updateGroupMember(
     index: number,
-    field: "name" | "email" | "dateOfBirth",
+    field: "name" | "email" | "dateOfBirth" | "priceOptionId",
     value: string
   ) {
     setGroupMembers((prev) =>
       prev.map((m, i) => (i === index ? { ...m, [field]: value } : m))
     );
-    if (memberErrors[index]?.[field]) {
+    if (field !== "priceOptionId" && memberErrors[index]?.[field]) {
       setMemberErrors((prev) => {
         const next = { ...prev };
         if (next[index]) next[index] = { ...next[index], [field]: undefined };
@@ -405,6 +407,14 @@ export default function EnrollPage() {
 
   function formatPriceOption(option: LessonSeriePriceDto): string {
     return `€${option.totalPrice.toFixed(2)} per deelnemer`;
+  }
+
+  /** Som van de gekozen opties van leider en leden; null zolang de leider niets koos. */
+  function groupTotal(): number | null {
+    const priceOf = (id: string) => priceOptions().find((o) => o.id === id)?.totalPrice;
+    const leader = priceOf(selectedPriceOptionId);
+    if (leader === undefined) return null;
+    return groupMembers.reduce((sum, m) => sum + (priceOf(m.priceOptionId) ?? leader), leader);
   }
 
   // ─── Validation ─────────────────────────────────────────────────────────
@@ -565,6 +575,7 @@ export default function EnrollPage() {
                 studentName: m.name.trim(),
                 studentEmail: m.hasOwnEmail ? m.email.trim() : null,
                 dateOfBirth: m.dateOfBirth,
+                selectedPriceOptionId: m.priceOptionId || undefined,
                 responses: toResponses(m.fieldValues),
               }))
             : undefined,
@@ -1263,6 +1274,28 @@ export default function EnrollPage() {
                                 </p>
                               )}
                             </div>
+                            {priceOptions().length > 1 && (
+                              <div className="sm:col-span-2">
+                                <label className="block text-xs text-gray-500 mb-1">
+                                  {t("member_price_label")}
+                                </label>
+                                <select
+                                  aria-label={`${t("member_price_label")} ${i + 1}`}
+                                  value={member.priceOptionId}
+                                  onChange={(e) =>
+                                    updateGroupMember(i, "priceOptionId", e.target.value)
+                                  }
+                                  className={inputClass(false)}
+                                >
+                                  <option value="">{t("member_price_same")}</option>
+                                  {priceOptions().map((option) => (
+                                    <option key={option.id} value={option.id}>
+                                      {option.label} — {formatPriceOption(option)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
                             {/* Dezelfde extra vragen als de leider, voor dit groepslid */}
                             {perParticipantFields.length > 0 && (
                               <div className="sm:col-span-2 space-y-4">
@@ -1274,6 +1307,12 @@ export default function EnrollPage() {
                           </div>
                         </div>
                       ))}
+
+                      {groupMembers.length > 0 && groupTotal() !== null && (
+                        <p className="text-right text-sm font-semibold text-gray-900" aria-live="polite">
+                          {t("group_total", { total: groupTotal()!.toFixed(2) })}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
