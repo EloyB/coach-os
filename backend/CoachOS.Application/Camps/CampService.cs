@@ -294,7 +294,7 @@ public class CampService(
         Camp? camp = await camps.GetByIdWithDetailsAsync(id, organizationId, ct);
         if (camp is null) return Result.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
         if (camp.CancelledAt is not null)
-            return Result.Fail(new Error(ErrorCodes.Validation, "Dit kamp is al geannuleerd."));
+            return Result.Fail(CampErrors.Cancelled);
 
         string? reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
         camp.CancelledAt = DateTime.UtcNow;
