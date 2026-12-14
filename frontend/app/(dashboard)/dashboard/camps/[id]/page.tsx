@@ -19,7 +19,9 @@ import {
   Clock,
   AlertTriangle,
   Download,
+  Ban,
 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,6 +36,7 @@ import {
 import {
   getCampById,
   deleteCamp,
+  cancelCamp,
   exportCamp,
   type CampDetailDto,
 } from "@/lib/api/camps";
@@ -140,6 +143,20 @@ export default function CampDetailPage({
     },
   });
 
+  const [cancelReason, setCancelReason] = useState("");
+  const cancelMutation = useMutation({
+    mutationFn: () => cancelCamp(id, cancelReason.trim() || null),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["camp", id] });
+      queryClient.invalidateQueries({ queryKey: ["camps"] });
+      queryClient.invalidateQueries({ queryKey: ["campEnrollments", id] });
+      toast.success(t("cancelCampSuccess"));
+    },
+    onError: (error) => {
+      toast.error(getAxiosErrorMessages(error, t("cancelCampError")).join(" "));
+    },
+  });
+
   const exportMutation = useMutation({
     mutationFn: () => exportCamp(id),
     onSuccess: (blob) => {
@@ -190,17 +207,34 @@ export default function CampDetailPage({
                   </h1>
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                      camp.isActive
-                        ? "bg-green-50 text-green-700"
-                        : "bg-gray-100 text-gray-500"
+                      camp.isCancelled
+                        ? "bg-red-50 text-red-600"
+                        : camp.isActive
+                          ? "bg-green-50 text-green-700"
+                          : "bg-gray-100 text-gray-500"
                     }`}
                   >
-                    {camp.isActive ? t("statusActive") : t("statusDraft")}
+                    {camp.isCancelled
+                      ? t("statusCancelled")
+                      : camp.isActive
+                        ? t("statusActive")
+                        : t("statusDraft")}
                   </span>
                 </div>
                 {camp.description && (
                   <div className="mb-3">
                     <DescriptionView text={camp.description} />
+                  </div>
+                )}
+
+                {camp.isCancelled && (
+                  <div className="mb-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-700">
+                    <p className="font-semibold">{t("cancelledBanner")}</p>
+                    {camp.cancellationReason && (
+                      <p className="mt-0.5">
+                        {t("cancelledReason", { reason: camp.cancellationReason })}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -282,7 +316,73 @@ export default function CampDetailPage({
           {/* ── Section 3: Enrollments ── */}
           <CampEnrollmentsSection campId={id} />
 
-          {/* ── Section 4: Danger zone (admin only) ── */}
+          {/* ── Section 4: Cancel camp (admin only) ── */}
+          {isAdmin && !camp.isCancelled && (
+            <div className="border border-amber-200 rounded-xl bg-amber-50/30 p-5">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 mt-0.5">
+                  <Ban size={15} className="text-amber-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-sm font-semibold text-gray-800 mb-1">
+                    {t("cancelCamp")}
+                  </h3>
+                  <p className="text-xs text-gray-500 mb-4 leading-relaxed">
+                    {t("cancelCampDesc")}
+                  </p>
+                  <AlertDialog onOpenChange={(open) => open && setCancelReason("")}>
+                    <AlertDialogTrigger asChild>
+                      <button className="flex items-center gap-2 px-4 py-2 bg-amber-600 text-white text-xs font-semibold rounded-lg hover:bg-amber-700 transition-colors">
+                        <Ban size={13} />
+                        {t("cancelCamp")}
+                      </button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          {t("cancelCampConfirmTitle")}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          {t("cancelCampConfirmDesc", {
+                            count: camp.participantCount,
+                          })}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="cancel-reason"
+                          className="text-xs font-medium text-gray-700"
+                        >
+                          {t("cancelCampReasonLabel")}
+                        </label>
+                        <Textarea
+                          id="cancel-reason"
+                          value={cancelReason}
+                          onChange={(e) => setCancelReason(e.target.value)}
+                          maxLength={500}
+                          placeholder={t("cancelCampReasonPlaceholder")}
+                        />
+                      </div>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>{t("cancelCampBack")}</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => cancelMutation.mutate()}
+                          disabled={cancelMutation.isPending}
+                          className="bg-amber-600 hover:bg-amber-700 text-white"
+                        >
+                          {cancelMutation.isPending
+                            ? t("cancelCampPending")
+                            : t("cancelCampConfirm")}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Section 5: Danger zone (admin only) ── */}
           {isAdmin && (
             <div className="border border-red-200 rounded-xl bg-red-50/30 p-5">
               <div className="flex items-start gap-3">

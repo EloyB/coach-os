@@ -609,6 +609,12 @@ export default function CampEnrollPage() {
 
         {/* Enrollment form card */}
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          {camp.isCancelled ? (
+            <div className="px-6 py-5">
+              <h2 className="text-lg font-semibold text-gray-900">{t("publicCancelledTitle")}</h2>
+              <p className="text-sm text-gray-500 mt-1">{t("publicCancelledDesc")}</p>
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} noValidate>
             {/* Form header */}
             <div className="px-6 py-5 border-b border-gray-100">
@@ -934,6 +940,7 @@ export default function CampEnrollPage() {
                 <EnrollmentLegalNotice />
             </div>
           </form>
+          )}
 
           {/* Share link for admin/trainer */}
           {isAdminOrTrainer && (
