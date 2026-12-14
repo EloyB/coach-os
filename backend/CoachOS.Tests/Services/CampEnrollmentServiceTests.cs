@@ -123,6 +123,21 @@ public class CampEnrollmentServiceTests
     }
 
     [Test]
+    public async Task Submit_CancelledCamp_RefusesEnrollment()
+    {
+        Happy(0m);
+        Camp camp = BuildCamp(0m);
+        camp.CancelledAt = DateTime.UtcNow;
+        _camps.Setup(r => r.GetByIdPublicAsync(_campId, It.IsAny<CancellationToken>())).ReturnsAsync(camp);
+
+        Result<SubmitCampEnrollmentResultDto> result = await _sut.SubmitAsync(_campId, Req(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors[0].Should().Be(CampErrors.Cancelled);
+        _enrollments.Verify(r => r.AddAsync(It.IsAny<CampEnrollment>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
     public async Task Submit_PaidCamp_CreatesPendingPaymentEnrollmentWithoutPayment()
     {
         Happy(120m);

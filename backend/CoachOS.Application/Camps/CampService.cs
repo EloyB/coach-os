@@ -531,7 +531,7 @@ public class CampService(
             {
                 await emailService.SendCampCancellationAsync(
                     e.ParticipantEmail, e.ParticipantName, camp.Name, camp.StartDate, camp.EndDate,
-                    campCancelled, camp.CancellationReason, ct);
+                    campCancelled, camp.CancellationReason, CancellationToken.None);
             }
             catch (Exception ex)
             {
