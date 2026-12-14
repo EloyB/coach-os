@@ -111,6 +111,13 @@ public class CampEnrollmentRepository(ApplicationDbContext context) : ICampEnrol
             .ToListAsync(ct);
     }
 
+    public async Task<List<CampEnrollment>> GetActiveByCampAsync(
+        Guid campId, Guid organizationId, CancellationToken ct = default)
+        => await context.CampEnrollments
+            .Where(e => e.CampId == campId && e.OrganizationId == organizationId
+                && e.Status != EnrollmentStatus.Cancelled)
+            .ToListAsync(ct);
+
     public async Task<CampEnrollmentGroup?> GetGroupWithMembersAsync(
         Guid groupId, Guid organizationId, CancellationToken ct = default)
     {

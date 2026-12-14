@@ -16,6 +16,7 @@ public class CampConfiguration : IEntityTypeConfiguration<Camp>
         builder.Property(c => c.StartDate).IsRequired();
         builder.Property(c => c.EndDate).IsRequired();
         builder.Property(c => c.IsActive).IsRequired();
+        builder.Property(c => c.CancellationReason).HasMaxLength(500);
 
         builder.HasOne(c => c.Organization)
             .WithMany()

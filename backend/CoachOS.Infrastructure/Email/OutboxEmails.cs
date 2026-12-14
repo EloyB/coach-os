@@ -54,6 +54,7 @@ internal static class OutboxEmails
         ("mail:password-reset", typeof(PasswordResetMail)),
         ("mail:camp-enrollment-payment-link", typeof(CampEnrollmentPaymentLinkMail)),
         ("mail:camp-enrollment-confirmed", typeof(CampEnrollmentConfirmedMail)),
+        ("mail:camp-cancellation", typeof(CampCancellationMail)),
         ("mail:email-verification", typeof(EmailVerificationMail)),
         ("mail:trial-reminder", typeof(TrialReminderMail)),
         ("mail:organization-deletion-notice", typeof(OrganizationDeletionNoticeMail)),
@@ -314,6 +315,17 @@ internal sealed record CampEnrollmentConfirmedMail(
     public Task SendAsync(IEmailService sender, CancellationToken ct)
         => sender.SendCampEnrollmentConfirmedAsync(
             ParticipantEmail, ParticipantName, CampName, StartDate, EndDate, ct);
+}
+
+internal sealed record CampCancellationMail(
+    string ParticipantEmail, string ParticipantName, string CampName, DateOnly StartDate,
+    DateOnly EndDate, bool CampCancelled, string? Reason) : IClubOutboxEmail
+{
+    [JsonIgnore] public string Recipient => ParticipantEmail;
+
+    public Task SendAsync(IEmailService sender, CancellationToken ct)
+        => sender.SendCampCancellationAsync(
+            ParticipantEmail, ParticipantName, CampName, StartDate, EndDate, CampCancelled, Reason, ct);
 }
 
 internal sealed record EmailVerificationMail(string ToEmail, string FirstName, string Code) : IOutboxEmail

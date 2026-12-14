@@ -130,6 +130,12 @@ internal sealed class OutboxEmailService(IEmailOutboxWriter outbox) : IEmailServ
         => outbox.EnqueueAsync(new CampEnrollmentConfirmedMail(
             participantEmail, participantName, campName, startDate, endDate));
 
+    public Task SendCampCancellationAsync(
+        string participantEmail, string participantName, string campName, DateOnly startDate,
+        DateOnly endDate, bool campCancelled, string? reason, CancellationToken ct = default)
+        => outbox.EnqueueAsync(new CampCancellationMail(
+            participantEmail, participantName, campName, startDate, endDate, campCancelled, reason));
+
     public Task SendEmailVerificationAsync(
         string toEmail, string firstName, string code, CancellationToken ct = default)
         => outbox.EnqueueAsync(new EmailVerificationMail(toEmail, firstName, code));
