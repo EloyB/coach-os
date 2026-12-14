@@ -314,7 +314,7 @@ export default function CampDetailPage({
           {isAdmin && <CampFormBuilder campId={id} />}
 
           {/* ── Section 3: Enrollments ── */}
-          <CampEnrollmentsSection campId={id} />
+          <CampEnrollmentsSection campId={id} cancelled={camp.isCancelled} />
 
           {/* ── Section 4: Cancel camp (admin only) ── */}
           {isAdmin && !camp.isCancelled && (

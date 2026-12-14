@@ -489,7 +489,7 @@ public class EmailService(
     {
         string camp = $"<strong style=\"color:#111827\">{WebUtility.HtmlEncode(campName)}</strong>";
         string message = campCancelled
-            ? $"Helaas gaat {camp} niet door. Het kamp is geannuleerd en je inschrijving vervalt."
+            ? $"helaas gaat {camp} niet door. Het kamp is geannuleerd en je inschrijving vervalt."
             : $"Je inschrijving voor {camp} is geannuleerd.";
         string reasonBlock = string.IsNullOrWhiteSpace(reason)
             ? string.Empty
