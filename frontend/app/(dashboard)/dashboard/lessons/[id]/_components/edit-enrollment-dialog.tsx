@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -142,8 +143,10 @@ export function EditEnrollmentDialog({
         </p>
         <form
           onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
-          className="space-y-4"
+          className="flex min-h-0 flex-col gap-4"
         >
+          {/* De velden scrollen binnen het venster; de knoppen onderaan blijven zichtbaar. */}
+          <DialogBody className="-mx-1 space-y-4 px-1">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-medium text-gray-600">
@@ -233,6 +236,7 @@ export function EditEnrollmentDialog({
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
             Deze wijziging past geen betaalstatus, betalingsbedrag of planningstoewijzing aan.
           </p>
+          </DialogBody>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"

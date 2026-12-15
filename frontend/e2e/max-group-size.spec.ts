@@ -186,12 +186,20 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
     await expect(summary(page)).toBeVisible();
   });
 
-  test("een reeks die enkel groepen toelaat begint met een extra persoon die je niet kunt verwijderen", async ({ page }) => {
+  test("een reeks die enkel groepen toelaat begint met een extra persoon met een uitgegrijsde prullenbak", async ({ page }) => {
     const submitted = await arrange(page, { allowSoloEnrollment: false });
     await fillLeader(page);
 
     await expect(page.getByText("Extra persoon")).toHaveCount(1);
-    await expect(page.getByRole("button", { name: "Verwijderen" })).toHaveCount(0);
+    const remove = page.getByRole("button", { name: "Verwijderen 1" });
+    await expect(remove).toBeDisabled();
+    await expect(remove.locator("xpath=..")).toHaveAttribute("title", "Deze reeks is enkel voor groepen: minstens 2 personen");
+    // Met een tweede persoon kan elke persoon weg; blijft er één over, dan is die weer vergrendeld.
+    await page.getByRole("button", { name: "Nog iemand inschrijven" }).click();
+    await expect(page.getByRole("button", { name: /^Verwijderen \d/ })).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Verwijderen 2" })).toBeEnabled();
+    await page.getByRole("button", { name: "Verwijderen 2" }).click();
+    await expect(page.getByRole("button", { name: "Verwijderen 1" })).toBeDisabled();
     await expect(summary(page)).toContainText("Je schrijft 2 personen in.");
 
     await page.getByPlaceholder("Naam").fill("Lotte Peeters");
