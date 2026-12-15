@@ -23,7 +23,7 @@ import {
  * gaan via de API. Met PR_SCREENSHOTS=1 bewaart elke stap een screenshot voor de pull request.
  */
 const SHOTS = path.join(__dirname, "../../../pr-screenshots/verborgen-prijsoptie");
-const MAILPIT = "http://localhost:3001";
+const MAILPIT = process.env.MAILPIT_BASE ?? "http://localhost:3001";
 const SERIES_NAME = `Padel in groep ${RUN_ID}`;
 const PLAYER = "Pieter Privé";
 const EMAIL = "pieter.prive@example.test";

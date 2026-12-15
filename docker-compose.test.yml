@@ -1,5 +1,6 @@
 # Wegwerp-teststack naast je lokale stack: eigen project, containers en volumes, zelfde poorten
-# (dus je lokale stack moet gestopt zijn).
+# (dus je lokale stack moet gestopt zijn), behalve mailpit: die draait op 13001 (web/API) en 11025 (SMTP)
+# zodat een achtergebleven lokale mailpit de teststack niet blokkeert. Seed: MAILPIT_BASE=http://localhost:13001.
 #
 #   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
 #   docker compose -f docker-compose.yml -f docker-compose.test.yml down -v   # wist enkel de testdata
@@ -11,6 +12,9 @@ services:
   mailpit:
     container_name: !reset null
     restart: "no"
+    ports: !override
+      - "13001:8025"
+      - "11025:1025"
   backend:
     container_name: !reset null
   frontend:
