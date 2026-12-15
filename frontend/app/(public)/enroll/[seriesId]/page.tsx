@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   Copy,
   Plus,
+  Trash2,
   X,
   Check,
 } from "lucide-react";
@@ -1130,10 +1131,11 @@ export default function EnrollPage() {
                           <button
                             type="button"
                             onClick={() => removeGroupMember(i)}
-                            className="text-xs text-gray-400 hover:text-red-500 flex items-center gap-1 transition-colors"
+                            aria-label={`${t("remove_member")} ${i + 1}`}
+                            title={t("remove_member")}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
                           >
-                            <X size={12} />
-                            {t("remove_member")}
+                            <Trash2 size={15} />
                           </button>
                         )}
                       </div>
