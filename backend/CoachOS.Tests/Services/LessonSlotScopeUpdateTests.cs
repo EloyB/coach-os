@@ -1,3 +1,4 @@
+using CoachOS.Infrastructure.Security;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.LessonSerie;
 using CoachOS.Application.LessonSerie.DTOs;
@@ -59,6 +60,7 @@ public class LessonSlotScopeUpdateTests
             _mollieConnectionRepo.Object, _scheduleAssignmentRepo.Object,
             _timeSlotPreferenceRepo.Object, _invitationRepo.Object,
             _unitOfWork.Object, TimeProvider.System, _mapper,
+            new RichTextSanitizer(),
             NullLogger<LessonSerieService>.Instance);
 
         _userLookup

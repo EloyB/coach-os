@@ -33,6 +33,12 @@ public class CampEnrollmentConfiguration : IEntityTypeConfiguration<CampEnrollme
             .OnDelete(DeleteBehavior.Restrict)
             .IsRequired(false);
 
+        builder.HasOne(e => e.AcceptedTermsVersion)
+            .WithMany()
+            .HasForeignKey(e => e.AcceptedTermsVersionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .IsRequired(false);
+
         builder.HasIndex(e => e.OrganizationId);
         builder.HasIndex(e => e.CampId);
         builder.HasIndex(e => e.ParticipantEmail);

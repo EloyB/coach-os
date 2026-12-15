@@ -74,6 +74,19 @@ public class PricingServiceTests
     // ── Gekozen prijsoptie ────────────────────────────────────────────────────
 
     [Test]
+    public async Task Calculate_HiddenOption_IsStillCharged()
+    {
+        ArrangeSeries(legacyPrice: 100m);
+        LessonSeriePrice hidden = Option("Privéles", 350m);
+        hidden.IsPublic = false;
+        ArrangeOptions(hidden);
+
+        var result = await _sut.CalculateForGroupAsync(SeriesId, ParticipantsChoosing(hidden.Id, 1));
+
+        result.Value!.Total.Should().Be(350m);
+    }
+
+    [Test]
     public async Task Calculate_ChosenOption_ChargesPricePerParticipant()
     {
         ArrangeSeries(legacyPrice: 999m);
@@ -123,6 +136,23 @@ public class PricingServiceTests
         result.Value!.Total.Should().Be(350m); // 2×130 + 1×90
         result.Value.Lines.Should().HaveCount(2);
         result.Value.Lines.Sum(l => l.Amount).Should().Be(result.Value.Total);
+    }
+
+    [Test]
+    public async Task Calculate_MixedGroupOfFour_ChargesEachParticipantTheirOwnOption()
+    {
+        ArrangeSeries(legacyPrice: 999m);
+        var adult = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var youth = Guid.NewGuid();
+        ArrangeOptions(Option("Niet lid", 165m, adult), Option("Lid", 125m, member), Option("Jeugd", 140m, youth));
+        List<Enrollment> participants = [Participant(adult), Participant(adult), Participant(member), Participant(youth)];
+
+        var total = await _sut.CalculateForGroupAsync(SeriesId, participants);
+        var each = await _sut.CalculatePerParticipantAsync(SeriesId, participants);
+
+        total.Value!.Total.Should().Be(595m);
+        participants.Select(p => each.Value![p.Id]).Should().Equal(165m, 165m, 125m, 140m);
     }
 
     [Test]

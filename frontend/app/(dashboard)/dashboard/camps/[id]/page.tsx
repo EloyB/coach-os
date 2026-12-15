@@ -48,6 +48,7 @@ import { CampDaysCard } from "../_components/camp-days-card";
 import { CampPricesCard } from "../_components/camp-prices-card";
 import { CampDaysReadOnlyCard } from "../_components/camp-days-readonly-card";
 import { CampEnrollmentsSection } from "../_components/camp-enrollments-section";
+import { DescriptionView } from "@/components/forms/rich-text-editor";
 
 // ─── Info chips ───────────────────────────────────────────────────────────────
 
@@ -198,9 +199,9 @@ export default function CampDetailPage({
                   </span>
                 </div>
                 {camp.description && (
-                  <p className="text-sm text-gray-500 mb-3">
-                    {camp.description}
-                  </p>
+                  <div className="mb-3">
+                    <DescriptionView text={camp.description} />
+                  </div>
                 )}
 
                 {!editing && <InfoCard camp={camp} />}

@@ -1,3 +1,4 @@
+using CoachOS.Infrastructure.Security;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Configuration;
 using CoachOS.Application.LessonReschedule;
@@ -50,7 +51,7 @@ public class LessonCourtConflictTests
     private static readonly Guid TrainerId = Guid.NewGuid();
     private static readonly Guid ClubId = Guid.NewGuid();
 
-    private static readonly DateOnly LessonDate = new(2026, 12, 5);
+    private static readonly DateOnly LessonDate = new(2099, 12, 5);
 
     [SetUp]
     public void SetUp()
@@ -82,6 +83,7 @@ public class LessonCourtConflictTests
             _unitOfWork.Object,
             TimeProvider.System,
             _mapper,
+            new RichTextSanitizer(),
             NullLogger<LessonSerieService>.Instance);
 
         _standaloneService = new StandaloneLessonService(
@@ -216,7 +218,7 @@ public class LessonCourtConflictTests
         result.Errors.Should().ContainSingle();
         result.Errors[0].Code.Should().Be(ErrorCodes.Conflict);
         result.Errors[0].Message.Should().Be(
-            "Baan 1 is op 05/12/2026 van 09:00–13:00 al bezet door reeks Voorjaarslessen.");
+            "Baan 1 is op 05/12/2099 van 09:00–13:00 al bezet door reeks Voorjaarslessen.");
 
         _lessonRepo.Verify(r => r.AddAsync(It.IsAny<Lesson>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -246,7 +248,7 @@ public class LessonCourtConflictTests
         result.IsSuccess.Should().BeFalse();
         result.Errors[0].Code.Should().Be(ErrorCodes.Conflict);
         // De baannaam in de melding is getrimd weergegeven.
-        result.Errors[0].Message.Should().StartWith("baan 1 is op 05/12/2026");
+        result.Errors[0].Message.Should().StartWith("baan 1 is op 05/12/2099");
     }
 
     [Test]
@@ -459,7 +461,7 @@ public class LessonCourtConflictTests
         result.IsSuccess.Should().BeFalse();
         result.Errors[0].Code.Should().Be(ErrorCodes.Conflict);
         result.Errors[0].Message.Should().Be(
-            "Baan 1 is op 05/12/2026 van 09:00–13:00 al bezet door reeks Voorjaarslessen.");
+            "Baan 1 is op 05/12/2099 van 09:00–13:00 al bezet door reeks Voorjaarslessen.");
         _lessonRepo.Verify(r => r.AddAsync(It.IsAny<Lesson>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -553,7 +555,7 @@ public class LessonCourtConflictTests
         result.IsSuccess.Should().BeFalse();
         result.Errors[0].Code.Should().Be(ErrorCodes.Conflict);
         result.Errors[0].Message.Should().Be(
-            "Baan 1 is op 05/12/2026 van 09:00–13:00 al bezet door reeks Voorjaarslessen.");
+            "Baan 1 is op 05/12/2099 van 09:00–13:00 al bezet door reeks Voorjaarslessen.");
         lesson.IsCancelled.Should().BeFalse();
         _lessonRepo.Verify(r => r.AddAsync(It.IsAny<Lesson>(), It.IsAny<CancellationToken>()), Times.Never);
     }

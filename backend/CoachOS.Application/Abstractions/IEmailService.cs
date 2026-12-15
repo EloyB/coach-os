@@ -3,6 +3,11 @@ namespace CoachOS.Application.Abstractions;
 
 public interface IEmailService
 {
+    Task SendAccountEmailChangeAsync(string toEmail, string firstName, string confirmationUrl, CancellationToken ct = default);
+
+    /// <summary>Notice to the previous address after an account email change.</summary>
+    Task SendAccountEmailChangedNoticeAsync(string toEmail, string firstName, string newEmail, CancellationToken ct = default);
+
     /// <summary>Fixed platform waitlist template; never accepts an arbitrary URL/body.</summary>
     Task SendWebsiteWaitlistAsync(string email, string token, CancellationToken ct = default);
 
@@ -179,6 +184,27 @@ public interface IEmailService
         int daysRemaining,
         DateOnly trialEndsAt,
         string appUrl,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Waarschuwing dat de organisatie na de bewaartermijn verwijderd wordt, met de datum en een
+    /// link naar de export. <paramref name="finalNotice"/> = de laatste mail (7 dagen vooraf).
+    /// </summary>
+    Task SendOrganizationDeletionNoticeAsync(
+        string toEmail,
+        string organizationName,
+        DateOnly deletionDate,
+        bool finalNotice,
+        string exportUrl,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// De eerder aangekondigde verwijdering van de organisatie gaat niet door (de club wordt
+    /// manueel afgehandeld).
+    /// </summary>
+    Task SendOrganizationDeletionCancelledAsync(
+        string toEmail,
+        string organizationName,
         CancellationToken ct = default);
 
     /// <summary>Bevestiging dat een betaald abonnement is afgesloten (Mollie of overschrijving).</summary>

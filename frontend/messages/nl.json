@@ -1,4 +1,31 @@
 {
+  "account": {
+    "title": "Mijn account",
+    "description": "Beheer je persoonlijke inloggegevens, los van je clubinstellingen.",
+    "emailTitle": "E-mailadres wijzigen",
+    "confirmTitle": "Nieuw e-mailadres bevestigen",
+    "confirmDescription": "Bevestig dat je het onderstaande e-mailadres voor je account wilt gebruiken.",
+    "confirm": "E-mailadres bevestigen",
+    "confirming": "Bevestigen...",
+    "cancel": "Annuleren",
+    "confirmError": "Deze bevestiging is niet gelukt. De link is mogelijk verlopen, al gebruikt of vervangen door een nieuwere aanvraag. Log in met het juiste account en vraag zo nodig een nieuwe bevestigingsmail aan.",
+    "confirmSuccess": "Je e-mailadres is gewijzigd.",
+    "loginHint": "Log eerst in met je huidige e-mailadres. Open daarna opnieuw de bevestigingslink uit je e-mail.",
+    "globalScope": "Dit e-mailadres geldt voor je account bij alle clubs.",
+    "currentEmail": "Huidig e-mailadres",
+    "newEmail": "Nieuw e-mailadres",
+    "currentPassword": "Huidig wachtwoord",
+    "send": "Bevestigingsmail versturen",
+    "sending": "Versturen...",
+    "invalidEmail": "Vul een geldig e-mailadres in.",
+    "passwordRequired": "Vul je huidige wachtwoord in.",
+    "requestSuccess": "Controleer je nieuwe e-mailadres",
+    "sentTo": "We hebben een bevestigingslink gestuurd naar {email}.",
+    "oldEmailRemains": "Je huidige e-mailadres blijft actief totdat je de wijziging bevestigt.",
+    "resendHint": "Geen mail ontvangen of link verlopen? Controleer je spammap of verstuur hieronder een nieuwe aanvraag met je huidige wachtwoord. Alleen de nieuwste link is geldig.",
+    "rateLimited": "Te veel pogingen. Wacht even voordat je opnieuw probeert.",
+    "requestError": "De aanvraag is niet gelukt. Controleer je huidige wachtwoord en kies een ander e-mailadres als het adres al in gebruik is. Probeer daarna opnieuw."
+  },
   "common": {
     "loading": "Laden...",
     "save": "Opslaan",
@@ -158,6 +185,7 @@
     "indoor": "Overdekt"
   },
   "lessonSeries": {
+    "priceOptionAdminOnly": "Alleen voor beheerder (niet zichtbaar bij het inschrijven)",
     "minimumAvailableSlots": "Min. aantal beschikbare tijdvakken",
     "minimumAvailableSlotsHint": "Zoveel tijdvakken moet een deelnemer minstens aanduiden bij het inschrijven. Maximaal het aantal tijdvakken van de reeks.",
     "title": "Lesreeksen",
@@ -300,6 +328,9 @@
     "member_email": "E-mailadres",
     "form_date_of_birth": "Geboortedatum",
     "form_date_of_birth_hint": "Bepaalt het tarief (volwassene of jeugd)",
+    "member_price_label": "Prijsoptie van dit groepslid",
+    "member_price_same": "Zelfde als jouw keuze",
+    "group_total": "Totaal voor de groep: €{total}",
     "form_member_date_of_birth": "Geboortedatum",
     "member_has_own_email": "Dit lid heeft een eigen e-mailadres",
     "member_contact_via_leader": "Alle communicatie loopt via {email}",
@@ -383,8 +414,9 @@
     "groupPriceError": "Kon de prijsoptie van de groep niet aanpassen",
     "priceOptionLabel": "Prijsoptie",
     "priceOptionNone": "Geen prijsoptie",
-    "priceOptionLocked": "Vergrendeld: deze inschrijving is al betaald of bevestigd.",
-    "priceOptionGroupHint": "Geldt voor de hele groep."
+    "priceOptionLocked": "Vergrendeld: er loopt een betaling, de inschrijving is betaald of geannuleerd.",
+    "priceOptionHiddenSuffix": "(niet publiek)",
+    "priceOptionGroupHint": "Geldt enkel voor deze deelnemer. Voor de hele groep: tab Groepsleden."
   },
   "enrollmentDetail": {
     "title": "Details inschrijving",
@@ -397,8 +429,10 @@
     "removeMemberLabel": "{name} uit groep halen",
     "groupPriceLabel": "Prijsoptie (hele groep)",
     "groupPriceNone": "Geen prijsoptie",
-    "groupPriceLocked": "Vergrendeld: deze groep is al betaald of bevestigd.",
+    "groupPriceLocked": "Vergrendeld: er loopt een betaling, de groep is betaald of geannuleerd.",
+    "priceOptionHiddenSuffix": "(niet publiek)",
     "groupPriceHint": "Geldt voor alle leden van de groep.",
+    "groupPriceMixed": "Verschillend per lid",
     "sectionAvailability": "Beschikbaarheden",
     "sectionResponses": "Formulierantwoorden",
     "contact": "Contact",
@@ -438,7 +472,10 @@
     "paymentPaidAt": "Betaald op",
     "paymentMollieId": "Mollie-referentie",
     "paymentCopyMollieId": "Mollie-referentie kopiëren",
-    "sectionGeneralResponses": "Algemene vragen"
+    "sectionGeneralResponses": "Algemene vragen",
+    "acceptedTerms": "Voorwaarden",
+    "acceptedTermsText": "Versie {version} (tekst), aanvaard op {date}",
+    "acceptedTermsLink": "{url}, aanvaard op {date}"
   },
   "formBuilder": {
     "privacyWarningTitle": "Let op met medische vragen",
@@ -828,7 +865,6 @@
     "priceOptionLabelPlaceholder": "Bv. Leden",
     "priceOptionAmount": "Bedrag per deelnemer",
     "priceOptionDescription": "Uitleg",
-    "priceOptionDescriptionPlaceholder": "Wanneer geldt dit tarief? (optioneel)",
     "priceOptionMoveUp": "Verplaats omhoog",
     "priceOptionMoveDown": "Verplaats omlaag",
     "priceOptionRemove": "Prijsoptie verwijderen",
@@ -846,7 +882,6 @@
     "fieldName": "Naam",
     "fieldNamePlaceholder": "Bijv. Zomerstage week 1",
     "fieldDescription": "Omschrijving",
-    "fieldDescriptionPlaceholder": "Extra info voor deelnemers...",
     "fieldClub": "Club",
     "selectClub": "Selecteer club",
     "noClubs": "Nog geen clubs - maak eerst een club aan.",
@@ -1532,7 +1567,10 @@
     "paymentAmount": "Bedrag",
     "paymentPaidAt": "Betaald op",
     "paymentMollieId": "Mollie-referentie",
-    "paymentCopyMollieId": "Mollie-referentie kopiëren"
+    "paymentCopyMollieId": "Mollie-referentie kopiëren",
+    "acceptedTerms": "Voorwaarden",
+    "acceptedTermsText": "Versie {version} (tekst), aanvaard op {date}",
+    "acceptedTermsLink": "{url}, aanvaard op {date}"
   },
   "activeStudents": {
     "withLimit": "{count} / {limit} actieve {count, plural, one {leerling} other {leerlingen}}",
@@ -1575,6 +1613,7 @@
     "statusActiveUpcoming": "{plan} per {interval}. Je betaalde periode start op {date}.",
     "statusDeal": "{plan} (afspraak met CoachOS) tot en met {date}.",
     "statusCancelled": "{plan} is opgezegd en loopt nog tot en met {date}.",
+    "statusCancelledEnded": "{plan} is opgezegd en liep af op {date}.",
     "statusLocked": "Je account is vergrendeld. Kies een abonnement om verder te werken.",
     "intervalMonth": "maand",
     "intervalYear": "jaar",
@@ -1781,5 +1820,42 @@
     "hint2": "max. 2 personen",
     "hint3": "max. 3 personen",
     "hint4": "max. 4 personen"
+  },
+  "richText": {
+    "bold": "Vet",
+    "italic": "Cursief",
+    "bulletList": "Opsomming",
+    "orderedList": "Genummerde lijst",
+    "link": "Link",
+    "linkUrl": "Adres van de link",
+    "applyLink": "Toepassen"
+  },
+  "organizationTerms": {
+    "sectionTitle": "Algemene voorwaarden",
+    "sectionSubtitle": "Spelers gaan hiermee akkoord voor ze hun inschrijving versturen",
+    "statusOn": "Versie {version} geldt voor nieuwe inschrijvingen.",
+    "statusOff": "Geen voorwaarden ingesteld: het inschrijfformulier vraagt niets.",
+    "typeLabel": "Soort voorwaarden",
+    "typeLink": "Link naar je website",
+    "typeText": "Tekst in CoachOS",
+    "urlLabel": "Link naar de voorwaarden",
+    "linkNotice": "We bewaren welke link en wanneer de speler aanvaardde. De inhoud van een externe pagina kunnen we niet vastleggen.",
+    "textLabel": "Tekst van de voorwaarden",
+    "save": "Opslaan",
+    "deactivate": "Niet meer vragen",
+    "saved": "Algemene voorwaarden opgeslagen",
+    "deactivated": "Spelers hoeven niet meer akkoord te gaan",
+    "saveError": "Opslaan mislukt. Probeer opnieuw.",
+    "loadError": "De algemene voorwaarden konden niet geladen worden.",
+    "preview": "Dit ziet de speler",
+    "history": "Versies",
+    "versionLine": "Versie {version} · {date}",
+    "versionTitle": "Versie {version}",
+    "activeBadge": "Actief",
+    "view": "Bekijken",
+    "accept": "Ik ga akkoord met de <terms>algemene voorwaarden</terms> van {organization}.",
+    "acceptGroup": "Ik doe dit ook namens alle groepsleden.",
+    "required": "Ga akkoord met de algemene voorwaarden om je in te schrijven.",
+    "readTitle": "Algemene voorwaarden van {organization}"
   }
 }

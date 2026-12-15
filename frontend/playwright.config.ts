@@ -29,9 +29,19 @@ export default defineConfig({
       // Opt-in: `bun run test:e2e:live`. Needs the docker stack + seed data.
       name: "live",
       testMatch: "live/**/*.spec.ts",
+      testIgnore: "live/**/*.walkthrough.spec.ts",
       // Publieke endpoints delen één rate-limitvenster van 30/min; de live-helpers
       // wachten bij een 429 tot het volgende venster, wat tot een minuut kan duren.
       timeout: 120_000,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Lange rondleidingen draaien na de rest: de API-rate limits (30 publiek, 60 ingelogd per
+      // minuut) gelden voor alle tests samen, en naast elkaar lopen ze ertegen.
+      name: "live-walkthrough",
+      testMatch: "live/**/*.walkthrough.spec.ts",
+      dependencies: ["live"],
+      timeout: 180_000,
       use: { ...devices["Desktop Chrome"] },
     },
   ],

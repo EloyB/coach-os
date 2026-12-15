@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { campPricesSchema } from "../new/_components/camp-prices-editor";
 import type { CampPriceDraft } from "../new/_types";
@@ -10,12 +10,14 @@ import { FieldError } from "@/components/forms/field-error";
 import { btnPrimary, btnSecondary, inputClass } from "@/lib/styles";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DescriptionEditor, keepDialogForLinkField } from "@/components/forms/rich-text-editor";
 
 const priceSchema = campPricesSchema.element;
 
@@ -44,6 +46,7 @@ export function CampPriceDialog({
   const t = useTranslations("camps");
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
@@ -58,7 +61,7 @@ export function CampPriceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent onEscapeKeyDown={keepDialogForLinkField}>
         <DialogHeader>
           <DialogTitle>
             {price ? t("priceDialogEditTitle") : t("priceDialogNewTitle")}
@@ -66,7 +69,8 @@ export function CampPriceDialog({
           <DialogDescription>{t("priceDialogDescription")}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-col gap-4">
+          <DialogBody className="space-y-4">
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -105,15 +109,23 @@ export function CampPriceDialog({
             <label className="block text-sm font-medium text-gray-700 mb-1.5">
               {t("priceOptionDescription")}
             </label>
-            <input
-              {...register("description")}
-              type="text"
-              maxLength={500}
-              placeholder={t("priceOptionDescriptionPlaceholder")}
-              className={inputClass}
+            <Controller
+              control={control}
+              name="description"
+              render={({ field }) => (
+                // initialValue uit `price`: de dialoog mount opnieuw bij elke opening, vóór reset().
+                <DescriptionEditor
+                  compact
+                  initialValue={price?.description ?? ""}
+                  onChange={field.onChange}
+                  label={t("priceOptionDescription")}
+                />
+              )}
             />
             <FieldError message={errors.description?.message} />
           </div>
+
+          </DialogBody>
 
           {errorMessages.length > 0 && (
             <div className="space-y-0.5 text-xs text-red-600">

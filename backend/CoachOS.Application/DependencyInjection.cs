@@ -10,6 +10,7 @@ using CoachOS.Application.LessonSerie;
 using CoachOS.Application.Mappings;
 using CoachOS.Application.Onboarding;
 using CoachOS.Application.OrganizationSettings;
+using CoachOS.Application.OrganizationTerms;
 using CoachOS.Application.Payments;
 using CoachOS.Application.Planning;
 using CoachOS.Application.Privacy;
@@ -30,6 +31,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddLocalization();
+        services.AddScoped<AccountEmail.IAccountEmailService, AccountEmail.AccountEmailService>();
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
         services.AddScoped<ApplicationMapper>();
         services.AddScoped<WebsiteContact.IWebsiteContactService, WebsiteContact.WebsiteContactService>();
@@ -56,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<IStandaloneLessonService, StandaloneLessonService>();
         services.AddScoped<IInvitationPublicService, InvitationPublicService>();
         services.AddScoped<IOrganizationSettingsService, OrganizationSettingsService>();
+        services.AddScoped<IOrganizationTermsService, OrganizationTermsService>();
         services.AddScoped<IOnboardingService, OnboardingService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
@@ -73,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<ITrialReminderService, TrialReminderService>();
         services.AddScoped<IClubExportService, ClubExportService>();
         services.AddScoped<IOrganizationOffboardingService, OrganizationOffboardingService>();
+        services.AddScoped<IOrganizationRetentionService, OrganizationRetentionService>();
 
         return services;
     }

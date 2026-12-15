@@ -1,0 +1,19 @@
+# Wegwerp-teststack naast je lokale stack: eigen project, containers en volumes, zelfde poorten
+# (dus je lokale stack moet gestopt zijn).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml down -v   # wist enkel de testdata
+name: coachos-test
+
+services:
+  postgres:
+    container_name: !reset null
+  mailpit:
+    container_name: !reset null
+    restart: "no"
+  backend:
+    container_name: !reset null
+  frontend:
+    container_name: !reset null
+  pgadmin:
+    container_name: !reset null

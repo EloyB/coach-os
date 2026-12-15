@@ -15,6 +15,12 @@ namespace CoachOS.Infrastructure.Email;
 /// </remarks>
 internal sealed class OutboxEmailService(IEmailOutboxWriter outbox) : IEmailService
 {
+    public Task SendAccountEmailChangeAsync(string toEmail, string firstName, string confirmationUrl, CancellationToken ct = default)
+        => outbox.EnqueueAsync(new AccountEmailChangeMail(toEmail, firstName, confirmationUrl));
+
+    public Task SendAccountEmailChangedNoticeAsync(string toEmail, string firstName, string newEmail, CancellationToken ct = default)
+        => outbox.EnqueueAsync(new AccountEmailChangedNoticeMail(toEmail, firstName, newEmail));
+
     public Task SendWebsiteWaitlistAsync(string email, string token, CancellationToken ct = default)
         => outbox.EnqueueAsync(new WebsiteWaitlistOutboxMail(email, token));
 
@@ -133,6 +139,16 @@ internal sealed class OutboxEmailService(IEmailOutboxWriter outbox) : IEmailServ
         string appUrl, CancellationToken ct = default)
         => outbox.EnqueueAsync(new TrialReminderMail(
             toEmail, organizationName, daysRemaining, trialEndsAt, appUrl));
+
+    public Task SendOrganizationDeletionNoticeAsync(
+        string toEmail, string organizationName, DateOnly deletionDate, bool finalNotice,
+        string exportUrl, CancellationToken ct = default)
+        => outbox.EnqueueAsync(new OrganizationDeletionNoticeMail(
+            toEmail, organizationName, deletionDate, finalNotice, exportUrl));
+
+    public Task SendOrganizationDeletionCancelledAsync(
+        string toEmail, string organizationName, CancellationToken ct = default)
+        => outbox.EnqueueAsync(new OrganizationDeletionCancelledMail(toEmail, organizationName));
 
     public Task SendSubscriptionStartedAsync(
         string toEmail, string organizationName, string planName, string intervalLabel,

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/forms/field-error";
 import { inputClass, btnPrimary, btnSecondary } from "@/lib/styles";
-import { getLessonSeriesEnrollments, updateBasicEnrollment } from "@/lib/api/enrollments";
+import { getLessonSeriesEnrollments, isPriceOptionLocked, updateBasicEnrollment } from "@/lib/api/enrollments";
 import { getLessonSeriesById } from "@/lib/api/lessonSeries";
 import { MaxGroupSizeField } from "@/components/forms/max-group-size-field";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
@@ -52,12 +52,17 @@ export function EditEnrollmentDialog({
     queryFn: () => getLessonSeriePrices(seriesId),
   });
 
-  // Prijsoptie is vergrendeld zodra er betaald/bevestigd is of een betaling loopt.
-  const priceLocked =
-    enrollment.status === "Confirmed" ||
-    enrollment.status === "PendingPayment" ||
-    enrollment.status === "Cancelled";
   const inGroup = enrollment.enrollmentGroupId !== null;
+  // Ook de andere leden: de betaling van de groep staat bij de leider.
+  const { data: enrollments = [] } = useQuery({
+    queryKey: ["enrollments", seriesId],
+    queryFn: () => getLessonSeriesEnrollments(seriesId),
+    enabled: open && inGroup,
+  });
+  const priceLocked = isPriceOptionLocked(
+    enrollment,
+    inGroup ? enrollments.filter((e) => e.enrollmentGroupId === enrollment.enrollmentGroupId) : [],
+  );
 
   // Keuzes voor het maximum: van de eigen groepsgrootte tot wat de reeks toelaat.
   const { data: series } = useQuery({
@@ -107,6 +112,7 @@ export function EditEnrollmentDialog({
         dateOfBirth: values.dateOfBirth,
         maxGroupSize: values.maxGroupSize,
         selectedPriceOptionId: values.selectedPriceOptionId || undefined,
+        applyPriceToGroup: false,
       }),
     onSuccess: () => {
       toast.success(t("toastUpdated"));
@@ -190,13 +196,14 @@ export function EditEnrollmentDialog({
                     {...form.register("selectedPriceOptionId")}
                     className={inputClass}
                   >
-                    <option value="">{t("priceOptionNone")}</option>
+                    <option value="" disabled={inGroup}>{t("priceOptionNone")}</option>
                     {priceOptions
                       .slice()
                       .sort((a, b) => a.sortOrder - b.sortOrder)
                       .map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.label} — €{o.totalPrice}
+                          {o.isPublic ? "" : ` ${t("priceOptionHiddenSuffix")}`}
                         </option>
                       ))}
                   </select>

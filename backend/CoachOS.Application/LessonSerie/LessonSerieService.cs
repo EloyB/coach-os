@@ -24,6 +24,7 @@ public class LessonSerieService(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
     ApplicationMapper mapper,
+    IRichTextSanitizer sanitizer,
     ILogger<LessonSerieService> logger) : ILessonSerieService
 {
     public async Task<Result<List<LessonSerieDto>>> GetAllAsync(
@@ -137,7 +138,12 @@ public class LessonSerieService(
                 $"Dubbele tijdsloten in weekindeling: {dupSlots}. Verwijder de duplicaten."));
         }
 
+        var description = sanitizer.CleanDescription(request.Description);
+        if (description?.Length > RichTextDescription.MaxLength)
+            return Result<Guid>.Fail(RichTextDescription.TooLong);
+
         Domain.Entities.LessonSerie series = mapper.ToLessonSerie(request, organizationId);
+        series.Description = description;
 
         foreach (WeeklyTemplateEntryRequest templateRequest in request.WeeklyTemplate)
         {
@@ -205,8 +211,12 @@ public class LessonSerieService(
             return Result<LessonSerieDto>.Fail(new Error(ErrorCodes.Validation,
                 "Het minimum aantal beschikbare tijdvakken mag niet hoger zijn dan het aantal tijdvakken van de reeks."));
 
+        var description = sanitizer.CleanDescription(request.Description);
+        if (description?.Length > RichTextDescription.MaxLength)
+            return Result<LessonSerieDto>.Fail(RichTextDescription.TooLong);
+
         series.Name = request.Name;
-        series.Description = request.Description;
+        series.Description = description;
         series.Level = request.Level.HasValue ? (LessonLevel)request.Level.Value : null;
         series.Price = request.Price;
         series.RegistrationDeadline = DateTime.SpecifyKind(request.RegistrationDeadline, DateTimeKind.Utc);

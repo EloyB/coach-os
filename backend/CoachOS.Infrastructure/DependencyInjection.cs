@@ -56,10 +56,12 @@ public static class DependencyInjection
                 options.Password.RequireUppercase = true;
                 options.Password.RequireNonAlphanumeric = false;
                 options.User.RequireUniqueEmail = true;
+                options.Tokens.ChangeEmailTokenProvider = "AccountEmailChange";
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<AccountEmailTokenProvider>("AccountEmailChange");
 
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
         services.Configure<AppOptions>(configuration.GetSection(AppOptions.Section));
@@ -129,6 +131,7 @@ public static class DependencyInjection
 
         services.AddScoped<TokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<CoachOS.Application.AccountEmail.IAccountEmailIdentity, AccountEmailIdentity>();
         services.AddScoped<ISuperAdminService, SuperAdminService>();
         services.AddHostedService<SuperAdminBootstrapHostedService>();
         services.AddScoped<ITrainerService, TrainerService>();
@@ -141,6 +144,7 @@ public static class DependencyInjection
         services.AddScoped<IEmailOrganizationContext>(sp => sp.GetRequiredService<EmailOrganizationContext>());
         services.AddScoped<IEmailOutboxWriter, EmailOutboxWriter>();
         services.AddScoped<IEmailService, OutboxEmailService>();
+        services.AddScoped<IOrganizationDeletionNoticeStatus, OrganizationDeletionNoticeStatus>();
         services.AddSingleton<IPlanningWorkbookBuilder, ClosedXmlPlanningWorkbookBuilder>();
         services.AddSingleton<ICampWorkbookBuilder, ClosedXmlCampWorkbookBuilder>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -173,6 +177,8 @@ public static class DependencyInjection
         services.AddScoped<IRescheduleRequestRepository, RescheduleRequestRepository>();
         services.AddScoped<ILessonInvitationRepository, LessonInvitationRepository>();
         services.AddScoped<IOrganizationSettingsRepository, OrganizationSettingsRepository>();
+        services.AddScoped<IOrganizationTermsRepository, OrganizationTermsRepository>();
+        services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddScoped<IMollieConnectionRepository, MollieConnectionRepository>();
         services.AddScoped<IOAuthStateRepository, OAuthStateRepository>();
         services.AddHostedService<TrialReminderWorker>();
@@ -186,6 +192,10 @@ public static class DependencyInjection
         services.AddScoped<IPrivacyCleanupRepository, PrivacyCleanupRepository>();
         services.Configure<PlayerRetentionOptions>(configuration.GetSection(PlayerRetentionOptions.Section));
         services.AddHostedService<PlayerRetentionWorker>();
+
+        // Organisatie verwijderen na de bewaartermijn (#262). Standaard uit en dry-run.
+        services.Configure<OrganizationRetentionOptions>(configuration.GetSection(OrganizationRetentionOptions.Section));
+        services.AddHostedService<OrganizationRetentionWorker>();
 
         return services;
     }

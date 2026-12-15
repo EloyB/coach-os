@@ -13,6 +13,7 @@ Default API_BASE is http://localhost:5142/api.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
@@ -27,8 +28,9 @@ from typing import Any
 
 DEFAULT_API_BASE = "http://localhost:5142/api"
 # Mailpit (docker-compose service 'mailpit') — SMTP catcher for local dev.
-# Web UI + JSON API both live on this port (see docker-compose.yml).
-MAILPIT_BASE = "http://localhost:3001"
+# Web UI + JSON API both live on this port (see docker-compose.yml). Override met de
+# omgevingsvariabele MAILPIT_BASE voor een parallelle stack op andere poorten.
+MAILPIT_BASE = os.environ.get("MAILPIT_BASE", "http://localhost:3001")
 SCRIPT_DIR = Path(__file__).resolve().parent
 DATA_FILE = SCRIPT_DIR / "seed-data.json"
 
@@ -417,7 +419,22 @@ def create_simple_series(api: ApiClient, series_specs: list[dict],
         if sid:
             ids.append(sid)
             print(f"   Created: {spec['name']} ({len(lessons)} lessons)")
+            if spec.get("prices"):
+                add_prices_and_manual_enrollment(api, sid, spec)
     return ids
+
+
+def add_prices_and_manual_enrollment(api: ApiClient, series_id: str, spec: dict) -> None:
+    """Prijsopties (incl. een niet-publieke) en een handmatige inschrijving op zo'n optie."""
+    saved = api.put(f"/lessonseries/{series_id}/prices", {"prices": spec["prices"]}) or []
+    manual = dict(spec.get("manualEnrollment") or {})
+    label = manual.pop("priceLabel", None)
+    option_id = next((p["id"] for p in saved if p["label"] == label), None)
+    if option_id is None:
+        return
+    body = {**manual, "selectedPriceOptionId": option_id, "responses": []}
+    if api.post(f"/lessonseries/{series_id}/enrollments/manual", body) is not None:
+        print(f"   Manual enrollment on hidden price option: {manual['studentName']}")
 
 
 def simple_enrollments(api: ApiClient, students: list[dict],

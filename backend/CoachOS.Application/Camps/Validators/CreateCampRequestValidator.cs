@@ -12,6 +12,10 @@ public class CreateCampRequestValidator : AbstractValidator<CreateCampRequest>
 
     public CreateCampRequestValidator()
     {
+        // Ruime grens op de ruwe invoer; de echte limiet geldt na het saneren (CampService).
+        RuleFor(x => x.Description)
+            .MaximumLength(20_000).WithMessage("De omschrijving is te lang.");
+
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Naam is verplicht")
             .MaximumLength(200).WithMessage("Naam mag maximaal 200 karakters zijn");

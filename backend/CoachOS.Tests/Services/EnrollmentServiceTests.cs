@@ -77,6 +77,7 @@ public class EnrollmentServiceTests
             _paymentRepo.Object,
             _timeSlotPreferenceRepo.Object,
             _orgSettingsRepo.Object,
+            new Mock<IOrganizationTermsRepository>().Object,
             _emailOutboxRepository.Object,
             _priceRepo.Object,
             _scheduleAssignmentRepo.Object,
@@ -864,6 +865,77 @@ public class EnrollmentServiceTests
             Times.Once);
     }
 
+    // ── Niet-publieke prijsoptie ─────────────────────────────────────────────
+
+    private static LessonSerie SeriesWithHiddenOption(out Guid publicId, out Guid hiddenId)
+    {
+        LessonSerie series = BuildActiveSeries();
+        LessonSeriePrice open = new() { Id = Guid.NewGuid(), Label = "Groep", TotalPrice = 100m };
+        LessonSeriePrice hidden = new() { Id = Guid.NewGuid(), Label = "Privéles", TotalPrice = 350m, IsPublic = false };
+        series.Prices = [open, hidden];
+        publicId = open.Id;
+        hiddenId = hidden.Id;
+        return series;
+    }
+
+    [Test]
+    public async Task GetPublicLessonSerie_OmitsHiddenPriceOptions()
+    {
+        LessonSerie series = SeriesWithHiddenOption(out Guid publicId, out _);
+        _lessonSeriesRepo
+            .Setup(r => r.GetByIdPublicAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(series);
+
+        var result = await _service.GetPublicLessonSerieAsync(SeriesId);
+
+        result.Value!.PriceOptions.Select(p => p.Id).Should().Equal(publicId);
+    }
+
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public async Task SubmitEnrollment_AcceptsOnlyPublicPriceOption(bool usePublic, bool accepted)
+    {
+        LessonSerie series = SeriesWithHiddenOption(out Guid publicId, out Guid hiddenId);
+        SetupSuccessfulEnrollment(series, "bob@test.be");
+
+        var result = await _submitService.SubmitAsync(SeriesId, new SubmitEnrollmentRequest
+        {
+            StudentName = "Bob",
+            StudentEmail = "bob@test.be",
+            EnrollmentType = "solo",
+            SelectedPriceOptionId = usePublic ? publicId : hiddenId,
+        });
+
+        result.IsSuccess.Should().Be(accepted);
+    }
+
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public async Task CreateManualEnrollment_AcceptsHiddenOptionOfThisSeriesOnly(bool ownOption, bool accepted)
+    {
+        LessonSerie series = SeriesWithHiddenOption(out _, out Guid hiddenId);
+        _lessonSeriesRepo
+            .Setup(r => r.GetByIdPublicAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(series);
+        Guid chosen = ownOption ? hiddenId : Guid.NewGuid();
+
+        Result<Guid> result = await _service.CreateManualEnrollmentAsync(
+            SeriesId,
+            new CreateManualEnrollmentRequest
+            {
+                StudentName = "Nieuwe speler",
+                ContactEmail = "parent@example.com",
+                DateOfBirth = "2010-05-10",
+                SelectedPriceOptionId = chosen,
+            },
+            OrgId);
+
+        result.IsSuccess.Should().Be(accepted);
+        _enrollmentRepo.Verify(r => r.AddAsync(
+            It.Is<Enrollment>(e => e.SelectedPriceOptionId == chosen), It.IsAny<CancellationToken>()),
+            accepted ? Times.Once() : Times.Never());
+    }
+
     // ── Enrollment-mode gating ───────────────────────────────────────────────
 
     [Test]
@@ -1071,6 +1143,38 @@ public class EnrollmentServiceTests
     }
 
     // ── Setup helpers ────────────────────────────────────────────────────────
+
+    // ── Algemene voorwaarden van de organisatie ──────────────────────────────
+
+    [TestCase(null, false)]
+    [TestCase("outdated", false)]
+    [TestCase("current", true)]
+    public async Task SubmitEnrollment_GroupWithTerms_RequiresCurrentVersion_AndStampsEveryRow(string? sent, bool accepted)
+    {
+        var series = BuildActiveSeries();
+        SetupSuccessfulEnrollment(series, "leader@test.be");
+        var current = Guid.NewGuid();
+        _orgSettingsRepo
+            .Setup(r => r.GetByOrganizationReadOnlyAsync(series.OrganizationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CoachOS.Domain.Entities.OrganizationSettings { ActiveTermsVersionId = current });
+        List<Enrollment> added = [];
+        _enrollmentRepo
+            .Setup(r => r.AddAsync(It.IsAny<Enrollment>(), It.IsAny<CancellationToken>()))
+            .Callback<Enrollment, CancellationToken>((e, _) => added.Add(e));
+
+        var result = await _submitService.SubmitAsync(SeriesId, new SubmitEnrollmentRequest
+        {
+            StudentName = "Leader",
+            StudentEmail = "leader@test.be",
+            EnrollmentType = "group",
+            GroupMembers = [new() { StudentName = "Member A", StudentEmail = "a@test.be" }],
+            AcceptedTermsVersionId = sent switch { "current" => current, "outdated" => Guid.NewGuid(), _ => null },
+        });
+
+        result.IsSuccess.Should().Be(accepted);
+        added.Should().HaveCount(accepted ? 2 : 0);
+        added.Should().OnlyContain(e => e.AcceptedTermsVersionId == current && e.TermsAcceptedAt == e.EnrolledAt);
+    }
 
     private void SetupSuccessfulEnrollment(LessonSerie series, string email)
     {
@@ -1699,6 +1803,7 @@ public class EnrollmentServiceTests
             _paymentRepo.Object,
             _timeSlotPreferenceRepo.Object,
             _orgSettingsRepo.Object,
+            new Mock<IOrganizationTermsRepository>().Object,
             _emailOutboxRepository.Object,
             _priceRepo.Object,
             _scheduleAssignmentRepo.Object,

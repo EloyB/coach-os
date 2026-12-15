@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { OrganizationTermsAcceptance } from "@/components/forms/organization-terms";
+import { DescriptionView } from "@/components/forms/rich-text-editor";
 import { EnrollmentLegalNotice } from "@/components/forms/enrollment-legal-notice";
 import { TogetherWithOthersField } from "@/components/forms/together-with-others-field";
 import {
@@ -64,12 +66,14 @@ type GroupMember = {
   email: string;
   dateOfBirth: string;
   hasOwnEmail: boolean;
+  /** Leeg = dezelfde prijsoptie als de leider. */
+  priceOptionId: string;
   /** Antwoorden op de extra vragen van dit groepslid, per formulierveld. */
   fieldValues: Record<string, string>;
 };
 
 function emptyMember(): GroupMember {
-  return { name: "", email: "", dateOfBirth: "", hasOwnEmail: false, fieldValues: {} };
+  return { name: "", email: "", dateOfBirth: "", hasOwnEmail: false, priceOptionId: "", fieldValues: {} };
 }
 
 type MemberErrors = {
@@ -185,6 +189,9 @@ export default function EnrollPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // De versie waarmee akkoord gegaan is: wijzigen de voorwaarden, dan staat het vinkje vanzelf weer uit.
+  const [acceptedTermsId, setAcceptedTermsId] = useState<string | null>(null);
+  const [showTermsError, setShowTermsError] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -284,6 +291,8 @@ export default function EnrollPage() {
   async function resetForm() {
     setSubmitted(false);
     setSubmitError(null);
+    setAcceptedTermsId(null);
+    setShowTermsError(false);
     setFirstName("");
     setLastName("");
     setEmail("");
@@ -355,13 +364,13 @@ export default function EnrollPage() {
 
   function updateGroupMember(
     index: number,
-    field: "name" | "email" | "dateOfBirth",
+    field: "name" | "email" | "dateOfBirth" | "priceOptionId",
     value: string
   ) {
     setGroupMembers((prev) =>
       prev.map((m, i) => (i === index ? { ...m, [field]: value } : m))
     );
-    if (memberErrors[index]?.[field]) {
+    if (field !== "priceOptionId" && memberErrors[index]?.[field]) {
       setMemberErrors((prev) => {
         const next = { ...prev };
         if (next[index]) next[index] = { ...next[index], [field]: undefined };
@@ -412,9 +421,20 @@ export default function EnrollPage() {
     return `€${option.totalPrice.toFixed(2)} per deelnemer`;
   }
 
+  /** Som van de gekozen opties van leider en leden; null zolang de leider niets koos. */
+  function groupTotal(): number | null {
+    const priceOf = (id: string) => priceOptions().find((o) => o.id === id)?.totalPrice;
+    const leader = priceOf(selectedPriceOptionId);
+    if (leader === undefined) return null;
+    return groupMembers.reduce((sum, m) => sum + (priceOf(m.priceOptionId) ?? leader), leader);
+  }
+
   // ─── Validation ─────────────────────────────────────────────────────────
 
   function validate(): boolean {
+    const termsMissing = !!series?.terms && acceptedTermsId !== series.terms.versionId;
+    setShowTermsError(termsMissing);
+
     const errors: typeof baseErrors = {};
     if (!firstName.trim()) errors.firstName = "Voornaam is verplicht";
     if (!lastName.trim()) errors.lastName = "Achternaam is verplicht";
@@ -517,6 +537,7 @@ export default function EnrollPage() {
     }
 
     const isValid =
+      !termsMissing &&
       Object.keys(errors).length === 0 &&
       Object.keys(fErrors).length === 0 &&
       Object.keys(mErrors).length === 0 &&
@@ -575,6 +596,7 @@ export default function EnrollPage() {
           timeSlotPreferences.length > 0 ? timeSlotPreferences : undefined,
         enrollmentType,
         maxGroupSize,
+        acceptedTermsVersionId: acceptedTermsId ?? undefined,
         selectedPriceOptionId: selectedPriceOptionId || undefined,
         groupMembers:
           enrollmentType === "group" && groupMembers.length > 0
@@ -582,6 +604,7 @@ export default function EnrollPage() {
                 studentName: m.name.trim(),
                 studentEmail: m.hasOwnEmail ? m.email.trim() : null,
                 dateOfBirth: m.dateOfBirth,
+                selectedPriceOptionId: m.priceOptionId || undefined,
                 responses: toResponses(m.fieldValues),
               }))
             : undefined,
@@ -589,6 +612,8 @@ export default function EnrollPage() {
       setSubmitted(true);
     } catch {
       setSubmitError(t("form_error"));
+      // Zijn de voorwaarden intussen gewijzigd, dan moet de speler de nieuwe zien.
+      getPublicLessonSeries(seriesId).then(setSeries).catch(() => {});
     } finally {
       setSubmitting(false);
     }
@@ -725,7 +750,7 @@ export default function EnrollPage() {
           ? t("pref_available")
           : t("pref_unavailable");
     return (
-      <label className="cursor-pointer">
+      <label className="relative cursor-pointer">
         <input
           type="radio"
           name={`pref_${groupKey}`}
@@ -805,9 +830,9 @@ export default function EnrollPage() {
           )}
           <h1 className="text-2xl font-bold text-gray-900 mb-2">{series.name}</h1>
           {series.description && (
-            <p className="text-gray-600 text-sm mb-4 leading-relaxed">
-              {series.description}
-            </p>
+            <div className="mb-4">
+              <DescriptionView text={series.description} />
+            </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -889,7 +914,11 @@ export default function EnrollPage() {
                             <span className="text-sm font-medium text-gray-800">{option.label}</span>
                             <span className="text-sm font-semibold text-tennis-green whitespace-nowrap">{formatPriceOption(option)}</span>
                           </div>
-                          {option.description && <p className="text-xs text-gray-500 mt-1">{option.description}</p>}
+                          {option.description && (
+                            <div className="mt-1">
+                              <DescriptionView text={option.description} compact />
+                            </div>
+                          )}
                         </div>
                       </div>
                     </label>
@@ -1183,6 +1212,28 @@ export default function EnrollPage() {
                             </p>
                           )}
                         </div>
+                        {priceOptions().length > 1 && (
+                          <div className="sm:col-span-2">
+                            <label className="block text-xs text-gray-500 mb-1">
+                              {t("member_price_label")}
+                            </label>
+                            <select
+                              aria-label={`${t("member_price_label")} ${i + 1}`}
+                              value={member.priceOptionId}
+                              onChange={(e) =>
+                                updateGroupMember(i, "priceOptionId", e.target.value)
+                              }
+                              className={inputClass(false)}
+                            >
+                              <option value="">{t("member_price_same")}</option>
+                              {priceOptions().map((option) => (
+                                <option key={option.id} value={option.id}>
+                                  {option.label} — {formatPriceOption(option)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
                         {/* Dezelfde extra vragen als de leider, voor deze persoon */}
                         {perParticipantFields.length > 0 && (
                           <div className="sm:col-span-2 space-y-4">
@@ -1194,6 +1245,12 @@ export default function EnrollPage() {
                       </div>
                     </div>
                   ))}
+
+                  {groupMembers.length > 0 && groupTotal() !== null && (
+                    <p className="text-right text-sm font-semibold text-gray-900" aria-live="polite">
+                      {t("group_total", { total: groupTotal()!.toFixed(2) })}
+                    </p>
+                  )}
 
                   {series.allowGroupEnrollment && groupMembers.length < 3 && (
                     <button
@@ -1425,6 +1482,15 @@ export default function EnrollPage() {
                 <p className="text-xs text-gray-400 text-center mt-3">
                   Je ontvangt een bevestiging per e-mail
                 </p>
+                {series?.terms && (
+                  <OrganizationTermsAcceptance
+                    terms={series.terms}
+                    checked={acceptedTermsId === series.terms.versionId}
+                    onChange={(checked) => setAcceptedTermsId(checked ? series.terms!.versionId : null)}
+                    isGroup={enrollmentType === "group"}
+                    showError={showTermsError}
+                  />
+                )}
                 <EnrollmentLegalNotice />
               </div>
             </form>

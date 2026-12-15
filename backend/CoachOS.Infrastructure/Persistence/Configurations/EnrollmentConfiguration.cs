@@ -66,6 +66,12 @@ public class EnrollmentConfiguration : IEntityTypeConfiguration<Enrollment>
             .OnDelete(DeleteBehavior.Restrict)
             .IsRequired(false);
 
+        builder.HasOne(e => e.AcceptedTermsVersion)
+            .WithMany()
+            .HasForeignKey(e => e.AcceptedTermsVersionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .IsRequired(false);
+
         builder.HasIndex(e => e.OrganizationId);
         builder.HasIndex(e => e.ContactEmail);
         builder.HasIndex(e => e.LessonId);

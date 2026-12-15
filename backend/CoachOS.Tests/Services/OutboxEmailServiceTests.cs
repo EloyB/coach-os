@@ -92,6 +92,8 @@ public class OutboxEmailServiceTests
         yield return Case("StandaloneLessonInvitation", s => s.SendStandaloneLessonInvitationAsync(
             "sl@x.be", "Saar", D2, T1, T2, "Baan 6", "Beginner", "Neem water mee", "https://x/inv/9"));
         yield return Case("PasswordReset", s => s.SendPasswordResetAsync("pr@x.be", "Pieter", "https://x/reset/r1"));
+        yield return Case("AccountEmailChange", s => s.SendAccountEmailChangeAsync("ae@x.be", "Anne", "https://x/dashboard/account#email=ae%40x.be&token=bound"));
+        yield return Case("AccountEmailChangedNotice", s => s.SendAccountEmailChangedNoticeAsync("old@x.be", "Anne", "ae@x.be"));
         yield return Case("CampEnrollmentPaymentLink", s => s.SendCampEnrollmentPaymentLinkAsync(
             "cp@x.be", "Cleo", "Paaskamp", D1, D2, "https://x/checkout/c1"));
         yield return Case("CampEnrollmentConfirmed", s => s.SendCampEnrollmentConfirmedAsync(
@@ -99,6 +101,10 @@ public class OutboxEmailServiceTests
         yield return Case("EmailVerification", s => s.SendEmailVerificationAsync("ev@x.be", "Eva", "482913"));
         yield return Case("TrialReminder", s => s.SendTrialReminderAsync(
             "tr2@x.be", "TC Ace", 3, D2, "https://app.x"));
+        yield return Case("OrganizationDeletionNotice", s => s.SendOrganizationDeletionNoticeAsync(
+            "od@x.be", "TC Ace", D2, true, "https://app.x/dashboard/settings"));
+        yield return Case("OrganizationDeletionCancelled", s => s.SendOrganizationDeletionCancelledAsync(
+            "oc@x.be", "TC Ace"));
         yield return Case("SubscriptionStarted", s => s.SendSubscriptionStartedAsync(
             "ss@x.be", "TC Ace", "Set", "jaarlijks", 1199.88m, D1, true, D2, "https://x/manage"));
         yield return Case("SubscriptionStartedWithoutDueDate", s => s.SendSubscriptionStartedAsync(
@@ -310,6 +316,22 @@ public class OutboxEmailServiceTests
     }
 
     [Test]
+    public void Organization_context_clear_falls_back_to_the_request_tenant()
+    {
+        Guid tenantOrg = Guid.NewGuid();
+        EmailOrganizationContext withTenant = new(new FixedTenant(tenantOrg));
+        EmailOrganizationContext withoutTenant = new(new FixedTenant(Guid.Empty));
+
+        withTenant.Use(Guid.NewGuid());
+        withTenant.Clear();
+        withoutTenant.Use(Guid.NewGuid());
+        withoutTenant.Clear();
+
+        withTenant.Current.Should().Be(tenantOrg);
+        withoutTenant.Current.Should().BeNull();
+    }
+
+    [Test]
     public void Every_mail_about_a_player_or_lesson_is_marked_as_club_mail()
     {
         // Wie een spelersmail toevoegt, moet ze als clubmail markeren; anders blijft een
@@ -317,7 +339,7 @@ public class OutboxEmailServiceTests
         string[] platformMails =
         [
             "mail:website-waitlist", "mail:website-contact-notification", "mail:trainer-invite",
-            "mail:admin-invite", "mail:student-magic-link", "mail:password-reset",
+            "mail:admin-invite", "mail:student-magic-link", "mail:password-reset", "mail:account-email-change", "mail:account-email-changed",
             "mail:email-verification", "mail:trial-reminder", "mail:subscription-started",
             "mail:subscription-payment-failed", "mail:subscription-invitation",
             "mail:billing-super-admin-notice",

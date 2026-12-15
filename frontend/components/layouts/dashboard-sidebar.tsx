@@ -12,8 +12,8 @@ import { TrialSidebarCard } from "@/components/dashboard/trial-sidebar-card";
 import { ActiveStudentsSidebarCard } from "@/components/dashboard/active-students-sidebar-card";
 import { OnboardingSidebarCard } from "@/components/dashboard/onboarding/onboarding-sidebar-card";
 import { navItems } from "@/lib/nav-items";
-import { switchOrganization } from "@/lib/api/auth";
-import { getAuthUser, setAuthUser, setToken, clearAuth } from "@/lib/auth";
+import { clearAuth } from "@/lib/auth";
+import { switchToOrganization } from "@/lib/organization-switch";
 import { useAuthUser } from "@/lib/hooks/use-auth-user";
 import { getInitials } from "@/lib/utils/initials";
 
@@ -21,6 +21,7 @@ export function DashboardSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const tSwitcher = useTranslations("orgSwitcher");
+  const tAccount = useTranslations("account");
   const user = useAuthUser() ?? null;
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
@@ -43,20 +44,7 @@ export function DashboardSidebar() {
     }
     setIsSwitching(true);
     try {
-      const response = await switchOrganization(organizationId);
-      setToken(response.token);
-      const current = getAuthUser();
-      setAuthUser({
-        userId: response.userId,
-        email: response.email,
-        firstName: response.firstName ?? current?.firstName,
-        lastName: response.lastName ?? current?.lastName,
-        organizationId: response.organizationId,
-        role: response.role,
-        memberships: response.memberships,
-        headTrainerClubIds: response.headTrainerClubIds,
-        emailVerified: response.emailVerified,
-      });
+      await switchToOrganization(organizationId);
       setSwitcherOpen(false);
       router.refresh();
       window.location.reload();
@@ -208,6 +196,9 @@ export function DashboardSidebar() {
       <OnboardingSidebarCard enabled={role === "Admin"} />
 
       {/* Profile */}
+      <Link href="/dashboard/account" className="relative z-10 mx-5 mb-2 text-xs font-medium text-white/80 hover:text-tennis-lime">
+        {tAccount("title")}
+      </Link>
       <div className="relative z-10 mx-2.5 mb-2.5 px-3 py-2.5 bg-black/[.18] rounded-lg flex items-center gap-2.5">
         <div className="w-7 h-7 rounded-full bg-tennis-lime grid place-items-center shrink-0">
           <span className="text-tennis-green font-bold text-[11px]">

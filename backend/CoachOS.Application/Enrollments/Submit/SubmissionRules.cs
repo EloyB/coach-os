@@ -23,6 +23,7 @@ internal static class SubmissionRules
         new FormResponsesRule(),
         new MemberFormResponsesRule(),
         new EnrollmentModeRule(),
+        new PriceOptionRule(),
         new AgeLimitRule(),
         new MinimumAvailableSlotsRule(),
         new MaxGroupSizeRule(),
@@ -80,6 +81,24 @@ internal sealed class EnrollmentModeRule : ISubmissionRule
         if (!submission.IsGroupRequest && !submission.Series.AllowSoloEnrollment)
             return new Error(ErrorCodes.Validation, "Solo inschrijven is niet mogelijk voor deze lessenreeks.");
         return null;
+    }
+}
+
+/// <summary>
+/// Elke gekozen prijsoptie is er een van deze reeks en is publiek, en zodra iemand er een heeft, heeft iedereen er
+/// een: anders is de groepsprijs niet te berekenen.
+/// </summary>
+internal sealed class PriceOptionRule : ISubmissionRule
+{
+    public Error? Check(Submission submission)
+    {
+        var chosen = submission.Participants.Select(p => p.PriceOptionId).ToList();
+        if (chosen.All(id => id is null))
+            return null;
+
+        return chosen.All(id => submission.Series.Prices.Any(p => p.Id == id && p.IsPublic))
+            ? null
+            : new Error(ErrorCodes.Validation, "Geselecteerde prijsoptie is niet geldig voor deze lessenreeks.");
     }
 }
 

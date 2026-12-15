@@ -37,6 +37,11 @@ public class OrganizationSettingsConfiguration : IEntityTypeConfiguration<Organi
             .HasForeignKey<OrganizationSettings>(s => s.OrganizationId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<OrganizationTermsVersion>()
+            .WithMany()
+            .HasForeignKey(s => s.ActiveTermsVersionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(s => s.OrganizationId).IsUnique();
     }
 }

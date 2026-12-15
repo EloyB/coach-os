@@ -24,6 +24,12 @@ public class LessonSeriePrice : BaseEntity
     public int SortOrder { get; set; }
 
     /// <summary>
+    /// False = enkel de beheerder kan de optie toekennen: niet zichtbaar in en niet aanvaard via
+    /// de publieke inschrijving. Een automatische prijskeuze (#412) moet ze dus overslaan.
+    /// </summary>
+    public bool IsPublic { get; set; } = true;
+
+    /// <summary>
     /// Voorbereiding op herbruikbare organisatie-opties: dezelfde key kan later over
     /// meerdere reeksen heen als template gebruikt worden. Null = enkel voor deze reeks.
     /// </summary>

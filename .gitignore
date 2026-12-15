@@ -44,3 +44,7 @@ __pycache__/
 
 # Playwright MCP session artifacts (local only)
 .playwright-mcp/
+
+# Kangentic lokale staat (het gedeelde bord staat in kangentic.json)
+.kangentic/
+kangentic.local.json

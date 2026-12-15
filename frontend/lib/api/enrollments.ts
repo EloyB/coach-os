@@ -1,5 +1,6 @@
 import apiClient from '@/lib/api-client';
 import publicApiClient from '@/lib/public-api-client';
+import type { AcceptedTermsDto, PublicTermsDto } from './organizationTerms';
 import type { LessonDto } from './lessonSeries';
 import type { LessonSeriePriceDto } from './lessonSeriePrices';
 
@@ -25,6 +26,8 @@ export interface PublicLessonSeriesDto {
   allowGroupEnrollment: boolean;
   priceOptions: LessonSeriePriceDto[];
   lessons: LessonDto[];
+  /** Voorwaarden van de club waarmee de speler akkoord moet gaan; null = geen. */
+  terms?: PublicTermsDto | null;
 }
 
 export interface FormFieldDto {
@@ -52,6 +55,7 @@ export interface EnrollmentResponseItem {
 }
 
 export interface LessonSeriesEnrollmentDto {
+  acceptedTerms?: AcceptedTermsDto | null;
   id: string;
   studentName: string;
   studentEmail: string | null;
@@ -100,8 +104,10 @@ export interface UpdateBasicEnrollmentRequest {
   dateOfBirth: string;
   /** Nieuw maximum aantal personen per tijdslot; bij een groep voor alle leden (weglaten = ongemoeid). */
   maxGroupSize?: number;
-  /** Nieuwe prijsoptie (weglaten = ongemoeid). */
+  /** Nieuwe prijsoptie (weglaten = wissen). */
   selectedPriceOptionId?: string | null;
+  /** In een groep: false = enkel deze deelnemer, true = alle leden. */
+  applyPriceToGroup?: boolean;
 }
 
 export interface CreateManualEnrollmentRequest {
@@ -113,7 +119,27 @@ export interface CreateManualEnrollmentRequest {
   responses?: { formFieldId: string; value: string }[];
   /** Maximum aantal personen per tijdslot (1 tot 4); weglaten = 1 (solo). Genegeerd bij een lid van een groep. */
   maxGroupSize?: number;
+  selectedPriceOptionId?: string | null;
 }
+
+/**
+ * Zelfde gate als de backend: de prijsoptie ligt vast zodra een betaling loopt of geslaagd is.
+ * De status telt enkel van de bewerkte inschrijving, een betaling van elk groepslid (de leider betaalt).
+ * Confirmed alleen vergrendelt niet (handmatige inschrijving).
+ */
+export function isPriceOptionLocked(
+  enrollment: Pick<LessonSeriesEnrollmentDto, "status" | "paymentStatus">,
+  groupMembers: Pick<LessonSeriesEnrollmentDto, "paymentStatus">[] = [],
+): boolean {
+  return (
+    enrollment.status === "PendingPayment" ||
+    enrollment.status === "Cancelled" ||
+    [enrollment, ...groupMembers].some(
+      (e) => e.paymentStatus === "Pending" || e.paymentStatus === "Paid",
+    )
+  );
+}
+
 export interface SaveFormFieldRequest {
   id?: string;
   label: string;
@@ -136,6 +162,8 @@ export interface GroupMemberRequest {
   studentPhone?: string;
   /** yyyy-MM-dd — verplicht, bepaalt het tarief (volwassene/jeugd). */
   dateOfBirth: string;
+  /** Weglaten = dezelfde prijsoptie als de leider. */
+  selectedPriceOptionId?: string;
   responses: { formFieldId: string; value: string }[];
 }
 
@@ -152,6 +180,7 @@ export interface SubmitEnrollmentRequest {
   maxGroupSize?: number;
   selectedPriceOptionId?: string;
   groupMembers?: GroupMemberRequest[];
+  acceptedTermsVersionId?: string;
 }
 
 export async function getPublicLessonSeries(id: string): Promise<PublicLessonSeriesDto> {

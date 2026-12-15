@@ -192,6 +192,7 @@ export default function PlanningPage({
         studentPhone: leader.studentPhone,
         dateOfBirth: leader.dateOfBirth ?? "",
         selectedPriceOptionId: optionId,
+        applyPriceToGroup: true,
       }),
     onSuccess: () => {
       toast.success(te("groupPriceSuccess"));

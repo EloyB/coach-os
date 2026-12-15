@@ -15,7 +15,14 @@ public interface ILessonSeriePriceRepository
     Task<IReadOnlyList<LessonSeriePrice>> GetBySeriesPublicAsync(
         Guid lessonSerieId, CancellationToken ct = default);
 
-    /// <summary>Vervangt de volledige matrix van een reeks in één transactie.</summary>
+    /// <summary>Heeft een niet-geannuleerde inschrijving een van deze opties gekozen?</summary>
+    Task<bool> IsAnyInUseAsync(
+        IReadOnlyCollection<Guid> priceOptionIds, Guid organizationId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Maakt de opties van een reeks gelijk aan de lijst: bestaande Id's worden bijgewerkt, onbekende
+    /// toegevoegd en ontbrekende verwijderd. Bewaart niet zelf.
+    /// </summary>
     Task ReplaceForSeriesAsync(
         Guid lessonSerieId, Guid organizationId, IEnumerable<LessonSeriePrice> prices,
         CancellationToken ct = default);

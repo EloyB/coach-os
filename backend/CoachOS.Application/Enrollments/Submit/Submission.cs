@@ -13,6 +13,7 @@ internal sealed record Participant(
     string? StudentEmail,
     string? Phone,
     int MaxGroupSize,
+    Guid? PriceOptionId,
     IReadOnlyList<FormResponseValueDto> Responses);
 
 /// <summary>
@@ -58,6 +59,7 @@ internal sealed class Submission
             EnrollmentEmails.Normalize(request.StudentEmail),
             request.StudentPhone,
             ResolveMaxGroupSize(request),
+            request.SelectedPriceOptionId,
             request.Responses);
 
         List<Participant> members = request.EnrollmentType == "group" && request.GroupMembers is not null
@@ -68,6 +70,7 @@ internal sealed class Submission
                 string.IsNullOrWhiteSpace(member.StudentEmail) ? null : EnrollmentEmails.Normalize(member.StudentEmail),
                 member.StudentPhone,
                 ResolveMaxGroupSize(request),
+                member.SelectedPriceOptionId ?? request.SelectedPriceOptionId,
                 member.Responses ?? [])).ToList()
             : [];
 
@@ -145,8 +148,7 @@ internal sealed class Submission
             EnrollmentGroupId = groupId,
             DateOfBirth = DateOfBirthRules.ParseOrNull(participant.DateOfBirth),
             Category = EnrollmentAgeRules.ResolveCategory(participant.DateOfBirth, youthMaxAge, enrolledOn),
-            // Leden erven de prijsoptie die de leider koos.
-            SelectedPriceOptionId = Request.SelectedPriceOptionId,
+            SelectedPriceOptionId = participant.PriceOptionId,
             FormResponses = participant.Responses
                 .Select(r => new FormResponse { EnrollmentId = id, FormFieldId = r.FormFieldId, Value = r.Value })
                 .ToList(),
@@ -172,6 +174,17 @@ internal sealed class Submission
 internal sealed record EnrollmentRows(Enrollment Leader, EnrollmentGroup? Group, IReadOnlyList<Enrollment> Members)
 {
     public IEnumerable<Enrollment> All => [Leader, .. Members];
+
+    /// <summary>Elke rij draagt het bewijs: de leider aanvaardde voor de hele groep, op het inschrijfmoment.</summary>
+    public void AcceptTerms(Guid? versionId)
+    {
+        if (versionId is null) return;
+        foreach (var enrollment in All)
+        {
+            enrollment.AcceptedTermsVersionId = versionId;
+            enrollment.TermsAcceptedAt = enrollment.EnrolledAt;
+        }
+    }
 
     /// <summary>Tweede helft van de kring groep ↔ leider: pas te zetten als de groep bestaat.</summary>
     public void LinkLeaderToGroup() => Leader.EnrollmentGroupId = Group?.Id;

@@ -610,6 +610,7 @@ function GroupBlockRows({
         studentPhone: leader.studentPhone,
         dateOfBirth: leader.dateOfBirth ?? "",
         selectedPriceOptionId: optionId,
+        applyPriceToGroup: true,
       }),
     onSuccess: () => {
       toast.success(t("groupPriceSuccess"));

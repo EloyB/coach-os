@@ -15,11 +15,16 @@ public class LessonSeriePriceConfiguration : IEntityTypeConfiguration<LessonSeri
             .IsRequired();
 
         builder.Property(p => p.Description)
-            .HasMaxLength(500);
+            .HasMaxLength(2000);
 
         builder.Property(p => p.TotalPrice)
             .HasPrecision(10, 2)
             .IsRequired();
+
+        // Sentinel true: zonder dit zou EF een expliciete false vervangen door de database-default.
+        builder.Property(p => p.IsPublic)
+            .HasDefaultValue(true)
+            .HasSentinel(true);
 
         builder.Property(p => p.ReusableKey)
             .HasMaxLength(120);

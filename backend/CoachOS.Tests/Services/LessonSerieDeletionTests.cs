@@ -6,6 +6,7 @@ using CoachOS.Domain.Entities;
 using CoachOS.Domain.Interfaces;
 using CoachOS.Domain.Models;
 using CoachOS.Infrastructure.Persistence;
+using CoachOS.Infrastructure.Security;
 using CoachOS.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -36,7 +37,7 @@ public class LessonSerieDeletionTests
         Mock.Of<ITennisClubRepository>(), Mock.Of<IUserLookupService>(), Mock.Of<IEmailService>(),
         Mock.Of<IMollieConnectionRepository>(), Mock.Of<IScheduleAssignmentRepository>(),
         Mock.Of<ITimeSlotPreferenceRepository>(), Mock.Of<ILessonInvitationRepository>(),
-        new UnitOfWork(db), TimeProvider.System, new ApplicationMapper(), NullLogger<LessonSerieService>.Instance);
+        new UnitOfWork(db), TimeProvider.System, new ApplicationMapper(), new RichTextSanitizer(), NullLogger<LessonSerieService>.Instance);
 
     [OneTimeSetUp]
     public async Task CreateDatabase()

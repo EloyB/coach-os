@@ -15,7 +15,7 @@ public class LessonSerieConfiguration : IEntityTypeConfiguration<LessonSerie>
             .HasMaxLength(200);
 
         builder.Property(ls => ls.Description)
-            .HasMaxLength(1000);
+            .HasMaxLength(5000);
 
         builder.Property(ls => ls.Price)
             .HasPrecision(10, 2);

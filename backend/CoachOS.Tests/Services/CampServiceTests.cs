@@ -1,3 +1,4 @@
+using CoachOS.Infrastructure.Security;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Camps;
 using CoachOS.Application.Camps.DTOs;
@@ -47,7 +48,7 @@ public class CampServiceTests
             .ReturnsAsync([]);
         _sut = new CampService(_camps.Object, _enrollments.Object, _forms.Object, _clubs.Object,
             _users.Object, _payments.Object,
-            _unitOfWork.Object, _paymentService.Object);
+            _unitOfWork.Object, _paymentService.Object, new RichTextSanitizer());
     }
 
     private CreateCampRequest Request() => new(
@@ -76,6 +77,39 @@ public class CampServiceTests
                 && c.Days.First().TrainerAssignments.Count == 1),
             It.IsAny<CancellationToken>()), Times.Once);
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task CreateAsync_SanitizesCampAndPriceDescriptions()
+    {
+        Happy();
+        var request = Request() with
+        {
+            Description = "<p>ok</p><script>alert(1)</script>",
+            Prices = [new SaveCampPriceRequest(null, "Halve dag", "A & B", 60m)],
+        };
+
+        var result = await _sut.CreateAsync(_orgId, request, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _camps.Verify(r => r.AddAsync(
+            It.Is<Camp>(c => c.Description == "<p>ok</p>" && c.Prices.Single().Description == "<p>A &amp; B</p>"),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task CreateAsync_PriceDescriptionTooLongAfterSanitizing_Fails()
+    {
+        Happy();
+        var request = Request() with
+        {
+            Prices = [new SaveCampPriceRequest(null, "Halve dag", new string('x', 2000), 60m)],
+        };
+
+        var result = await _sut.CreateAsync(_orgId, request, CancellationToken.None);
+
+        result.Errors.Should().ContainSingle(e => e.Code == ErrorCodes.Validation);
+        _camps.Verify(r => r.AddAsync(It.IsAny<Camp>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
