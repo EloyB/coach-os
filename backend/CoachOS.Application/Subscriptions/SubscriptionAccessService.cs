@@ -24,8 +24,11 @@ public class SubscriptionAccessService(
         {
             SubscriptionStatus status = subscription?.Status ?? SubscriptionStatus.Legacy;
 
-            // Locked: proef stopgezet na opzegging; altijd enkel-lezen tot er een plan gekozen is.
-            SubscriptionAccessLevel level = status == SubscriptionStatus.Locked
+            // Locked (proef stopgezet) en een afgelopen opzegging zijn altijd enkel-lezen tot er een
+            // plan gekozen is. EnforceTrialExpiry geldt enkel voor proeven.
+            bool ended = status == SubscriptionStatus.Locked
+                || (status == SubscriptionStatus.Cancelled && !subscription!.IsRunning(timeProvider.GetBrusselsToday()));
+            SubscriptionAccessLevel level = ended
                 ? SubscriptionAccessLevel.ReadOnly
                 : SubscriptionAccessLevel.Full;
 
