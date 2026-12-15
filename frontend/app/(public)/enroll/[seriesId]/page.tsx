@@ -1127,17 +1127,23 @@ export default function EnrollPage() {
                           </span>
                           {t("extra_person")}
                         </div>
-                        {(series.allowSoloEnrollment || groupMembers.length > 1) && (
-                          <button
-                            type="button"
-                            onClick={() => removeGroupMember(i)}
-                            aria-label={`${t("remove_member")} ${i + 1}`}
-                            title={t("remove_member")}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
+                        {(() => {
+                          // Een reeks enkel voor groepen heeft minstens één extra persoon nodig.
+                          const locked = !series.allowSoloEnrollment && groupMembers.length <= 1;
+                          return (
+                            <span title={locked ? t("remove_member_locked") : t("remove_member")}>
+                              <button
+                                type="button"
+                                onClick={() => removeGroupMember(i)}
+                                disabled={locked}
+                                aria-label={`${t("remove_member")} ${i + 1}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:border-gray-100 disabled:text-gray-300 disabled:hover:border-gray-100 disabled:hover:bg-transparent disabled:hover:text-gray-300"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </span>
+                          );
+                        })()}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
