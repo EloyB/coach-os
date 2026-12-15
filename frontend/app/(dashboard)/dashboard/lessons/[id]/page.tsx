@@ -1514,7 +1514,7 @@ function FormBuilderSection({ seriesId }: { seriesId: string }) {
             </div>
           </label>
 
-          <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+          <label className="relative flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={field.isRequired}
