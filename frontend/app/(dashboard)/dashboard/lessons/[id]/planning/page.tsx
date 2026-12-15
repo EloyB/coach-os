@@ -192,6 +192,7 @@ export default function PlanningPage({
         dateOfBirth: leader.dateOfBirth ?? "",
         isOpenToGrouping: leader.isOpenToGrouping,
         selectedPriceOptionId: optionId,
+        applyPriceToGroup: true,
       }),
     onSuccess: () => {
       toast.success(te("groupPriceSuccess"));

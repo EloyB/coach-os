@@ -100,8 +100,10 @@ export interface UpdateBasicEnrollmentRequest {
   studentPhone?: string | null;
   dateOfBirth: string;
   isOpenToGrouping: boolean;
-  /** Nieuwe prijsoptie (weglaten = ongemoeid). */
+  /** Nieuwe prijsoptie (weglaten = wissen). */
   selectedPriceOptionId?: string | null;
+  /** In een groep: false = enkel deze deelnemer, true = alle leden. */
+  applyPriceToGroup?: boolean;
 }
 
 export interface CreateManualEnrollmentRequest {
@@ -154,6 +156,8 @@ export interface GroupMemberRequest {
   studentPhone?: string;
   /** yyyy-MM-dd — verplicht, bepaalt het tarief (volwassene/jeugd). */
   dateOfBirth: string;
+  /** Weglaten = dezelfde prijsoptie als de leider. */
+  selectedPriceOptionId?: string;
   responses: { formFieldId: string; value: string }[];
 }
 

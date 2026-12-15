@@ -581,10 +581,12 @@ public class EnrollmentService(
         enrollment.IsOpenToGrouping = request.IsOpenToGrouping;
         enrollment.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
 
-        // Prijsoptie: enkel behandelen wanneer ze effectief wijzigt.
-        if (request.SelectedPriceOptionId != enrollment.SelectedPriceOptionId)
+        // Prijsoptie: enkel behandelen wanneer ze wijzigt, of bij een expliciete keuze voor de hele groep.
+        var toGroup = enrollment.EnrollmentGroupId is not null && request.ApplyPriceToGroup != false;
+        if (request.SelectedPriceOptionId != enrollment.SelectedPriceOptionId
+            || (toGroup && request.ApplyPriceToGroup == true))
         {
-            // Groep → alle leden; solo → enkel deze inschrijving.
+            // De hele groep telt mee voor de vergrendeling, ook als enkel deze deelnemer wijzigt.
             List<Enrollment> affected = [enrollment];
             if (enrollment.EnrollmentGroupId is not null)
             {
@@ -612,7 +614,17 @@ public class EnrollmentService(
                         "Geselecteerde prijsoptie hoort niet bij deze lessenreeks."));
             }
 
-            foreach (Enrollment member in affected)
+            List<Enrollment> changing = toGroup ? affected : [enrollment];
+
+            // Leden met én zonder optie door elkaar maakt de groepsprijs onberekenbaar (PricingService).
+            List<Guid?> after = affected
+                .Select(m => changing.Any(c => c.Id == m.Id) ? request.SelectedPriceOptionId : m.SelectedPriceOptionId)
+                .ToList();
+            if (after.Any(id => id is null) && after.Any(id => id is not null))
+                return Result<LessonSerieEnrollmentDto>.Fail(new Error(ErrorCodes.Validation,
+                    "Ofwel heeft elk groepslid een prijsoptie, ofwel geen enkel. Kies eerst een optie voor de hele groep."));
+
+            foreach (Enrollment member in changing)
             {
                 member.SelectedPriceOptionId = request.SelectedPriceOptionId;
                 member.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
