@@ -96,6 +96,8 @@ test("kamp annuleren: alle deelnemers krijgen een mail en inschrijven sluit", as
   // ── Publiek: inschrijven gesloten ──────────────────────────────────────
   await gotoPublic(page, `/camp/${campId}`);
   await expect(page.getByText("Dit kamp is geannuleerd")).toBeVisible();
+  await expect(page.getByText(/plekken vrij|Inschrijven kan tot/)).toHaveCount(0);
+  await expect(page.locator("form")).toHaveCount(0);
   await shot(page, "5-publieke-pagina");
 
   // ── Mail naar elke deelnemer ───────────────────────────────────────────

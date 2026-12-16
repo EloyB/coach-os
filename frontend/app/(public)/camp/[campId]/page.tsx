@@ -479,6 +479,12 @@ export default function CampEnrollPage() {
 
         {/* Camp info card */}
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 mb-6">
+          {camp.isCancelled && (
+            <div role="status" className="mb-5 rounded-lg border border-red-100 bg-red-50 px-4 py-3">
+              <h2 className="text-lg font-semibold text-red-700">{t("publicCancelledTitle")}</h2>
+              <p className="text-sm text-red-700 mt-1">{t("publicCancelledDesc")}</p>
+            </div>
+          )}
           {levelKey && (
             <Badge className="bg-tennis-lime/20 text-tennis-green border-0 mb-2 text-xs font-semibold">
               {t(levelKey)}
@@ -510,39 +516,43 @@ export default function CampEnrollPage() {
                   : t("priceFree")}
               </span>
             </div>
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Clock className="w-4 h-4 text-gray-400 shrink-0" />
-              <span>
-                {t("publicDeadlineLabel")}: {formatDeadline(camp.registrationDeadline)}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Users className="w-4 h-4 text-gray-400 shrink-0" />
-              {camp.maxParticipants != null && spotsLeft != null ? (
-                <span>
-                  {t("enrolledOfMax", {
-                    enrolled: camp.participantCount,
-                    max: camp.maxParticipants,
-                  })}
-                  {" — "}
-                  <span
-                    className={
-                      spotsLeft === 0
-                        ? "text-red-600 font-medium"
-                        : spotsLeft <= camp.maxParticipants * 0.2
-                          ? "text-amber-600 font-medium"
-                          : "text-tennis-green font-medium"
-                    }
-                  >
-                    {t("spotsLeft", { count: spotsLeft })}
+            {!camp.isCancelled && (
+              <>
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Clock className="w-4 h-4 text-gray-400 shrink-0" />
+                  <span>
+                    {t("publicDeadlineLabel")}: {formatDeadline(camp.registrationDeadline)}
                   </span>
-                </span>
-              ) : (
-                <span>
-                  {camp.participantCount} {t("enrolledLabel")}
-                </span>
-              )}
-            </div>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Users className="w-4 h-4 text-gray-400 shrink-0" />
+                  {camp.maxParticipants != null && spotsLeft != null ? (
+                    <span>
+                      {t("enrolledOfMax", {
+                        enrolled: camp.participantCount,
+                        max: camp.maxParticipants,
+                      })}
+                      {" — "}
+                      <span
+                        className={
+                          spotsLeft === 0
+                            ? "text-red-600 font-medium"
+                            : spotsLeft <= camp.maxParticipants * 0.2
+                              ? "text-amber-600 font-medium"
+                              : "text-tennis-green font-medium"
+                        }
+                      >
+                        {t("spotsLeft", { count: spotsLeft })}
+                      </span>
+                    </span>
+                  ) : (
+                    <span>
+                      {camp.participantCount} {t("enrolledLabel")}
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Programma — per dag datum + uren */}
@@ -608,13 +618,8 @@ export default function CampEnrollPage() {
         </div>
 
         {/* Enrollment form card */}
+        {!camp.isCancelled && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          {camp.isCancelled ? (
-            <div className="px-6 py-5">
-              <h2 className="text-lg font-semibold text-gray-900">{t("publicCancelledTitle")}</h2>
-              <p className="text-sm text-gray-500 mt-1">{t("publicCancelledDesc")}</p>
-            </div>
-          ) : (
           <form onSubmit={handleSubmit} noValidate>
             {/* Form header */}
             <div className="px-6 py-5 border-b border-gray-100">
@@ -940,7 +945,6 @@ export default function CampEnrollPage() {
                 <EnrollmentLegalNotice />
             </div>
           </form>
-          )}
 
           {/* Share link for admin/trainer */}
           {isAdminOrTrainer && (
@@ -956,6 +960,7 @@ export default function CampEnrollPage() {
             </div>
           )}
         </div>
+        )}
 
         {/* Footer */}
         <div className="text-center mt-8 text-xs text-gray-400">
