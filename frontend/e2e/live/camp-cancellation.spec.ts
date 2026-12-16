@@ -84,6 +84,8 @@ test("kamp annuleren: alle deelnemers krijgen een mail en inschrijven sluit", as
   await expect(page.getByText("Dit kamp is geannuleerd. De deelnemers kregen een annulatiemail.")).toBeVisible();
   await page.getByRole("heading", { name: CAMP_NAME }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "Manueel toevoegen" })).toBeHidden();
+  // De kalender wordt later geschilderd dan de banner (DOM staat er al), dus even wachten voor de screenshot.
+  if (process.env.PR_SCREENSHOTS) await page.waitForTimeout(3000);
   await shot(page, "3-kamp-geannuleerd");
 
   await page.goto("/dashboard/camps");
