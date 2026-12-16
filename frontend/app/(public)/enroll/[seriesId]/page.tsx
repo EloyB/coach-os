@@ -721,7 +721,7 @@ export default function EnrollPage() {
           ? t("pref_available")
           : t("pref_unavailable");
     return (
-      <label className="cursor-pointer">
+      <label className="relative cursor-pointer">
         <input
           type="radio"
           name={`pref_${groupKey}`}
