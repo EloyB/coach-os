@@ -160,6 +160,22 @@ public class SubscriptionAccessServiceTests
         result.Value.CurrentPeriodEnd.Should().Be(Today.AddDays(20));
     }
 
+    [TestCase(-1, "ReadOnly")]
+    [TestCase(0, "Full")]
+    public async Task GetStatusAsync_Cancelled_IsReadOnlyFromTheDayAfterCancelAt(int cancelAtOffset, string expected)
+    {
+        ArrangeSubscription(new Subscription
+        {
+            OrganizationId = OrgId,
+            Status = SubscriptionStatus.Cancelled,
+            CancelAt = Today.AddDays(cancelAtOffset),
+        });
+
+        Result<SubscriptionStatusDto> result = await CreateSut(enforceTrialExpiry: false).GetStatusAsync(OrgId);
+
+        result.Value!.AccessLevel.Should().Be(expected);
+    }
+
     [Test]
     public async Task GetStatusAsync_Active_ReturnsCurrentPeriodEnd()
     {
