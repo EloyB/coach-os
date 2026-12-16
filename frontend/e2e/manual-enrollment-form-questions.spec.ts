@@ -23,7 +23,7 @@ const LEADER: LessonSeriesEnrollmentDto = {
   id: "cccccccc-0000-0000-0000-0000000000c1", studentName: "Leider Peeters", studentEmail: null, studentPhone: "0470000000",
   contactEmail: "leider@example.test", hasOwnEmail: false, status: "Pending", enrolledAt: "2026-11-01T10:00:00Z", notes: null,
   dateOfBirth: "1985-01-01", category: 1, categoryLabel: "Volwassenen", enrollmentGroupId: GROUP_ID, isGroupLeader: true,
-  isOpenToGrouping: false, selectedPriceOptionId: null, paymentMethod: null, paymentStatus: null, paymentAmount: null,
+  maxGroupSize: 1, selectedPriceOptionId: null, paymentMethod: null, paymentStatus: null, paymentAmount: null,
   paidAt: null, molliePaymentId: null, isAwaitingConfirmation: false, formResponses: [],
 };
 

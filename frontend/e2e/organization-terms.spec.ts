@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import type { PublicCampDto, SubmitCampEnrollmentRequest } from "@/lib/api/camps";
 import type { SubmitEnrollmentRequest } from "@/lib/api/enrollments";
 import type { OrganizationTermsDto, PublicTermsDto, SaveOrganizationTermsRequest } from "@/lib/api/organizationTerms";
-import { API_URL, TEST_PUBLIC_SERIES, loginViaStorage, mockAllDashboardApis, mockApi } from "./helpers";
+import { API_URL, TEST_PUBLIC_SERIES, answerNotTogether, loginViaStorage, mockAllDashboardApis, mockApi } from "./helpers";
 
 // Eigen algemene voorwaarden van de club: instellen en verplicht aanvaarden bij inschrijven (#419).
 
@@ -26,7 +26,7 @@ const LINK_TERMS: PublicTermsDto = {
 };
 
 const checkbox = (page: Page) => page.getByRole("checkbox", { name: /Ik ga akkoord met de algemene voorwaarden/ });
-const submit = (page: Page) => page.getByRole("button", { name: "Inschrijven" });
+const submit = (page: Page) => page.getByRole("button", { name: "Inschrijven", exact: true });
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 test.describe("Voorwaarden bij een lessenreeks", () => {
@@ -48,6 +48,7 @@ test.describe("Voorwaarden bij een lessenreeks", () => {
     await page.locator('input[type="email"]').fill("els@example.com");
     await page.locator('input[type="tel"]').fill("0470 12 34 56");
     await page.getByLabel(/geboortedatum/i).first().fill("1985-01-01");
+    await answerNotTogether(page);
     return state;
   }
 
@@ -76,7 +77,7 @@ test.describe("Voorwaarden bij een lessenreeks", () => {
 
   test("bij een groep zegt de tekst dat de leider voor iedereen aanvaardt", async ({ page }) => {
     await arrange(page);
-    await page.getByText("Ik schrijf meerdere personen in").click();
+    await page.getByRole("button", { name: "Nog iemand inschrijven" }).click();
 
     await expect(page.getByText("Ik doe dit ook namens alle groepsleden.")).toBeVisible();
   });
