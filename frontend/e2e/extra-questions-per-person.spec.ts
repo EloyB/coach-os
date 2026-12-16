@@ -36,6 +36,7 @@ const PUBLIC_CAMP: PublicCampDto = {
   participantCount: 0,
   days: [],
   prices: [],
+  isCancelled: false,
 };
 
 /** Het tekstveld van een extra vraag: de input direct onder het label, in de volgorde van de pagina (leider eerst). */

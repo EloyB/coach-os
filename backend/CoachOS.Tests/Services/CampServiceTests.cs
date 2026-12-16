@@ -8,6 +8,7 @@ using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
 using CoachOS.Domain.Models;
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NUnit.Framework;
 
@@ -24,6 +25,7 @@ public class CampServiceTests
     private Mock<IPaymentRepository> _payments = null!;
     private Mock<IPaymentService> _paymentService = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
+    private Mock<IEmailService> _email = null!;
     private CampService _sut = null!;
 
     private readonly Guid _orgId = Guid.NewGuid();
@@ -41,6 +43,7 @@ public class CampServiceTests
         _payments = new Mock<IPaymentRepository>();
         _paymentService = new Mock<IPaymentService>();
         _unitOfWork = new Mock<IUnitOfWork>();
+        _email = new Mock<IEmailService>();
         // Standaard bestaat elk gevraagd kamp (zonder prijsopties); tests overschrijven dit waar nodig.
         _camps.Setup(r => r.GetByIdWithDetailsAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid id, Guid org, CancellationToken _) => new Camp { Id = id, OrganizationId = org });
@@ -48,7 +51,8 @@ public class CampServiceTests
             .ReturnsAsync([]);
         _sut = new CampService(_camps.Object, _enrollments.Object, _forms.Object, _clubs.Object,
             _users.Object, _payments.Object,
-            _unitOfWork.Object, _paymentService.Object, new RichTextSanitizer());
+            _unitOfWork.Object, _paymentService.Object, new RichTextSanitizer(),
+            _email.Object, NullLogger<CampService>.Instance);
     }
 
     private CreateCampRequest Request() => new(
@@ -402,6 +406,74 @@ public class CampServiceTests
         leader.Status.Should().Be(Domain.Enums.EnrollmentStatus.Cancelled);
         member.Status.Should().Be(Domain.Enums.EnrollmentStatus.Cancelled);
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task CancelEnrollmentAsync_MailsTheParticipant()
+    {
+        Guid campId = Guid.NewGuid();
+        CampEnrollment e = new()
+        {
+            Id = Guid.NewGuid(), OrganizationId = _orgId, CampId = campId, ParticipantName = "Sarah",
+            ParticipantEmail = "sarah@x.be", Status = Domain.Enums.EnrollmentStatus.Confirmed,
+        };
+        _enrollments.Setup(r => r.GetByIdAsync(e.Id, _orgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
+
+        await _sut.CancelEnrollmentAsync(campId, e.Id, _orgId);
+
+        _email.Verify(m => m.SendCampCancellationAsync("sarah@x.be", "Sarah", It.IsAny<string>(),
+            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), false, null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task CancelAsync_CancelsCampAndActiveEnrollments_AndMailsEach()
+    {
+        Guid campId = Guid.NewGuid();
+        Camp camp = new() { Id = campId, OrganizationId = _orgId, Name = "Paaskamp" };
+        _camps.Setup(r => r.GetByIdWithDetailsAsync(campId, _orgId, It.IsAny<CancellationToken>())).ReturnsAsync(camp);
+        CampEnrollmentGroup group = BuildGroup(Guid.NewGuid(), campId, _orgId, out CampEnrollment leader, out CampEnrollment member);
+        _enrollments.Setup(r => r.GetActiveByCampAsync(campId, _orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([leader, member]);
+
+        Result result = await _sut.CancelAsync(campId, _orgId, new CancelCampRequest("  Te weinig inschrijvingen "));
+
+        result.IsSuccess.Should().BeTrue();
+        camp.CancelledAt.Should().NotBeNull();
+        camp.CancellationReason.Should().Be("Te weinig inschrijvingen");
+        group.Members.Should().OnlyContain(m => m.Status == Domain.Enums.EnrollmentStatus.Cancelled);
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _email.Verify(m => m.SendCampCancellationAsync(It.IsAny<string>(), It.IsAny<string>(), "Paaskamp",
+            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), true, "Te weinig inschrijvingen",
+            It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Test]
+    public async Task CancelAsync_AlreadyCancelled_ReturnsValidation()
+    {
+        Guid campId = Guid.NewGuid();
+        _camps.Setup(r => r.GetByIdWithDetailsAsync(campId, _orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Camp { Id = campId, OrganizationId = _orgId, CancelledAt = DateTime.UtcNow });
+
+        Result result = await _sut.CancelAsync(campId, _orgId, new CancelCampRequest(null));
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors[0].Code.Should().Be(ErrorCodes.Validation);
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task CancelAsync_MailFailure_StillSucceeds()
+    {
+        Guid campId = Guid.NewGuid();
+        CampEnrollment e = new() { Id = Guid.NewGuid(), OrganizationId = _orgId, CampId = campId };
+        _enrollments.Setup(r => r.GetActiveByCampAsync(campId, _orgId, It.IsAny<CancellationToken>())).ReturnsAsync([e]);
+        _email.Setup(m => m.SendCampCancellationAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("db down"));
+
+        Result result = await _sut.CancelAsync(campId, _orgId, new CancelCampRequest(null));
+
+        result.IsSuccess.Should().BeTrue();
     }
 
     [Test]

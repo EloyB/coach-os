@@ -501,6 +501,33 @@ public class EmailService(
             $"Inschrijving bevestigd: {campName}", html, ct, clubReply: true);
     }
 
+    public async Task SendCampCancellationAsync(
+        string participantEmail, string participantName, string campName,
+        DateOnly startDate, DateOnly endDate, bool campCancelled, string? reason,
+        CancellationToken ct = default)
+    {
+        string camp = $"<strong style=\"color:#111827\">{WebUtility.HtmlEncode(campName)}</strong>";
+        string message = campCancelled
+            ? $"helaas gaat {camp} niet door. Het kamp is geannuleerd en je inschrijving vervalt."
+            : $"Je inschrijving voor {camp} is geannuleerd.";
+        string reasonBlock = string.IsNullOrWhiteSpace(reason)
+            ? string.Empty
+            : $"<em>Reden: {WebUtility.HtmlEncode(reason)}</em>";
+
+        string html = renderer.Render("camp-cancellation", new Dictionary<string, string>
+        {
+            ["participantName"] = participantName,
+            ["campName"] = campName,
+            ["heading"] = campCancelled ? "Het kamp gaat niet door" : "Je inschrijving is geannuleerd",
+            ["raw:message"] = message,
+            ["raw:reasonBlock"] = reasonBlock,
+            ["period"] = $"{startDate:dd/MM/yyyy} tot {endDate:dd/MM/yyyy}",
+            ["year"] = DateTime.UtcNow.Year.ToString(),
+        });
+        string subject = campCancelled ? $"Kamp geannuleerd: {campName}" : $"Inschrijving geannuleerd: {campName}";
+        await SendAsync(participantEmail, participantName, subject, html, ct);
+    }
+
     public async Task SendEmailVerificationAsync(
         string toEmail, string firstName, string code, CancellationToken ct = default)
     {

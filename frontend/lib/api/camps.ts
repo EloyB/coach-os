@@ -46,6 +46,7 @@ export interface CampDto {
   participantCount: number;
   dayCount: number;
   isActive: boolean;
+  isCancelled: boolean;
 }
 
 export interface CampDetailDto {
@@ -64,6 +65,8 @@ export interface CampDetailDto {
   isActive: boolean;
   days: CampDayDto[];
   prices: CampPriceDto[];
+  isCancelled: boolean;
+  cancellationReason: string | null;
 }
 
 export interface PublicCampDto {
@@ -81,6 +84,7 @@ export interface PublicCampDto {
   participantCount: number;
   days: CampDayDto[];
   prices: CampPriceDto[];
+  isCancelled: boolean;
 }
 
 export interface CreateCampDayTrainerRequest {
@@ -211,6 +215,10 @@ export async function updateCamp(id: string, request: UpdateCampRequest): Promis
 }
 export async function deleteCamp(id: string): Promise<void> {
   await apiClient.delete(`/camps/${id}`);
+}
+/** Annuleert het hele kamp; alle deelnemers krijgen een annulatiemail. */
+export async function cancelCamp(id: string, reason: string | null): Promise<void> {
+  await apiClient.post(`/camps/${id}/cancel`, { reason });
 }
 export async function getCampForm(campId: string): Promise<CampEnrollmentFormDto | null> {
   const { data } = await publicApiClient.get<CampEnrollmentFormDto | null>(`/public/camps/${campId}/form`);

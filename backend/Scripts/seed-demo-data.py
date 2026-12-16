@@ -774,6 +774,38 @@ def create_camps(api: ApiClient, club_ids: list[str], trainer_id: str,
             "enrollmentType": "solo",
         })
 
+    # ── Geannuleerd kamp: één inschrijving, daarna het hele kamp annuleren ────
+    cancel_start = today + timedelta(days=49)
+    cancel_body = {**free_body,
+                   "name": "Herfstkamp (geannuleerd)",
+                   "description": "Gaat niet door: te weinig inschrijvingen.",
+                   "startDate": iso_date(cancel_start),
+                   "endDate": iso_date(cancel_start + timedelta(days=1)),
+                   "days": [
+                       {"date": iso_date(cancel_start), "startTime": "09:00", "endTime": "12:00",
+                        "trainers": []},
+                       {"date": iso_date(cancel_start + timedelta(days=1)), "startTime": "09:00",
+                        "endTime": "12:00", "trainers": []},
+                   ]}
+    cancel_id = strip_quotes(api.post("/camps", cancel_body))
+    if cancel_id:
+        camp_ids.append(cancel_id)
+        enroll(cancel_id, "Geannuleerd kamp - Lars (solo)", {
+            "participantName": "Lars Wouters",
+            "participantEmail": "lars.wouters@example.com",
+            "participantPhone": "+32470555666",
+            "dateOfBirth": "2012-06-30",
+            "responses": [],
+            "enrollmentType": "solo",
+        })
+        api.post(f"/camps/{cancel_id}/cancel", {"reason": "Te weinig inschrijvingen."})
+        if api.last_status == 204:
+            print(f"   Cancelled camp: {cancel_body['name']}")
+        else:
+            print("   WARNING: camp cancel failed (see stderr).", file=sys.stderr)
+    else:
+        print("   WARNING: cancelled-camp creation failed (see stderr).", file=sys.stderr)
+
     return camp_ids
 
 

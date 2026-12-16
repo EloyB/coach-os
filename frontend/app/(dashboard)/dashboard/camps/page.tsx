@@ -58,7 +58,11 @@ function CampRow({ camp }: { camp: CampDto }) {
   const t = useTranslations("camps");
   const hasCapacity = camp.maxParticipants != null && camp.maxParticipants > 0;
 
-  const status = camp.isActive ? (
+  const status = camp.isCancelled ? (
+    <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-red-50 text-red-600 font-semibold whitespace-nowrap">
+      ✕ {t("statusCancelled")}
+    </span>
+  ) : camp.isActive ? (
     <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-tennis-green/10 text-tennis-green font-semibold whitespace-nowrap">
       ● {t("statusActive")}
     </span>
@@ -122,8 +126,10 @@ export default function CampsPage() {
     queryFn: getCamps,
   });
 
-  const activeCount = camps?.filter((c) => c.isActive).length ?? 0;
-  const draftCount = camps ? camps.length - activeCount : 0;
+  const activeCount =
+    camps?.filter((c) => c.isActive && !c.isCancelled).length ?? 0;
+  const draftCount =
+    camps?.filter((c) => !c.isActive && !c.isCancelled).length ?? 0;
 
   return (
     <>
