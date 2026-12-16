@@ -51,6 +51,7 @@ public class MjmlTemplateRenderTests
     [TestCase("standalone-lesson-invitation")]
     [TestCase("camp-enrollment-payment")]
     [TestCase("camp-enrollment-confirmed")]
+    [TestCase("camp-cancellation")]
     public void PlayerTemplate_TakesContactTextFromTokens(string templateName)
     {
         string html = _renderer.Render(templateName, new Dictionary<string, string>());

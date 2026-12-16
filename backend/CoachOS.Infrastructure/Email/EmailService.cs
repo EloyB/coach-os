@@ -514,7 +514,7 @@ public class EmailService(
             ? string.Empty
             : $"<em>Reden: {WebUtility.HtmlEncode(reason)}</em>";
 
-        string html = renderer.Render("camp-cancellation", new Dictionary<string, string>
+        string html = renderer.Render("camp-cancellation", WithClubContact(new Dictionary<string, string>
         {
             ["participantName"] = participantName,
             ["campName"] = campName,
@@ -523,9 +523,9 @@ public class EmailService(
             ["raw:reasonBlock"] = reasonBlock,
             ["period"] = $"{startDate:dd/MM/yyyy} tot {endDate:dd/MM/yyyy}",
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Vragen? Neem contact op met je club."));
         string subject = campCancelled ? $"Kamp geannuleerd: {campName}" : $"Inschrijving geannuleerd: {campName}";
-        await SendAsync(participantEmail, participantName, subject, html, ct);
+        await SendAsync(participantEmail, participantName, subject, html, ct, clubReply: true);
     }
 
     public async Task SendEmailVerificationAsync(
