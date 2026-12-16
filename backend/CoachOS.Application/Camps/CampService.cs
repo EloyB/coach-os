@@ -10,6 +10,7 @@ using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
 using CoachOS.Domain.Models;
+using Microsoft.Extensions.Logging;
 
 namespace CoachOS.Application.Camps;
 
@@ -22,7 +23,9 @@ public class CampService(
     IPaymentRepository payments,
     IUnitOfWork unitOfWork,
     IPaymentService paymentService,
-    IRichTextSanitizer sanitizer) : ICampService
+    IRichTextSanitizer sanitizer,
+    IEmailService emailService,
+    ILogger<CampService> logger) : ICampService
 {
     private const string DateFormat = "yyyy-MM-dd";
 
@@ -34,7 +37,8 @@ public class CampService(
             c.Id, c.Name, c.TennisClubId, c.TennisClub?.Name ?? string.Empty,
             c.Level.HasValue ? (int)c.Level.Value : null, c.Price,
             c.StartDate.ToString(DateFormat), c.EndDate.ToString(DateFormat),
-            c.MaxParticipants, counts.GetValueOrDefault(c.Id, 0), c.Days.Count, c.IsActive)).ToList();
+            c.MaxParticipants, counts.GetValueOrDefault(c.Id, 0), c.Days.Count, c.IsActive,
+            c.CancelledAt is not null)).ToList();
         return Result<List<CampDto>>.Ok(dtos);
     }
 
@@ -52,7 +56,8 @@ public class CampService(
             camp.Level.HasValue ? (int)camp.Level.Value : null, camp.Price,
             camp.StartDate.ToString(DateFormat), camp.EndDate.ToString(DateFormat),
             DateTime.SpecifyKind(camp.RegistrationDeadline, DateTimeKind.Utc),
-            camp.MaxParticipants, participants, camp.IsActive, days, MapPrices(camp)));
+            camp.MaxParticipants, participants, camp.IsActive, days, MapPrices(camp),
+            camp.CancelledAt is not null, camp.CancellationReason));
     }
 
     public async Task<Result<Guid>> CreateAsync(Guid organizationId, CreateCampRequest request, CancellationToken ct = default)
@@ -279,6 +284,46 @@ public class CampService(
         }
 
         await unitOfWork.SaveChangesAsync(ct);
+        await NotifyCancelledAsync(camp, [enrollment], campCancelled: false, ct);
+        return Result.Ok();
+    }
+
+    public async Task<Result> CancelAsync(
+        Guid id, Guid organizationId, CancelCampRequest request, CancellationToken ct = default)
+    {
+        // Serializable, met de reads binnen de transactie: van twee gelijktijdige annuleringen
+        // faalt de tweede op het kamp-record, zodat niemand de annulatiemail dubbel krijgt.
+        await unitOfWork.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        Camp? camp;
+        List<CampEnrollment> active;
+        try
+        {
+            camp = await camps.GetByIdWithDetailsAsync(id, organizationId, ct);
+            if (camp is null || camp.CancelledAt is not null)
+            {
+                await unitOfWork.RollbackTransactionAsync(ct);
+                return Result.Fail(camp is null
+                    ? new Error(ErrorCodes.NotFound, "Kamp niet gevonden.")
+                    : CampErrors.Cancelled);
+            }
+
+            camp.CancelledAt = DateTime.UtcNow;
+            camp.CancellationReason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
+
+            active = await enrollments.GetActiveByCampAsync(id, organizationId, ct);
+            foreach (CampEnrollment enrollment in active)
+                enrollment.Status = EnrollmentStatus.Cancelled;
+
+            await unitOfWork.SaveChangesAsync(ct);
+            await unitOfWork.CommitTransactionAsync(ct);
+        }
+        catch
+        {
+            await unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
+
+        await NotifyCancelledAsync(camp, active, campCancelled: true, ct);
         return Result.Ok();
     }
 
@@ -364,6 +409,8 @@ public class CampService(
         Camp? camp = await camps.GetByIdWithDetailsAsync(campId, organizationId, ct);
         if (camp is null)
             return Result<Guid>.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
+        if (camp.CancelledAt is not null)
+            return Result<Guid>.Fail(CampErrors.Cancelled);
 
         CampEnrollmentGroup? group = await enrollments.GetGroupWithMembersAsync(groupId, organizationId, ct);
         if (group is null || group.CampId != campId)
@@ -464,8 +511,8 @@ public class CampService(
     public async Task<Result> CancelGroupAsync(
         Guid campId, Guid groupId, Guid organizationId, CancellationToken ct = default)
     {
-        bool exists = await camps.ExistsAsync(campId, organizationId, ct);
-        if (!exists) return Result.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
+        Camp? camp = await camps.GetByIdWithDetailsAsync(campId, organizationId, ct);
+        if (camp is null) return Result.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
 
         CampEnrollmentGroup? group = await enrollments.GetGroupWithMembersAsync(groupId, organizationId, ct);
         if (group is null || group.CampId != campId)
@@ -482,10 +529,33 @@ public class CampService(
 
         // Eén SaveChanges = één impliciete transactie: alles-of-niets.
         await unitOfWork.SaveChangesAsync(ct);
+        await NotifyCancelledAsync(camp, active, campCancelled: false, ct);
         return Result.Ok();
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Annulatiemail per deelnemer, na de commit. De outbox verstuurt hem met nieuwe pogingen;
+    /// een mislukte inplanning mag de (al opgeslagen) annulering niet doen falen.
+    /// </summary>
+    private async Task NotifyCancelledAsync(
+        Camp camp, IEnumerable<CampEnrollment> cancelled, bool campCancelled, CancellationToken ct)
+    {
+        foreach (CampEnrollment e in cancelled)
+        {
+            try
+            {
+                await emailService.SendCampCancellationAsync(
+                    e.ParticipantEmail, e.ParticipantName, camp.Name, camp.StartDate, camp.EndDate,
+                    campCancelled, camp.CancellationReason, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Annulatiemail inplannen mislukt voor kampinschrijving {Id}", e.Id);
+            }
+        }
+    }
 
     /// <summary>
     /// Zet het bedrag van een openstaande cash-betaling van de groepsleider op

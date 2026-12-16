@@ -24,12 +24,14 @@ const PUBLIC_CAMP: PublicCampDto = {
   participantCount: 0,
   days: [],
   prices: [],
+  isCancelled: false,
 };
 
 const CAMP_DETAIL: CampDetailDto = {
   ...PUBLIC_CAMP,
   tennisClubId: "33333333-3333-3333-3333-333333333333",
   isActive: true,
+  cancellationReason: null,
 };
 
 function buildEnrollment(overrides: Partial<CampEnrollmentDto>): CampEnrollmentDto {

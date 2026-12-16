@@ -1172,12 +1172,20 @@ function EnrollmentsTable({
 
 // ─── Sectie (fetch + kop + tabel) ────────────────────────────────────────────
 
-export function CampEnrollmentsSection({ campId }: { campId: string }) {
+export function CampEnrollmentsSection({
+  campId,
+  cancelled = false,
+}: {
+  campId: string;
+  cancelled?: boolean;
+}) {
   const t = useTranslations("campEnrollmentsTable");
   const [copied, setCopied] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const canManage = useCanManage();
+  // Een geannuleerd kamp neemt geen inschrijvingen meer aan (de backend weigert ze ook).
+  const canAdd = canManage && !cancelled;
 
   const { data: enrollments = [], isLoading } = useQuery({
     queryKey: ["campEnrollments", campId],
@@ -1212,7 +1220,7 @@ export function CampEnrollmentsSection({ campId }: { campId: string }) {
         </div>
         <div className="flex items-center gap-2">
           {/* Desktop: knoppen inline */}
-          {canManage && (
+          {canAdd && (
             <button
               type="button"
               onClick={() => setManualOpen(true)}
@@ -1251,7 +1259,7 @@ export function CampEnrollmentsSection({ campId }: { campId: string }) {
               </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-52 p-1 text-sm">
-              {canManage && (
+              {canAdd && (
                 <button
                   type="button"
                   onClick={() => {

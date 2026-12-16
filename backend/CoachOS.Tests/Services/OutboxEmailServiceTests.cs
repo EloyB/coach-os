@@ -98,6 +98,8 @@ public class OutboxEmailServiceTests
             "cp@x.be", "Cleo", "Paaskamp", D1, D2, "https://x/checkout/c1"));
         yield return Case("CampEnrollmentConfirmed", s => s.SendCampEnrollmentConfirmedAsync(
             "cc@x.be", "Cleo", "Paaskamp", D1, D2));
+        yield return Case("CampCancellation", s => s.SendCampCancellationAsync(
+            "cx@x.be", "Cleo", "Paaskamp", D1, D2, true, "Te weinig inschrijvingen"));
         yield return Case("EmailVerification", s => s.SendEmailVerificationAsync("ev@x.be", "Eva", "482913"));
         yield return Case("TrialReminder", s => s.SendTrialReminderAsync(
             "tr2@x.be", "TC Ace", 3, D2, "https://app.x"));

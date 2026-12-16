@@ -50,7 +50,8 @@ public class CampEnrollmentService(
             camp.MaxParticipants, participants, days,
             camp.Prices.OrderBy(p => p.SortOrder)
                 .Select(p => new CampPriceDto(p.Id, p.Label, p.Description, p.Amount)).ToList(),
-            PublicTermsDto.From(await termsRepo.GetActiveAsync(camp.OrganizationId, ct))));
+            PublicTermsDto.From(await termsRepo.GetActiveAsync(camp.OrganizationId, ct)),
+            camp.CancelledAt is not null));
     }
 
     public async Task<Result<CampEnrollmentFormDto?>> GetPublicFormAsync(Guid campId, CancellationToken ct = default)
@@ -78,6 +79,9 @@ public class CampEnrollmentService(
 
         // Publiek formulier zonder tenant: de bevestigingsmail hoort bij de club van het kamp.
         mailOrganization.Use(camp.OrganizationId);
+
+        if (camp.CancelledAt is not null)
+            return Result<SubmitCampEnrollmentResultDto>.Fail(CampErrors.Cancelled);
 
         if (DateTime.UtcNow > camp.RegistrationDeadline)
             return Result<SubmitCampEnrollmentResultDto>.Fail(new Error(ErrorCodes.Validation, "De inschrijvingsdeadline is verstreken."));
@@ -275,6 +279,8 @@ public class CampEnrollmentService(
         Camp? camp = await camps.GetByIdPublicAsync(campId, ct);
         if (camp is null || camp.OrganizationId != organizationId)
             return Result<Guid>.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
+        if (camp.CancelledAt is not null)
+            return Result<Guid>.Fail(CampErrors.Cancelled);
 
         CampEnrollmentForm? form = await forms.GetByCampIdReadOnlyAsync(campId, ct);
         // Altijd valideren, ook zonder formulier: dan is de veldenset leeg en wordt elk antwoord
@@ -403,6 +409,10 @@ public class CampEnrollmentService(
 
         if (enrollment.Status == EnrollmentStatus.Confirmed)
             return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Conflict, "Al bevestigd."));
+
+        // Geannuleerde inschrijving (los of via kamp annuleren): niet meer laten betalen.
+        if (enrollment.Status == EnrollmentStatus.Cancelled)
+            return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Conflict, "Deze inschrijving is geannuleerd."));
 
         // Voorkom dubbele betalingen: als er al een lopende (Pending) of geslaagde
         // (Paid) betaling bestaat, weiger een nieuwe keuze. Failed mag opnieuw.
