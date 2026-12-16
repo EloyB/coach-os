@@ -291,21 +291,38 @@ public class CampService(
     public async Task<Result> CancelAsync(
         Guid id, Guid organizationId, CancelCampRequest request, CancellationToken ct = default)
     {
-        Camp? camp = await camps.GetByIdWithDetailsAsync(id, organizationId, ct);
-        if (camp is null) return Result.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
-        if (camp.CancelledAt is not null)
-            return Result.Fail(CampErrors.Cancelled);
+        // Serializable, met de reads binnen de transactie: van twee gelijktijdige annuleringen
+        // faalt de tweede op het kamp-record, zodat niemand de annulatiemail dubbel krijgt.
+        await unitOfWork.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        Camp? camp;
+        List<CampEnrollment> active;
+        try
+        {
+            camp = await camps.GetByIdWithDetailsAsync(id, organizationId, ct);
+            if (camp is null || camp.CancelledAt is not null)
+            {
+                await unitOfWork.RollbackTransactionAsync(ct);
+                return Result.Fail(camp is null
+                    ? new Error(ErrorCodes.NotFound, "Kamp niet gevonden.")
+                    : CampErrors.Cancelled);
+            }
 
-        string? reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
-        camp.CancelledAt = DateTime.UtcNow;
-        camp.CancellationReason = reason;
+            camp.CancelledAt = DateTime.UtcNow;
+            camp.CancellationReason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
 
-        List<CampEnrollment> active = await enrollments.GetActiveByCampAsync(id, organizationId, ct);
-        foreach (CampEnrollment enrollment in active)
-            enrollment.Status = EnrollmentStatus.Cancelled;
+            active = await enrollments.GetActiveByCampAsync(id, organizationId, ct);
+            foreach (CampEnrollment enrollment in active)
+                enrollment.Status = EnrollmentStatus.Cancelled;
 
-        // Eén SaveChanges = één impliciete transactie: kamp en inschrijvingen samen of niet.
-        await unitOfWork.SaveChangesAsync(ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            await unitOfWork.CommitTransactionAsync(ct);
+        }
+        catch
+        {
+            await unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
+
         await NotifyCancelledAsync(camp, active, campCancelled: true, ct);
         return Result.Ok();
     }

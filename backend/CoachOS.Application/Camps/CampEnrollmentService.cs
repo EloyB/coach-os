@@ -410,6 +410,10 @@ public class CampEnrollmentService(
         if (enrollment.Status == EnrollmentStatus.Confirmed)
             return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Conflict, "Al bevestigd."));
 
+        // Geannuleerde inschrijving (los of via kamp annuleren): niet meer laten betalen.
+        if (enrollment.Status == EnrollmentStatus.Cancelled)
+            return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Conflict, "Deze inschrijving is geannuleerd."));
+
         // Voorkom dubbele betalingen: als er al een lopende (Pending) of geslaagde
         // (Paid) betaling bestaat, weiger een nieuwe keuze. Failed mag opnieuw.
         Payment? existing = await payments.GetLatestByCampEnrollmentIdAsync(campEnrollmentId, ct);

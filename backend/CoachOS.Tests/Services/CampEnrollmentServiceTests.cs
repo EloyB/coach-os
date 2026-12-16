@@ -203,6 +203,23 @@ public class CampEnrollmentServiceTests
     }
 
     [Test]
+    public async Task ChoosePayment_CancelledEnrollment_FailsWithoutCreatingPayment()
+    {
+        Guid enrollmentId = Guid.NewGuid();
+        CampEnrollment enrollment = BuildPendingEnrollment(enrollmentId);
+        enrollment.Status = EnrollmentStatus.Cancelled;
+        _enrollments.Setup(r => r.GetByIdWithGroupAsync(enrollmentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(enrollment);
+
+        Result<ChooseCampPaymentResultDto> result = await _sut.ChoosePaymentAsync(
+            enrollmentId, (int)PaymentMethod.Online, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        _payments.Verify(p => p.CreatePaymentForCampEnrollmentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _payments.Verify(p => p.RecordCampCashPaymentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
     public async Task ChoosePayment_Online_CreatesMolliePaymentAndReturnsCheckoutUrl()
     {
         Guid enrollmentId = Guid.NewGuid();
