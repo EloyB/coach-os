@@ -35,7 +35,7 @@
 
         <mj-text mj-class="fine" padding-top="24px">
           Heb je al betaald? Dan neemt je club contact met je op over de terugbetaling.
-          Vragen? Neem contact op met je club.
+          {{contactLine}}
         </mj-text>
       </mj-column>
     </mj-section>
@@ -43,8 +43,7 @@
     <mj-section css-class="cos-info" background-color="#FAFAF8" padding="24px 40px">
       <mj-column>
         <mj-text mj-class="fine" align="center">
-          Verstuurd door CoachOS. Vragen?
-          <a href="mailto:info@coach-os.be" style="color:#2D5016;text-decoration:none;font-weight:600">info@coach-os.be</a>
+          Verstuurd door CoachOS{{footerContact}}
         </mj-text>
         <mj-text font-size="11px" color="#d1d5db" align="center" padding-top="8px">
           © {{year}} CoachOS

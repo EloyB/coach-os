@@ -1,4 +1,5 @@
 using CoachOS.Application.Abstractions;
+using System.Net.Mail;
 using System.Text.Json;
 using CoachOS.Domain.Entities;
 using CoachOS.Infrastructure.Persistence;
@@ -62,6 +63,7 @@ public sealed class EmailOutboxWorker(
 
         try
         {
+            smtp.ClubReplyTo = await LoadClubReplyToAsync(db, message.OrganizationId, ct);
             await DispatchAsync(message.Type, message.Payload, smtp, ct);
             MarkDelivered(message, DateTime.UtcNow);
         }
@@ -83,6 +85,28 @@ public sealed class EmailOutboxWorker(
 
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// Het adres waarop spelers en ouders kunnen antwoorden. Null zonder organisatie of bij een
+    /// ongeldig adres: de mail vertrekt dan zonder Reply-To.
+    /// </summary>
+    internal static async Task<string?> LoadClubReplyToAsync(
+        ApplicationDbContext db, Guid? organizationId, CancellationToken ct)
+    {
+        if (organizationId is null)
+            return null;
+
+        var email = await db.Organizations
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(o => o.Id == organizationId)
+            .Select(o => o.Email)
+            .FirstOrDefaultAsync(ct);
+
+        // Enkel een kaal adres: TryCreate aanvaardt ook weergavenamen en tekst met regeleinden.
+        var trimmed = email?.Trim();
+        return MailAddress.TryCreate(trimmed, out var address) && address.Address == trimmed ? trimmed : null;
     }
 
     private static async Task<EmailOutboxMessage?> ClaimNextAsync(
