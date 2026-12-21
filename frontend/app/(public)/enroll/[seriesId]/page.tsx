@@ -77,6 +77,9 @@ function emptyMember(): GroupMember {
   return { name: "", email: "", dateOfBirth: "", hasOwnEmail: false, priceOptionId: "", fieldValues: {} };
 }
 
+/** De stappen van het inschrijfformulier. Welke stappen er zijn, hangt af van de reeks (zie `steps`). */
+type StepId = "you" | "people" | "together" | "availability";
+
 type MemberErrors = {
   name?: string;
   email?: string;
@@ -227,6 +230,9 @@ export default function EnrollPage() {
   const enrollmentType: "solo" | "group" = groupMembers.length > 0 ? "group" : "solo";
   const [selectedPriceOptionId, setSelectedPriceOptionId] = useState<string>("");
   const [memberErrors, setMemberErrors] = useState<Record<number, MemberErrors>>({});
+  // De stap waarin de speler zit. Alle ingevulde gegevens blijven hier bewaard, ook als een stap even niet getoond wordt.
+  const [step, setStep] = useState<StepId>("you");
+  const [priceError, setPriceError] = useState(false);
 
   const user = getAuthUser();
   const isAdminOrTrainer = user?.role === "Admin" || user?.role === "Trainer";
@@ -292,6 +298,8 @@ export default function EnrollPage() {
   async function resetForm() {
     setSubmitted(false);
     setSubmitError(null);
+    setStep("you");
+    setPriceError(false);
     setAcceptedTermsId(null);
     setShowTermsError(false);
     setFirstName("");
@@ -432,10 +440,13 @@ export default function EnrollPage() {
 
   // ─── Validation ─────────────────────────────────────────────────────────
 
-  function validate(): boolean {
-    const termsMissing = !!series?.terms && acceptedTermsId !== series.terms.versionId;
-    setShowTermsError(termsMissing);
+  /** Houdt enkel de foutmeldingen van de gegeven velden over, zodat een stap de fouten van andere stappen niet wist. */
+  function keepErrorsOf(prev: Record<string, string>, ids: Set<string>) {
+    return Object.fromEntries(Object.entries(prev).filter(([id]) => ids.has(id)));
+  }
 
+  /** Stap 1: de gegevens van de leider, de vragen per speler en de gekozen prijsoptie. */
+  function checkYou(): boolean {
     const errors: typeof baseErrors = {};
     if (!firstName.trim()) errors.firstName = "Voornaam is verplicht";
     if (!lastName.trim()) errors.lastName = "Achternaam is verplicht";
@@ -454,15 +465,24 @@ export default function EnrollPage() {
     setBaseErrors(errors);
 
     const fErrors: Record<string, string> = {};
-    if (form) {
-      for (const field of form.fields) {
-        if (field.isRequired && !fieldValues[field.id]?.trim()) {
-          fErrors[field.id] = `${field.label} is verplicht`;
-        }
+    for (const field of perParticipantFields) {
+      if (field.isRequired && !fieldValues[field.id]?.trim()) {
+        fErrors[field.id] = `${field.label} is verplicht`;
       }
     }
-    setFieldErrors(fErrors);
+    setFieldErrors((prev) => ({
+      ...keepErrorsOf(prev, new Set(generalFields.map((f) => f.id))),
+      ...fErrors,
+    }));
 
+    const priceMissing = priceOptions().length > 0 && !selectedPriceOptionId;
+    setPriceError(priceMissing);
+
+    return !priceMissing && Object.keys(errors).length === 0 && Object.keys(fErrors).length === 0;
+  }
+
+  /** Stap 2: de extra personen. */
+  function checkPeople(): boolean {
     const mErrors: Record<number, MemberErrors> = {};
     if (enrollmentType === "group") {
       groupMembers.forEach((m, i) => {
@@ -483,7 +503,7 @@ export default function EnrollPage() {
         }
         // Elk groepslid beantwoordt dezelfde verplichte vragen als de leider.
         const memberFieldErrors: Record<string, string> = {};
-        for (const field of (form?.fields ?? []).filter((f) => f.scope !== 1)) {
+        for (const field of perParticipantFields) {
           if (field.isRequired && !m.fieldValues[field.id]?.trim()) {
             memberFieldErrors[field.id] = `${field.label} is verplicht`;
           }
@@ -496,9 +516,7 @@ export default function EnrollPage() {
       // server-lookup, dus zonder te lekken wie al ingeschreven is.
       const people = [
         `${firstName.trim().toLowerCase()} ${lastName.trim().toLowerCase()}|${dateOfBirth}`,
-        ...groupMembers.map(
-          (m) => `${m.name.trim().toLowerCase()}|${m.dateOfBirth}`
-        ),
+        ...groupMembers.map((m) => `${m.name.trim().toLowerCase()}|${m.dateOfBirth}`),
       ];
       groupMembers.forEach((m, i) => {
         if (!m.name.trim() || !m.dateOfBirth) return;
@@ -509,64 +527,89 @@ export default function EnrollPage() {
       });
     }
     setMemberErrors(mErrors);
+    return Object.keys(mErrors).length === 0;
+  }
 
-    // Verplichte vraag over de lesgrootte (enkel als er iets te kiezen valt).
+  /** Stap 3: de keuze van het maximum (verplicht, enkel als er iets te kiezen valt) en de algemene vragen. */
+  function checkTogether(): boolean {
     const togetherMissing = maxGroupSizeLimit > ownGroupSize && !togetherAnswered;
     setTogetherError(togetherMissing);
-    // De vraag staat midden in het formulier, de verzendknop onderaan: scroll er naartoe als het de enige fout is.
-    if (
-      togetherMissing &&
-      Object.keys(errors).length === 0 &&
-      Object.keys(fErrors).length === 0 &&
-      Object.keys(mErrors).length === 0
-    ) {
-      requestAnimationFrame(() =>
-        document.getElementById("together-question")?.scrollIntoView({ behavior: "smooth", block: "center" })
-      );
-    }
 
+    const gErrors: Record<string, string> = {};
+    for (const field of generalFields) {
+      if (field.isRequired && !fieldValues[field.id]?.trim()) {
+        gErrors[field.id] = `${field.label} is verplicht`;
+      }
+    }
+    setFieldErrors((prev) => ({
+      ...keepErrorsOf(prev, new Set(perParticipantFields.map((f) => f.id))),
+      ...gErrors,
+    }));
+    return !togetherMissing && Object.keys(gErrors).length === 0;
+  }
+
+  /** Stap 4: het minimum aantal tijdvakken. */
+  function checkSlots(): boolean {
     if (availableSlotCount < requiredSlots) {
       setSlotsError(t("min_slots_error", { count: requiredSlots }));
       return false;
     }
     setSlotsError(null);
+    return true;
+  }
 
-    const requiresPriceChoice = priceOptions().length > 0;
-    if (requiresPriceChoice && !selectedPriceOptionId) {
-      setSubmitError("Kies een prijsoptie om verder te gaan.");
-      return false;
+  /** Het akkoord met de voorwaarden: dat staat bij de verzendknop, op de laatste stap. */
+  function checkTerms(): boolean {
+    const termsMissing = !!series?.terms && acceptedTermsId !== series.terms.versionId;
+    setShowTermsError(termsMissing);
+    return !termsMissing;
+  }
+
+  function validateStep(id: StepId): boolean {
+    switch (id) {
+      case "you":
+        return checkYou();
+      case "people":
+        return checkPeople();
+      case "together":
+        return checkTogether();
+      case "availability":
+        return checkSlots();
     }
+  }
 
-    const isValid =
-      !termsMissing &&
-      Object.keys(errors).length === 0 &&
-      Object.keys(fErrors).length === 0 &&
-      Object.keys(mErrors).length === 0 &&
-      !togetherMissing;
-
-    // De algemene vragen staan onderaan, ver van de verzendknop: scroll er naartoe als hier de enige fout zit.
-    const generalIds = new Set(generalFields.map((f) => f.id));
-    const onlyGeneralErrors =
-      Object.keys(errors).length === 0 &&
-      Object.keys(mErrors).length === 0 &&
-      !togetherMissing &&
-      Object.keys(fErrors).length > 0 &&
-      Object.keys(fErrors).every((id) => generalIds.has(id));
-    if (onlyGeneralErrors) {
-      requestAnimationFrame(() =>
-        document.getElementById("general-questions")?.scrollIntoView({ behavior: "smooth", block: "center" })
-      );
-    }
-
-    return isValid;
+  /**
+   * Controleert alles en geeft de eerste stap terug waar iets mis is (null = alles in orde). Elke check draait,
+   * zodat de foutmeldingen ook staan als de speler later terugbladert.
+   */
+  function validate(): StepId | null {
+    const results: [StepId, boolean][] = [
+      ["you", checkYou()],
+      ["people", checkPeople()],
+      ["together", checkTogether()],
+      ["availability", checkSlots()],
+    ];
+    const termsOk = checkTerms();
+    const bad = results.find(([, ok]) => !ok)?.[0] ?? (termsOk ? null : steps[steps.length - 1]);
+    return bad;
   }
 
   // ─── Submit ─────────────────────────────────────────────────────────────
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    // Enter in een veld op een tussenstap gaat naar de volgende stap, het verstuurt nog niets.
+    if (!isLastStep) {
+      goNext();
+      return;
+    }
     setSubmitError(null);
-    if (!validate()) return;
+    const invalidStep = validate();
+    if (invalidStep) {
+      if (invalidStep !== currentStep) setStep(invalidStep);
+      scrollToFirstError();
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -629,6 +672,50 @@ export default function EnrollPage() {
   // Vragen per speler stelt elke persoon; algemene vragen (scope 1) komen één keer, onderaan, bij de leider.
   const perParticipantFields = (form?.fields ?? []).filter((f) => f.scope !== 1);
   const generalFields = (form?.fields ?? []).filter((f) => f.scope === 1);
+
+  // ─── Wizard ─────────────────────────────────────────────────────────────
+
+  // Stappen zonder inhoud vallen weg: geen groepen, niets te kiezen en geen algemene vragen, geen tijdsloten.
+  const steps: StepId[] = [
+    "you",
+    ...(series?.allowGroupEnrollment ? (["people"] as const) : []),
+    ...(maxGroupSizeLimit > ownGroupSize || generalFields.length > 0 ? (["together"] as const) : []),
+    ...(slotGroups.length > 0 ? (["availability"] as const) : []),
+  ];
+  const stepIndex = Math.max(0, steps.indexOf(step));
+  const currentStep = steps[stepIndex];
+  const isLastStep = stepIndex === steps.length - 1;
+
+  function scrollToFirstError() {
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLElement>(
+          "#wizard-card .text-red-500, #wizard-card [role='alert'], #price-options .text-red-500"
+        )
+        ?.scrollIntoView({ behavior: "smooth", block: "center" })
+    );
+  }
+
+  function goToStep(id: StepId) {
+    setStep(id);
+    requestAnimationFrame(() => {
+      document.getElementById("wizard-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("wizard-title")?.focus({ preventScroll: true });
+    });
+  }
+
+  function goNext() {
+    setSubmitError(null);
+    if (!validateStep(currentStep)) {
+      scrollToFirstError();
+      return;
+    }
+    goToStep(steps[stepIndex + 1]);
+  }
+
+  function goBack() {
+    if (stepIndex > 0) goToStep(steps[stepIndex - 1]);
+  }
 
   // ─── Custom field renderer ──────────────────────────────────────────────
 
@@ -890,7 +977,7 @@ export default function EnrollPage() {
         </div>
 
         {!submitted && series.priceOptions.length > 0 && (
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 mb-6">
+          <div id="price-options" className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 mb-6">
             <div className="flex items-center gap-2 mb-3">
               <Euro className="w-4 h-4 text-tennis-green" />
               <h2 className="text-sm font-semibold text-gray-900">Prijsopties</h2>
@@ -907,7 +994,10 @@ export default function EnrollPage() {
                           name="selectedPriceOption"
                           value={option.id}
                           checked={selectedPriceOptionId === option.id}
-                          onChange={() => setSelectedPriceOptionId(option.id)}
+                          onChange={() => {
+                            setSelectedPriceOptionId(option.id);
+                            setPriceError(false);
+                          }}
                           className="mt-1 w-4 h-4 text-tennis-green focus:ring-tennis-green"
                         />
                         <div className="flex-1">
@@ -925,13 +1015,18 @@ export default function EnrollPage() {
                     </label>
                   ))}
                 </div>
+                {priceError && (
+                  <p role="alert" className="mt-2 text-xs text-red-500">
+                    Kies een prijsoptie om verder te gaan.
+                  </p>
+                )}
               </div>
             )}
           </div>
         )}
 
         {/* Enrollment form card */}
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div id="wizard-card" className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           {submitted ? (
             <div className="flex flex-col items-center py-12 text-center px-6">
               <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mb-4">
@@ -961,7 +1056,62 @@ export default function EnrollPage() {
                 </p>
               </div>
 
+              {/* Stappenbalk: afgeronde stappen zijn aan te klikken. Op een smal scherm staat er "Stap 2 van 4". */}
+              <nav aria-label={t("wizard_progress")} className="px-6 pt-4">
+                <ol className="flex gap-1.5">
+                  {steps.map((id, i) => {
+                    const state = i < stepIndex ? "done" : i === stepIndex ? "current" : "todo";
+                    const inner = (
+                      <>
+                        <span
+                          className={`block h-1 rounded-full ${state === "todo" ? "bg-gray-200" : "bg-tennis-green"}`}
+                        />
+                        <span
+                          className={`mt-1.5 hidden truncate text-xs sm:block ${
+                            state === "current" ? "font-semibold text-gray-900" : "text-gray-500"
+                          }`}
+                        >
+                          {i + 1}. {t(`wizard_step_${id}`)}
+                        </span>
+                      </>
+                    );
+                    return (
+                      <li
+                        key={id}
+                        className="min-w-0 flex-1"
+                        aria-current={state === "current" ? "step" : undefined}
+                      >
+                        {state === "done" ? (
+                          <button
+                            type="button"
+                            onClick={() => goToStep(id)}
+                            aria-label={t("wizard_goto", { n: i + 1, label: t(`wizard_step_${id}`) })}
+                            className="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tennis-green"
+                          >
+                            {inner}
+                          </button>
+                        ) : (
+                          <div>{inner}</div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p className="mt-2 text-xs text-gray-500 sm:hidden">
+                  {t("wizard_step_of", { current: stepIndex + 1, total: steps.length })} ·{" "}
+                  <span className="font-semibold text-gray-700">{t(`wizard_step_${currentStep}`)}</span>
+                </p>
+              </nav>
+
               <div className="p-6 space-y-6">
+                <h3
+                  id="wizard-title"
+                  tabIndex={-1}
+                  className="text-lg font-semibold text-gray-900 outline-none"
+                >
+                  {t(`wizard_title_${currentStep}`)}
+                </h3>
+
                 {submitError && (
                   <div className="px-4 py-3 rounded-lg bg-red-50 border border-red-100">
                     <p className="text-red-600 text-sm">{submitError}</p>
@@ -969,6 +1119,7 @@ export default function EnrollPage() {
                 )}
 
                 {/* ── Personal info ── */}
+                {currentStep === "you" && (
                 <div>
                   <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
                     Persoonlijke gegevens
@@ -1083,16 +1234,18 @@ export default function EnrollPage() {
                     {perParticipantFields.map((field) => renderCustomField(field, leaderAnswers))}
                   </div>
                 </div>
-
-                <hr className="border-gray-100" />
+                )}
 
                 {/* ── Wie schrijf je in? ── */}
                 {/* Het type (solo of groep) volgt uit de personen. Bovenaan staat een zin die meebouwt,
                     daaronder de extra personen en de keuze om samen met andere spelers te zitten. */}
+                {(currentStep === "people" || currentStep === "together") && (
                 <div className="space-y-3">
-                  <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    {t("registration_title")}
-                  </h3>
+                  {currentStep === "people" && (
+                    <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                      {t("registration_title")}
+                    </h3>
+                  )}
 
                   <p
                     aria-live="polite"
@@ -1115,6 +1268,8 @@ export default function EnrollPage() {
                       )}
                   </p>
 
+                  {currentStep === "people" && (
+                  <>
                   {groupMembers.map((member, i) => (
                     <div
                       key={i}
@@ -1270,8 +1425,10 @@ export default function EnrollPage() {
                       {t("add_person")}
                     </button>
                   )}
+                  </>
+                  )}
 
-                  {maxGroupSizeLimit > ownGroupSize && (
+                  {currentStep === "together" && maxGroupSizeLimit > ownGroupSize && (
                     <div id="together-question" className="pt-1">
                       <p className="mb-2 text-sm font-medium text-gray-900">
                         {t("together_title")}
@@ -1297,11 +1454,11 @@ export default function EnrollPage() {
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* ── Availability grid ── */}
-                {slotGroups.length > 0 && (
+                {currentStep === "availability" && slotGroups.length > 0 && (
                   <>
-                    <hr className="border-gray-100" />
                     <div>
                       <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
                         {t("availability_title")}
@@ -1462,9 +1619,9 @@ export default function EnrollPage() {
                 )}
 
                 {/* ── Algemene vragen: één keer voor de hele inschrijving ── */}
-                {generalFields.length > 0 && (
+                {currentStep === "together" && generalFields.length > 0 && (
                   <>
-                    <hr className="border-gray-100" />
+                    {maxGroupSizeLimit > ownGroupSize && <hr className="border-gray-100" />}
                     <div id="general-questions">
                       <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
                         {t("general_title")}
@@ -1477,29 +1634,46 @@ export default function EnrollPage() {
                 )}
               </div>
 
-              {/* Submit footer */}
+              {/* Voettekst: terug en volgende; op de laatste stap staat hier ook de verzendknop met de voorwaarden. */}
               <div className="px-6 py-5 bg-gray-50 border-t border-gray-100">
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full bg-tennis-green text-white py-3 rounded-lg font-medium hover:bg-tennis-green/90 transition text-sm disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  {submitting && <Spinner />}
-                  {t("form_submit")}
-                </button>
-                <p className="text-xs text-gray-400 text-center mt-3">
-                  Je ontvangt een bevestiging per e-mail
-                </p>
-                {series?.terms && (
-                  <OrganizationTermsAcceptance
-                    terms={series.terms}
-                    checked={acceptedTermsId === series.terms.versionId}
-                    onChange={(checked) => setAcceptedTermsId(checked ? series.terms!.versionId : null)}
-                    isGroup={enrollmentType === "group"}
-                    showError={showTermsError}
-                  />
+                <div className="flex gap-2">
+                  {stepIndex > 0 && (
+                    <button
+                      type="button"
+                      onClick={goBack}
+                      className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                    >
+                      {t("wizard_back")}
+                    </button>
+                  )}
+                  {/* Eén submit-knop voor "Volgende" en "Inschrijven": zo werkt Enter in een veld ook op tussenstappen en
+                      wisselt het knoptype niet midden in een klik (handleSubmit beslist wat er gebeurt). */}
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="flex-1 cursor-pointer bg-tennis-green text-white py-3 rounded-lg font-medium hover:bg-tennis-green/90 transition text-sm disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    {submitting && <Spinner />}
+                    {isLastStep ? t("form_submit") : t("wizard_next")}
+                  </button>
+                </div>
+                {isLastStep && (
+                  <>
+                    <p className="text-xs text-gray-400 text-center mt-3">
+                      Je ontvangt een bevestiging per e-mail
+                    </p>
+                    {series?.terms && (
+                      <OrganizationTermsAcceptance
+                        terms={series.terms}
+                        checked={acceptedTermsId === series.terms.versionId}
+                        onChange={(checked) => setAcceptedTermsId(checked ? series.terms!.versionId : null)}
+                        isGroup={enrollmentType === "group"}
+                        showError={showTermsError}
+                      />
+                    )}
+                    <EnrollmentLegalNotice />
+                  </>
                 )}
-                <EnrollmentLegalNotice />
               </div>
             </form>
           )}

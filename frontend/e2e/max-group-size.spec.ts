@@ -1,7 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { LessonSeriesEnrollmentDto, SubmitEnrollmentRequest } from "@/lib/api/enrollments";
 import type { PlanningOverviewDto } from "@/lib/api/planning";
-import { API_URL, TEST_PUBLIC_SERIES, answerNotTogether, loginViaStorage, mockApi, TEST_SERIES } from "./helpers";
+import {
+  API_URL, TEST_PUBLIC_SERIES, TEST_SERIES, WIZARD_TITLE, completeToLastStep, fillLeader, goNext, loginViaStorage, mockApi,
+  nextButton, submitButton, wizardTitle,
+} from "./helpers";
 
 // Maximum aantal personen per tijdslot (#387): de deelnemer kiest het bij het inschrijven, en de admin krijgt een
 // waarschuwing (met doorgaan) als hij iemand in een groter slot zet.
@@ -24,14 +27,19 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
     return submitted;
   }
 
-  async function fillLeader(page: Page) {
+  /** Stap 1 invullen en naar stap 2 ("Mede-spelers") gaan. */
+  async function toPeople(page: Page) {
     await page.goto(`/enroll/${SERIES_ID}`);
-    const inputs = page.locator('input[type="text"]');
-    await inputs.nth(0).fill("Els");
-    await inputs.nth(1).fill("Peeters");
-    await page.locator('input[type="email"]').fill("els@example.com");
-    await page.locator('input[type="tel"]').fill("0470 12 34 56");
-    await page.getByLabel(/geboortedatum/i).first().fill("1985-01-01");
+    await fillLeader(page);
+    await goNext(page);
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.people);
+  }
+
+  /** Stap 1 en 2 doorlopen (zonder extra personen) tot de stap "Met hoeveel?". */
+  async function toTogether(page: Page) {
+    await toPeople(page);
+    await goNext(page);
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.together);
   }
 
   async function addPerson(page: Page, name = "Lotte Peeters") {
@@ -42,19 +50,22 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
 
   const together = (page: Page) => page.getByRole("radiogroup", { name: "Samen met andere spelers?" });
   const summary = (page: Page) => page.locator("p[aria-live='polite']");
+  const back = (page: Page) => page.getByRole("button", { name: "Terug", exact: true });
 
   test("solo: de vraag staat zonder voorselectie, met liever niet en tot 2, 3 of 4 personen", async ({ page }) => {
     const submitted = await arrange(page);
-    await fillLeader(page);
+    await toPeople(page);
 
     // Zolang de vraag niet beantwoord is, zegt de zin enkel hoeveel personen je inschrijft.
+    await expect(summary(page)).toHaveText("Je schrijft 1 persoon in (jezelf).");
+    await goNext(page);
     await expect(summary(page)).toHaveText("Je schrijft 1 persoon in (jezelf).");
     await expect(together(page).getByRole("radio")).toHaveCount(4);
     await expect(together(page).getByRole("radio", { checked: true })).toHaveCount(0);
 
     await together(page).getByText("Tot 3 personen").click();
     await expect(summary(page)).toHaveText("Je schrijft 1 persoon in (jezelf). In je les mogen er maximaal 3 zitten.");
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await submitButton(page).click();
 
     await expect.poll(() => submitted.body).toBeDefined();
     expect(submitted.body?.maxGroupSize).toBe(3);
@@ -63,9 +74,9 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
 
   test("de vraag is verplicht: zonder antwoord wordt er niets verstuurd", async ({ page }) => {
     const submitted = await arrange(page);
-    await fillLeader(page);
+    await toTogether(page);
 
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await submitButton(page).click();
 
     const error = page.getByRole("alert").filter({ hasText: "Kies of je liever niet samen met andere spelers" });
     await expect(error).toBeVisible();
@@ -76,7 +87,7 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
     // Na een keuze verdwijnt de fout en kan het wel, ook met "Liever niet".
     await together(page).getByText("Liever niet").click();
     await expect(page.getByText("Kies of je liever niet samen met andere spelers")).toHaveCount(0);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await submitButton(page).click();
 
     await expect.poll(() => submitted.body).toBeDefined();
     expect(submitted.body?.maxGroupSize).toBe(1);
@@ -84,17 +95,18 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
 
   test("een extra persoon maakt er vanzelf een groepsinschrijving van en de keuze volgt de groepsgrootte", async ({ page }) => {
     const submitted = await arrange(page);
-    await fillLeader(page);
+    await toPeople(page);
     await addPerson(page);
-
     await expect(summary(page)).toHaveText("Je schrijft 2 personen in.");
+    await goNext(page);
+
     // Twee personen: "Liever niet" is de eigen groep, daarna tot 3 of 4.
     await expect(together(page).getByRole("radio")).toHaveCount(3);
     await expect(together(page).getByRole("radio", { name: "Tot 3 personen" })).toHaveCount(1);
 
     await together(page).getByText("Liever niet").click();
     await expect(summary(page)).toHaveText("Je schrijft 2 personen in. Jullie zitten alleen met jullie groep in de les.");
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await submitButton(page).click();
 
     await expect.poll(() => submitted.body).toBeDefined();
     expect(submitted.body?.enrollmentType).toBe("group");
@@ -102,13 +114,14 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
   });
 
   test("een beantwoorde vraag blijft beantwoord als er een persoon bijkomt of weggaat", async ({ page }) => {
-    const submitted = await arrange(page);
-    await fillLeader(page);
+    await arrange(page);
+    await toTogether(page);
     await together(page).getByText("Liever niet").click();
+    await back(page).click();
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.people);
 
     await addPerson(page);
     await expect(summary(page)).toHaveText("Je schrijft 2 personen in. Jullie zitten alleen met jullie groep in de les.");
-    await expect(together(page).getByRole("radio", { name: "Liever niet" })).toBeChecked();
 
     await page.getByRole("button", { name: "Nog iemand inschrijven" }).click();
     await expect(summary(page)).toHaveText("Je schrijft 3 personen in. Jullie zitten alleen met jullie groep in de les.");
@@ -119,32 +132,59 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
     // Het antwoord telt nog: opnieuw kiezen is niet nodig.
     await page.getByPlaceholder("Naam").fill("Lotte Peeters");
     await page.getByLabel(/geboortedatum 1/i).fill("2015-03-04");
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await expect(summary(page)).toHaveText("Je schrijft 2 personen in. Jullie zitten alleen met jullie groep in de les.");
+  });
+
+  // App-bug: "Volgende" naar de laatste stap verstuurt de inschrijving al (zie enrollment-wizard.spec.ts).
+  test("een beantwoorde vraag blijft beantwoord in de stap 'Met hoeveel?' en dan kan het versturen", async ({ page }) => {
+    const submitted = await arrange(page);
+    await toTogether(page);
+    await together(page).getByText("Liever niet").click();
+    await back(page).click();
+    await addPerson(page);
+    await goNext(page);
+
+    await expect(together(page).getByRole("radio", { name: "Liever niet" })).toBeChecked();
+    await submitButton(page).click();
     await expect.poll(() => submitted.body).toBeDefined();
   });
 
   test("een gekozen maximum blijft staan als er een persoon bijkomt", async ({ page }) => {
     await arrange(page);
-    await fillLeader(page);
+    await toPeople(page);
     await addPerson(page);
+    await goNext(page);
     await together(page).getByText("Tot 4 personen").click();
+    await back(page).click();
 
     await page.getByRole("button", { name: "Nog iemand inschrijven" }).click();
-
     await expect(summary(page)).toHaveText("Je schrijft 3 personen in. In jullie les mogen er maximaal 4 zitten.");
+  });
+
+  // App-bug: "Volgende" naar de laatste stap verstuurt de inschrijving al (zie enrollment-wizard.spec.ts).
+  test("een gekozen maximum staat nog aangevinkt in de stap 'Met hoeveel?' na een extra persoon", async ({ page }) => {
+    await arrange(page);
+    await toPeople(page);
+    await addPerson(page);
+    await goNext(page);
+    await together(page).getByText("Tot 4 personen").click();
+    await back(page).click();
+    await addPerson(page, "Tom Peeters");
+    await goNext(page);
+
     await expect(together(page).getByRole("radio", { name: "Tot 4 personen" })).toBeChecked();
   });
 
   test("de laatste persoon verwijderen maakt er weer een solo-inschrijving van", async ({ page }) => {
     const submitted = await arrange(page);
-    await fillLeader(page);
+    await toPeople(page);
     await addPerson(page);
 
     await page.getByRole("button", { name: "Verwijderen" }).click();
     await expect(summary(page)).toHaveText("Je schrijft 1 persoon in (jezelf).");
 
-    await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await completeToLastStep(page);
+    await submitButton(page).click();
     await expect.poll(() => submitted.body).toBeDefined();
     expect(submitted.body?.enrollmentType).toBe("solo");
     expect(submitted.body?.groupMembers).toBeUndefined();
@@ -152,19 +192,22 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
 
   test("er is geen apart type meer om te kiezen", async ({ page }) => {
     await arrange(page);
-    await fillLeader(page);
+    await toPeople(page);
 
     await expect(page.getByText("Wie schrijf je in?")).toBeVisible();
     await expect(page.getByText("Ik schrijf meerdere personen in")).toHaveCount(0);
     await expect(page.getByText("Inschrijving type")).toHaveCount(0);
   });
 
+  // App-bug: "Volgende" naar de laatste stap ("Mede-spelers") verstuurt de inschrijving al (zie enrollment-wizard.spec.ts).
   test("een reeks die maar één persoon toelaat toont de vraag niet en stuurt maximum 1", async ({ page }) => {
     const submitted = await arrange(page, { maxGroupSize: 1 });
-    await fillLeader(page);
+    await toPeople(page);
 
+    // Er valt niets te kiezen: de stap "Met hoeveel?" bestaat niet, "Mede-spelers" is de laatste stap.
+    await expect(nextButton(page)).toHaveCount(0);
     await expect(page.getByText("Samen met andere spelers?")).toHaveCount(0);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await submitButton(page).click();
 
     await expect.poll(() => submitted.body).toBeDefined();
     expect(submitted.body?.maxGroupSize).toBe(1);
@@ -172,7 +215,7 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
 
   test("een reeks met maximum 2 laat geen trio toe", async ({ page }) => {
     await arrange(page, { maxGroupSize: 2 });
-    await fillLeader(page);
+    await toTogether(page);
 
     await expect(together(page).getByRole("radio")).toHaveCount(2);
     await expect(together(page).getByRole("radio", { name: "Tot 3 personen" })).toHaveCount(0);
@@ -180,15 +223,19 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
 
   test("een reeks die enkel solo toelaat toont geen 'Nog iemand inschrijven'", async ({ page }) => {
     await arrange(page, { allowGroupEnrollment: false });
+    await page.goto(`/enroll/${SERIES_ID}`);
     await fillLeader(page);
+    await goNext(page);
 
+    // Geen stap "Mede-spelers": na stap 1 volgt meteen "Met hoeveel?".
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.together);
     await expect(page.getByRole("button", { name: "Nog iemand inschrijven" })).toHaveCount(0);
     await expect(summary(page)).toBeVisible();
   });
 
   test("een reeks die enkel groepen toelaat begint met een extra persoon met een uitgegrijsde prullenbak", async ({ page }) => {
     const submitted = await arrange(page, { allowSoloEnrollment: false });
-    await fillLeader(page);
+    await toPeople(page);
 
     await expect(page.getByText("Extra persoon")).toHaveCount(1);
     const remove = page.getByRole("button", { name: "Verwijderen 1" });
@@ -204,8 +251,8 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
 
     await page.getByPlaceholder("Naam").fill("Lotte Peeters");
     await page.getByLabel(/geboortedatum 1/i).fill("2015-03-04");
-    await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await completeToLastStep(page);
+    await submitButton(page).click();
 
     await expect.poll(() => submitted.body).toBeDefined();
     expect(submitted.body?.enrollmentType).toBe("group");

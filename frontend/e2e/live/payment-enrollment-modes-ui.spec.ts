@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { fillLeader, goNext } from "../helpers";
 import {
   API_URL,
   apiLogin,
@@ -125,6 +126,10 @@ test.describe("Live UI — publiek inschrijfformulier toont enkel toegelaten ins
     await gotoPublic(page, `/enroll/${groupOnlySeriesId}`);
 
     await expect(page.getByLabel("Geboortedatum")).toBeVisible();
+
+    // De extra personen staan in de stap "Mede-spelers".
+    await fillLeader(page);
+    await goNext(page);
 
     // Een group-only reeks begint met één extra persoon, die niet verwijderd kan worden: solo kan er niet.
     await expect(page.getByText("Extra persoon")).toHaveCount(1);

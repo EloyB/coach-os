@@ -1,5 +1,5 @@
 import type { OrganizationTermsDto } from "@/lib/api/organizationTerms";
-import { Page, Route } from "@playwright/test";
+import { expect, Page, Route } from "@playwright/test";
 import type { AuthResponse } from "@/lib/api/auth";
 import type { DashboardSummaryDto, MyCampDayDto, MyLessonDto } from "@/lib/api/dashboard";
 import type { ActiveStudentsDto } from "@/lib/api/subscription";
@@ -189,11 +189,89 @@ export async function loginViaStorage(page: Page): Promise<void> {
 
 /**
  * Beantwoordt de verplichte vraag "Samen met andere spelers?" op het inschrijfformulier van een lessenreeks met
- * "Liever niet". Doet niets als de vraag er niet staat (een reeks die maar één persoon toelaat).
+ * "Liever niet". Doet niets als de vraag er niet staat (de stap "Met hoeveel?" is niet open of de reeks laat maar
+ * één persoon toe) of als er al een keuze is gemaakt.
  */
 export async function answerNotTogether(page: Page): Promise<void> {
   const question = page.getByRole("radiogroup", { name: "Samen met andere spelers?" });
-  if ((await question.count()) > 0) await question.getByText("Liever niet").click();
+  if ((await question.count()) === 0) return;
+  if ((await question.getByRole("radio", { checked: true }).count()) > 0) return;
+  await question.getByText("Liever niet").click();
+}
+
+// ─── Inschrijfwizard (publiek formulier van een lessenreeks) ───────────────
+
+export const WIZARD_TITLE = {
+  you: "Gegevens",
+  people: "Mede-spelers",
+  together: "Met hoeveel personen in de les?",
+  availability: "Beschikbaarheid",
+} as const;
+
+/** De titel van de huidige stap (`<h3 id="wizard-title">`). */
+export function wizardTitle(page: Page) {
+  return page.locator("#wizard-title");
+}
+
+export function nextButton(page: Page) {
+  return page.getByRole("button", { name: "Volgende", exact: true });
+}
+
+export function submitButton(page: Page) {
+  return page.getByRole("button", { name: "Inschrijven", exact: true });
+}
+
+/** Vult de gegevens van de leider op stap 1 in (de vragen van de club vul je zelf in). */
+export async function fillLeader(
+  page: Page,
+  o: { firstName?: string; lastName?: string; email?: string; phone?: string; dateOfBirth?: string } = {}
+): Promise<void> {
+  const inputs = page.locator('input[type="text"]');
+  await inputs.nth(0).fill(o.firstName ?? "Els");
+  await inputs.nth(1).fill(o.lastName ?? "Peeters");
+  await page.locator('input[type="email"]').fill(o.email ?? "els@example.com");
+  await page.locator('input[type="tel"]').fill(o.phone ?? "0470 12 34 56");
+  await page.locator("#dateOfBirth").fill(o.dateOfBirth ?? "1985-01-01");
+}
+
+/** Klikt "Volgende" en wacht tot de titel van de nieuwe stap er staat. Faalt als de stap niet doorging. */
+export async function goNext(page: Page): Promise<void> {
+  const title = wizardTitle(page);
+  const before = ((await title.textContent()) ?? "").trim();
+  await nextButton(page).click();
+  await expect(title).not.toHaveText(before);
+}
+
+/**
+ * Klikt vanaf de huidige stap door tot de laatste stap (waar "Inschrijven" staat). Op "Met hoeveel?" kiest hij
+ * "Liever niet" tenzij er al een keuze is; op "Beschikbaarheid" kiest hij `pickSlots` uren (voorkeur, de eerste rijen).
+ * `onStep` draait op elke stap voor hij verder klikt (ook op de laatste), bv. om een stap-specifieke vraag in te vullen.
+ */
+export async function completeToLastStep(
+  page: Page,
+  opts: { pickSlots?: number; onStep?: (page: Page, title: string) => Promise<void> } = {}
+): Promise<void> {
+  const title = wizardTitle(page);
+  await expect(title).toBeVisible();
+  for (let i = 0; i < 6; i++) {
+    const current = ((await title.textContent()) ?? "").trim();
+    await opts.onStep?.(page, current);
+    if (current === WIZARD_TITLE.together) await answerNotTogether(page);
+    if (current === WIZARD_TITLE.availability && opts.pickSlots) {
+      const rows = page.locator(".sm\\:grid").filter({ hasText: /\d\d:\d\d — \d\d:\d\d/ });
+      for (let r = 0; r < opts.pickSlots; r++) {
+        // Klik op het label. Geen toBeChecked: de desktop- en mobiele radio delen een naam, dus de DOM-eigenschap van de zichtbare radio klopt niet altijd met de keuze.
+        const pref = rows.nth(r).getByRole("radio").first();
+        await pref.locator("xpath=..").click();
+      }
+    }
+    if ((await nextButton(page).count()) === 0) {
+      await expect(submitButton(page)).toBeVisible();
+      return;
+    }
+    await goNext(page);
+  }
+  throw new Error("De wizard heeft meer stappen dan verwacht");
 }
 
 // ─── API mock helpers ───────────────────────────────────────────────────────

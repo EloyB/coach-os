@@ -1,7 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { EnrollmentFormDto, SubmitEnrollmentRequest } from "@/lib/api/enrollments";
 import type { CampEnrollmentFormDto, PublicCampDto, SubmitCampEnrollmentRequest } from "@/lib/api/camps";
-import { API_URL, TEST_PUBLIC_SERIES, answerNotTogether, mockApi } from "./helpers";
+import {
+  API_URL, TEST_PUBLIC_SERIES, WIZARD_TITLE, answerNotTogether, completeToLastStep, fillLeader, goNext, mockApi,
+  nextButton, submitButton, wizardTitle,
+} from "./helpers";
 
 // Extra vragen van het inschrijfformulier (#411): elke persoon van een groepsinschrijving
 // beantwoordt ze, direct onder de eigen vaste vragen.
@@ -59,15 +62,17 @@ test.describe("Extra vragen per groepslid: lessenreeks", () => {
     return submitted;
   }
 
-  async function fillLeaderAndAddMember(page: Page) {
+  /** Stap 1: de gegevens van de leider (met of zonder antwoord op de vraag per speler). */
+  async function fillLeaderStep(page: Page, answer?: string) {
     await page.goto(`/enroll/${SERIES_ID}`);
-    const inputs = page.locator('input[type="text"]');
-    await inputs.nth(0).fill("Els");
-    await inputs.nth(1).fill("Peeters");
-    await page.locator('input[type="email"]').fill("ouder@example.com");
-    await page.locator('input[type="tel"]').fill("0470 12 34 56");
-    await page.getByLabel(/geboortedatum/i).first().fill("1985-01-01");
+    await fillLeader(page, { email: "ouder@example.com" });
+    if (answer) await answerInputs(page, "Ervaring").fill(answer);
+  }
 
+  /** Gaat naar stap 2 en voegt een groepslid toe. */
+  async function addMember(page: Page) {
+    await goNext(page);
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.people);
     await page.getByRole("button", { name: "Nog iemand inschrijven" }).click();
     await page.getByPlaceholder("Naam").fill("Lotte Peeters");
     await page.getByLabel(/geboortedatum 1/i).fill("2015-03-04");
@@ -75,47 +80,52 @@ test.describe("Extra vragen per groepslid: lessenreeks", () => {
 
   test("elke persoon krijgt de vraag, onder de eigen vaste velden", async ({ page }) => {
     await arrange(page);
-    await fillLeaderAndAddMember(page);
+    await fillLeaderStep(page);
 
-    // Eén vraag voor de leider en één voor het groepslid; geen losse sectie meer onderaan.
-    await expect(answerInputs(page, "Ervaring")).toHaveCount(2);
-    await expect(page.getByText("Extra vragen", { exact: true })).toHaveCount(0);
-
-    // Leider: de vraag staat onder de geboortedatum en boven het blok "Wie schrijf je in?".
+    // Stap 1: de vraag van de leider staat onder de geboortedatum; het blok "Wie schrijf je in?" komt pas in stap 2.
+    await expect(answerInputs(page, "Ervaring")).toHaveCount(1);
+    await expect(page.getByText("Wie schrijf je in?")).toHaveCount(0);
     const leaderDob = await page.locator("#dateOfBirth").boundingBox();
-    const leaderQuestion = await answerInputs(page, "Ervaring").nth(0).boundingBox();
-    const enrollmentType = await page.getByText("Wie schrijf je in?").boundingBox();
-    expect(leaderDob && leaderQuestion && enrollmentType).toBeTruthy();
+    const leaderQuestion = await answerInputs(page, "Ervaring").boundingBox();
     expect(leaderQuestion!.y).toBeGreaterThan(leaderDob!.y);
-    expect(leaderQuestion!.y).toBeLessThan(enrollmentType!.y);
 
-    // Groepslid: de vraag staat onder de geboortedatum van het lid.
+    // Stap 2: het groepslid krijgt dezelfde vraag, onder de eigen geboortedatum. Geen losse sectie "Extra vragen".
+    await answerInputs(page, "Ervaring").fill("Gevorderd");
+    await addMember(page);
+    await expect(page.getByText("Wie schrijf je in?")).toBeVisible();
+    await expect(answerInputs(page, "Ervaring")).toHaveCount(1);
+    await expect(page.getByText("Extra vragen", { exact: true })).toHaveCount(0);
     const memberDob = await page.getByLabel(/geboortedatum 1/i).boundingBox();
-    const memberQuestion = await answerInputs(page, "Ervaring").nth(1).boundingBox();
+    const memberQuestion = await answerInputs(page, "Ervaring").boundingBox();
     expect(memberQuestion!.y).toBeGreaterThan(memberDob!.y);
   });
 
   test("een verplichte vraag moet ook door het groepslid beantwoord worden", async ({ page }) => {
     const submitted = await arrange(page);
-    await fillLeaderAndAddMember(page);
-    await answerInputs(page, "Ervaring").nth(0).fill("Gevorderd");
+    await fillLeaderStep(page, "Gevorderd");
+    await addMember(page);
 
-    await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
-
-    // Enkel het groepslid mist een antwoord; de leider heeft geen fout.
+    // Enkel het groepslid mist een antwoord (de leider beantwoordde de vraag in stap 1): "Volgende" blijft hier staan.
+    await nextButton(page).click();
     await expect(page.getByText("Ervaring is verplicht")).toHaveCount(1);
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.people);
     expect(submitted.body).toBeUndefined();
+
+    // Na het antwoord gaat het wel door.
+    await answerInputs(page, "Ervaring").fill("Beginner");
+    await completeToLastStep(page);
+    await submitButton(page).click();
+    await expect.poll(() => submitted.body).toBeDefined();
   });
 
   test("verstuurt de antwoorden per persoon", async ({ page }) => {
     const submitted = await arrange(page);
-    await fillLeaderAndAddMember(page);
-    await answerInputs(page, "Ervaring").nth(0).fill("Gevorderd");
-    await answerInputs(page, "Ervaring").nth(1).fill("Beginner");
+    await fillLeaderStep(page, "Gevorderd");
+    await addMember(page);
+    await answerInputs(page, "Ervaring").fill("Beginner");
 
-    await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await completeToLastStep(page);
+    await submitButton(page).click();
 
     await expect.poll(() => submitted.body).toBeDefined();
     expect(submitted.body?.responses).toEqual([{ formFieldId: FIELD_ID, value: "Gevorderd" }]);
@@ -148,43 +158,57 @@ test.describe("Algemene vragen: één keer per inschrijving", () => {
     return submitted;
   }
 
-  async function fillLeaderAndAddMember(page: Page) {
+  /** Stap 1 (leider, met antwoord) en stap 2 (groepslid, met antwoord); eindigt op de stap "Met hoeveel?". */
+  async function fillUntilTogether(page: Page) {
     await page.goto(`/enroll/${SERIES_ID}`);
-    const inputs = page.locator('input[type="text"]');
-    await inputs.nth(0).fill("Els");
-    await inputs.nth(1).fill("Peeters");
-    await page.locator('input[type="email"]').fill("ouder@example.com");
-    await page.locator('input[type="tel"]').fill("0470 12 34 56");
-    await page.getByLabel(/geboortedatum/i).first().fill("1985-01-01");
+    await fillLeader(page, { email: "ouder@example.com" });
+    await answerInputs(page, "Ervaring").fill("Gevorderd");
+    await goNext(page);
     await page.getByRole("button", { name: "Nog iemand inschrijven" }).click();
     await page.getByPlaceholder("Naam").fill("Lotte Peeters");
     await page.getByLabel(/geboortedatum 1/i).fill("2015-03-04");
+    await answerInputs(page, "Ervaring").fill("Beginner");
+    await goNext(page);
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.together);
   }
 
-  test("de algemene vraag staat één keer, onderaan; de vraag per speler bij elke persoon", async ({ page }) => {
+  test("de algemene vraag staat één keer, in de stap 'Met hoeveel?'; de vraag per speler bij elke persoon", async ({ page }) => {
     await arrange(page);
-    await fillLeaderAndAddMember(page);
+    await page.goto(`/enroll/${SERIES_ID}`);
 
-    await expect(answerInputs(page, "Ervaring")).toHaveCount(2);
+    // Stap 1: enkel de vraag per speler (van de leider), nog geen algemene vraag.
+    await expect(answerInputs(page, "Ervaring")).toHaveCount(1);
+    await expect(answerInputs(page, "Hoe heb je ons gevonden?")).toHaveCount(0);
+
+    // Stap 2: de vraag per speler van het groepslid, ook hier geen algemene vraag.
+    await fillLeader(page, { email: "ouder@example.com" });
+    await answerInputs(page, "Ervaring").fill("Gevorderd");
+    await goNext(page);
+    await page.getByRole("button", { name: "Nog iemand inschrijven" }).click();
+    await expect(answerInputs(page, "Ervaring")).toHaveCount(1);
+    await expect(answerInputs(page, "Hoe heb je ons gevonden?")).toHaveCount(0);
+    await page.getByPlaceholder("Naam").fill("Lotte Peeters");
+    await page.getByLabel(/geboortedatum 1/i).fill("2015-03-04");
+    await answerInputs(page, "Ervaring").fill("Beginner");
+    await goNext(page);
+
+    // Stap 3: de algemene vraag staat er één keer, onder de keuze van het maximum en boven de verzendknop.
+    await expect(answerInputs(page, "Ervaring")).toHaveCount(0);
     await expect(answerInputs(page, "Hoe heb je ons gevonden?")).toHaveCount(1);
     await expect(page.getByRole("heading", { name: "Over deze inschrijving" })).toBeVisible();
-
-    // De algemene vraag staat onder het groepslid en boven de verzendknop.
-    const member = await answerInputs(page, "Ervaring").nth(1).boundingBox();
+    const together = await page.getByRole("radiogroup", { name: "Samen met andere spelers?" }).boundingBox();
     const general = await answerInputs(page, "Hoe heb je ons gevonden?").boundingBox();
-    const submit = await page.getByRole("button", { name: "Inschrijven", exact: true }).boundingBox();
-    expect(general!.y).toBeGreaterThan(member!.y);
+    const submit = await submitButton(page).boundingBox();
+    expect(general!.y).toBeGreaterThan(together!.y);
     expect(general!.y).toBeLessThan(submit!.y);
   });
 
   test("een verplichte algemene vraag blokkeert het versturen, ook als alles per speler ingevuld is", async ({ page }) => {
     const submitted = await arrange(page);
-    await fillLeaderAndAddMember(page);
-    await answerInputs(page, "Ervaring").nth(0).fill("Gevorderd");
-    await answerInputs(page, "Ervaring").nth(1).fill("Beginner");
+    await fillUntilTogether(page);
 
     await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await submitButton(page).click();
 
     await expect(page.getByText("Hoe heb je ons gevonden? is verplicht")).toBeVisible();
     // Het groepslid krijgt geen fout voor de algemene vraag.
@@ -194,13 +218,11 @@ test.describe("Algemene vragen: één keer per inschrijving", () => {
 
   test("het antwoord op de algemene vraag gaat enkel mee met de leider", async ({ page }) => {
     const submitted = await arrange(page);
-    await fillLeaderAndAddMember(page);
-    await answerInputs(page, "Ervaring").nth(0).fill("Gevorderd");
-    await answerInputs(page, "Ervaring").nth(1).fill("Beginner");
+    await fillUntilTogether(page);
     await answerInputs(page, "Hoe heb je ons gevonden?").fill("Via de club");
     await answerNotTogether(page);
 
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await submitButton(page).click();
 
     await expect.poll(() => submitted.body).toBeDefined();
     expect(submitted.body?.responses).toEqual([
@@ -210,11 +232,18 @@ test.describe("Algemene vragen: één keer per inschrijving", () => {
     expect(submitted.body?.groupMembers?.[0].responses).toEqual([{ formFieldId: FIELD_ID, value: "Beginner" }]);
   });
 
-  test("solo: beide vragen staan gewoon op de pagina", async ({ page }) => {
+  test("solo: de vraag per speler staat in stap 1, de algemene vraag in de stap 'Met hoeveel?'", async ({ page }) => {
     await arrange(page);
     await page.goto(`/enroll/${SERIES_ID}`);
 
     await expect(answerInputs(page, "Ervaring")).toHaveCount(1);
+    await expect(answerInputs(page, "Hoe heb je ons gevonden?")).toHaveCount(0);
+
+    await fillLeader(page);
+    await answerInputs(page, "Ervaring").fill("Gevorderd");
+    await goNext(page);
+    await goNext(page);
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.together);
     await expect(answerInputs(page, "Hoe heb je ons gevonden?")).toHaveCount(1);
   });
 });
