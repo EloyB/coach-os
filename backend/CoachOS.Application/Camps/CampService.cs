@@ -23,6 +23,7 @@ public class CampService(
     IPaymentRepository payments,
     IUnitOfWork unitOfWork,
     IPaymentService paymentService,
+    IMollieConnectionRepository mollieConnectionRepo,
     IRichTextSanitizer sanitizer,
     IEmailService emailService,
     ILogger<CampService> logger) : ICampService
@@ -57,20 +58,27 @@ public class CampService(
             camp.StartDate.ToString(DateFormat), camp.EndDate.ToString(DateFormat),
             DateTime.SpecifyKind(camp.RegistrationDeadline, DateTimeKind.Utc),
             camp.MaxParticipants, participants, camp.IsActive, days, MapPrices(camp),
-            camp.CancelledAt is not null, camp.CancellationReason));
+            camp.CancelledAt is not null, camp.CancellationReason,
+            camp.AcceptOnlinePayment, camp.AcceptManualPayment));
     }
 
     public async Task<Result<Guid>> CreateAsync(Guid organizationId, CreateCampRequest request, CancellationToken ct = default)
     {
         Error? validation = await ValidateClubAndTrainersAsync(organizationId, request.TennisClubId, request.Days, ct);
         if (validation is not null) return Result<Guid>.Fail(validation);
+        bool mollieConnected = await IsMollieConnectedAsync(organizationId, ct);
+        if (request.AcceptOnlinePayment == true && !mollieConnected) return Result<Guid>.Fail(OnlineNeedsMollie);
+        // Niet meegestuurd (oudere client, seed): een nieuw kamp biedt overschrijving aan en online zodra Mollie gekoppeld is.
+        bool acceptOnline = request.AcceptOnlinePayment ?? mollieConnected;
+        bool acceptManual = request.AcceptManualPayment ?? true;
+        if (!acceptOnline && !acceptManual) return Result<Guid>.Fail(NoPaymentMethod);
 
         var description = sanitizer.CleanDescription(request.Description);
         var prices = CleanPrices(request.Prices);
         if (IsTooLong(description, prices)) return Result<Guid>.Fail(RichTextDescription.TooLong);
         request = request with { Description = description, Prices = prices };
 
-        Camp camp = BuildCamp(organizationId, request);
+        Camp camp = BuildCamp(organizationId, request, acceptOnline, acceptManual);
         await camps.AddAsync(camp, ct);
         await unitOfWork.SaveChangesAsync(ct);
         return Result<Guid>.Ok(camp.Id);
@@ -83,6 +91,12 @@ public class CampService(
 
         Error? validation = await ValidateClubAndTrainersAsync(organizationId, request.TennisClubId, request.Days, ct);
         if (validation is not null) return Result.Fail(validation);
+        // Niet meegestuurd = ongewijzigd, zodat een client die de velden niet kent ze niet terugzet.
+        if (request.AcceptOnlinePayment == true && !await IsMollieConnectedAsync(organizationId, ct))
+            return Result.Fail(OnlineNeedsMollie);
+        bool acceptOnline = request.AcceptOnlinePayment ?? camp.AcceptOnlinePayment;
+        bool acceptManual = request.AcceptManualPayment ?? camp.AcceptManualPayment;
+        if (!acceptOnline && !acceptManual) return Result.Fail(NoPaymentMethod);
 
         var description = sanitizer.CleanDescription(request.Description);
         var prices = CleanPrices(request.Prices);
@@ -100,6 +114,8 @@ public class CampService(
         camp.RegistrationDeadline = DateTime.SpecifyKind(request.RegistrationDeadline, DateTimeKind.Utc);
         camp.MaxParticipants = request.MaxParticipants;
         camp.IsActive = request.IsActive;
+        camp.AcceptOnlinePayment = acceptOnline;
+        camp.AcceptManualPayment = acceptManual;
 
         // Volledige vervanging van dagen + trainers (simpel; geen diff).
         // Restrict FK: oude dagen/trainers expliciet als Deleted markeren — geen auto-cascade.
@@ -647,7 +663,15 @@ public class CampService(
         return null;
     }
 
-    private Camp BuildCamp(Guid organizationId, CreateCampRequest request)
+    private static readonly Error OnlineNeedsMollie = new(ErrorCodes.Validation,
+        "Online betalen kan pas aangezet worden nadat de organisatie met Mollie verbonden is.");
+
+    private static readonly Error NoPaymentMethod = new(ErrorCodes.Validation, "Kies minstens één betaalmethode");
+
+    private async Task<bool> IsMollieConnectedAsync(Guid organizationId, CancellationToken ct)
+        => await mollieConnectionRepo.GetByOrganizationReadOnlyAsync(organizationId, ct) is not null;
+
+    private Camp BuildCamp(Guid organizationId, CreateCampRequest request, bool acceptOnline, bool acceptManual)
     {
         Camp camp = new()
         {
@@ -662,6 +686,8 @@ public class CampService(
             RegistrationDeadline = DateTime.SpecifyKind(request.RegistrationDeadline, DateTimeKind.Utc),
             MaxParticipants = request.MaxParticipants,
             IsActive = true,
+            AcceptOnlinePayment = acceptOnline,
+            AcceptManualPayment = acceptManual,
         };
         foreach (CampDay day in BuildDays(organizationId, request.Days))
             camp.Days.Add(day);

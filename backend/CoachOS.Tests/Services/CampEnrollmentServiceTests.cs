@@ -239,6 +239,82 @@ public class CampEnrollmentServiceTests
         _payments.Verify(p => p.RecordCampCashPaymentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    private void ArrangePendingEnrollment(Guid enrollmentId, bool acceptOnline, bool acceptManual)
+    {
+        _enrollments.Setup(r => r.GetByIdWithGroupAsync(enrollmentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildPendingEnrollment(enrollmentId));
+        _paymentRepo.Setup(r => r.GetLatestByCampEnrollmentIdAsync(enrollmentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Payment?)null);
+        Camp camp = BuildCamp(120m);
+        camp.AcceptOnlinePayment = acceptOnline;
+        camp.AcceptManualPayment = acceptManual;
+        _camps.Setup(r => r.GetByIdPublicAsync(_campId, It.IsAny<CancellationToken>())).ReturnsAsync(camp);
+    }
+
+    [Test]
+    public async Task ChoosePayment_OnlineNotOfferedByCamp_FailsWithoutCreatingPayment()
+    {
+        Guid enrollmentId = Guid.NewGuid();
+        ArrangePendingEnrollment(enrollmentId, acceptOnline: false, acceptManual: true);
+
+        Result<ChooseCampPaymentResultDto> result = await _sut.ChoosePaymentAsync(
+            enrollmentId, (int)PaymentMethod.Online, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors[0].Code.Should().Be(ErrorCodes.Validation);
+        _payments.Verify(p => p.CreatePaymentForCampEnrollmentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task ChoosePayment_CashNotOfferedByCamp_FailsWithoutRecordingPayment()
+    {
+        Guid enrollmentId = Guid.NewGuid();
+        ArrangePendingEnrollment(enrollmentId, acceptOnline: true, acceptManual: false);
+
+        Result<ChooseCampPaymentResultDto> result = await _sut.ChoosePaymentAsync(
+            enrollmentId, (int)PaymentMethod.Cash, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors[0].Code.Should().Be(ErrorCodes.Validation);
+        _payments.Verify(p => p.RecordCampCashPaymentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task ChoosePayment_OnlyOfferedMethodsWork()
+    {
+        Guid enrollmentId = Guid.NewGuid();
+        ArrangePendingEnrollment(enrollmentId, acceptOnline: false, acceptManual: true);
+        _payments.Setup(p => p.RecordCampCashPaymentAsync(enrollmentId, _orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok());
+
+        Result<ChooseCampPaymentResultDto> result = await _sut.ChoosePaymentAsync(
+            enrollmentId, (int)PaymentMethod.Cash, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    // ── GetPaymentOptionsAsync ───────────────────────────────────────────────
+
+    [TestCase(true, true, true, true, true)]
+    [TestCase(true, false, true, true, false)]
+    [TestCase(false, true, true, false, true)]
+    [TestCase(true, true, false, false, true)] // Mollie niet gekoppeld: online blijft verborgen, ook al staat het aan
+    public async Task GetPaymentOptions_FollowsCampSettingsAndMollieConnection(
+        bool acceptOnline, bool acceptManual, bool mollieConnected, bool expectedOnline, bool expectedManual)
+    {
+        Camp camp = BuildCamp(120m);
+        camp.AcceptOnlinePayment = acceptOnline;
+        camp.AcceptManualPayment = acceptManual;
+        _camps.Setup(r => r.GetByIdPublicAsync(_campId, It.IsAny<CancellationToken>())).ReturnsAsync(camp);
+        _mollieConnect.Setup(m => m.GetStatusAsync(_orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<MollieConnectionStatusDto>.Ok(new MollieConnectionStatusDto(mollieConnected, null, null)));
+
+        Result<CampPaymentOptionsDto> result = await _sut.GetPaymentOptionsAsync(_campId, CancellationToken.None);
+
+        result.Value!.OnlineAvailable.Should().Be(expectedOnline);
+        result.Value.ManualAvailable.Should().Be(expectedManual);
+    }
+
     [Test]
     public async Task ChoosePayment_AlreadyConfirmed_ReturnsConflict()
     {

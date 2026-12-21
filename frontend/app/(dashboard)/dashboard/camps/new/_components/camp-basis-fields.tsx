@@ -1,8 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Controller,
+  useController,
   useWatch,
   type Control,
   type FieldErrors,
@@ -26,6 +30,10 @@ import { FieldError } from "@/components/forms/field-error";
 import { inputClass } from "@/lib/styles";
 import type { TennisClubDto } from "@/lib/api/tennisClubs";
 import { DescriptionEditor } from "@/components/forms/rich-text-editor";
+import {
+  MOLLIE_CONNECTION_QUERY_KEY,
+  getMollieConnectionStatus,
+} from "@/lib/api/mollieConnect";
 
 // ─── Shared schema for the camp basis fields ──────────────────────────────────
 
@@ -54,6 +62,12 @@ export const campBasisSchema = z
     endDate: z.string().min(1, "Einddatum is verplicht"),
     registrationDeadline: z.string().min(1, "Inschrijfdeadline is verplicht"),
     prices: campPricesSchema,
+    acceptOnlinePayment: z.boolean(),
+    acceptManualPayment: z.boolean(),
+  })
+  .refine((d) => d.acceptOnlinePayment || d.acceptManualPayment, {
+    message: "Kies minstens één betaalmethode",
+    path: ["acceptManualPayment"],
   })
   .refine((d) => !d.startDate || !d.endDate || d.endDate >= d.startDate, {
     message: "Einddatum moet op of na de startdatum zijn",
@@ -71,6 +85,64 @@ export const campBasisSchema = z
   );
 
 export type CampBasisFormValues = z.infer<typeof campBasisSchema>;
+
+/**
+ * De betaalmethodes van het kamp, zoals bij een lessenreeks: online via Mollie (enkel als de organisatie met
+ * Mollie verbonden is) en overschrijving, met minstens één van de twee.
+ */
+function PaymentMethods({ control }: { control: Control<CampBasisFormValues> }) {
+  const t = useTranslations("camps");
+  const { data: mollie } = useQuery({
+    queryKey: MOLLIE_CONNECTION_QUERY_KEY,
+    queryFn: getMollieConnectionStatus,
+  });
+  const mollieConnected = mollie?.connected ?? false;
+  const { field: online } = useController({ control, name: "acceptOnlinePayment" });
+  const { field: manual, fieldState: manualState } = useController({ control, name: "acceptManualPayment" });
+
+  // Online betalen kan nooit aangevinkt blijven zonder Mollie-koppeling. Pas forceren zodra de status echt geladen is,
+  // anders zou de laadtoestand een verbonden organisatie onterecht uitvinken.
+  useEffect(() => {
+    if (mollie && !mollieConnected && online.value) online.onChange(false);
+  }, [mollie, mollieConnected, online]);
+
+  return (
+    <fieldset>
+      <legend className="block text-sm font-medium text-gray-700 mb-1.5">{t("paymentMethodsTitle")}</legend>
+      <label
+        className={`flex items-center gap-2 text-sm text-gray-700 ${!mollieConnected ? "opacity-50" : ""}`}
+      >
+        <input
+          type="checkbox"
+          checked={online.value && mollieConnected}
+          disabled={!mollieConnected}
+          onChange={(e) => online.onChange(e.target.checked)}
+          className="w-4 h-4 accent-tennis-green"
+        />
+        {t("paymentOnline")}
+      </label>
+      {mollie && !mollieConnected && (
+        <p className="text-xs text-gray-500 mt-1">
+          {t("paymentOnlineNeedsMollie")}{" "}
+          <Link href="/dashboard/settings" className="underline">
+            {t("paymentConnectMollie")}
+          </Link>
+        </p>
+      )}
+      <label className="flex items-center gap-2 text-sm text-gray-700 mt-2">
+        <input
+          type="checkbox"
+          checked={manual.value}
+          onChange={(e) => manual.onChange(e.target.checked)}
+          className="w-4 h-4 accent-tennis-green"
+        />
+        {t("paymentManual")}
+      </label>
+      <p className="text-[11px] text-gray-400 mt-1">{t("paymentMethodsHint")}</p>
+      <FieldError message={manualState.error?.message} />
+    </fieldset>
+  );
+}
 
 function Label({
   children,
@@ -252,6 +324,8 @@ export function CampBasisFields({
           <FieldError message={errors.maxParticipants?.message} />
         </div>
       </div>
+
+      <PaymentMethods control={control} />
 
       {showPrices && (
         <div>

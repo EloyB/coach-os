@@ -67,6 +67,8 @@ export interface CampDetailDto {
   prices: CampPriceDto[];
   isCancelled: boolean;
   cancellationReason: string | null;
+  acceptOnlinePayment: boolean;
+  acceptManualPayment: boolean;
 }
 
 export interface PublicCampDto {
@@ -113,6 +115,10 @@ export interface CreateCampRequest {
   days: CreateCampDayRequest[];
   /** Weglaten laat de bestaande prijsopties ongemoeid. */
   prices?: SaveCampPriceRequest[];
+  /** Online betalen via Mollie aanbieden; enkel mogelijk als de organisatie met Mollie verbonden is. */
+  acceptOnlinePayment: boolean;
+  /** Overschrijving/cash aanbieden. Minstens één van de twee is verplicht. */
+  acceptManualPayment: boolean;
 }
 
 export type UpdateCampRequest = CreateCampRequest & { isActive: boolean };
@@ -170,6 +176,8 @@ export interface SubmitCampEnrollmentResult {
 export interface CampPaymentOptions {
   price: number;
   onlineAvailable: boolean;
+  /** Overschrijving/cash wordt door het kamp aangeboden. */
+  manualAvailable: boolean;
 }
 
 export interface CampEnrollmentDto {

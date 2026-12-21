@@ -65,6 +65,8 @@ export function CampEditForm({ camp, onCancel, onSaved }: CampEditFormProps) {
       endDate: camp.endDate,
       registrationDeadline: toDateOnly(camp.registrationDeadline),
       prices: detailToPrices(camp),
+      acceptOnlinePayment: camp.acceptOnlinePayment,
+      acceptManualPayment: camp.acceptManualPayment,
     },
   });
 
@@ -83,6 +85,8 @@ export function CampEditForm({ camp, onCancel, onSaved }: CampEditFormProps) {
             endDate: values.endDate,
             registrationDeadline: values.registrationDeadline,
             prices: values.prices,
+            acceptOnlinePayment: values.acceptOnlinePayment,
+            acceptManualPayment: values.acceptManualPayment,
           },
           days,
         ),

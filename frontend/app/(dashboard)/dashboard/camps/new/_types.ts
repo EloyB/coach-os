@@ -13,6 +13,8 @@ export type CampStep1Data = {
   endDate: string; // yyyy-MM-dd
   registrationDeadline: string; // yyyy-MM-dd
   prices: CampPriceDraft[];
+  acceptOnlinePayment: boolean;
+  acceptManualPayment: boolean;
 };
 
 /** Prijsoptie in het formulier; `amount` is NaN zolang het veld leeg is. */
@@ -127,6 +129,8 @@ export function buildCampRequest(
     // would shift the date by the UTC offset and land on the wrong day in CET).
     registrationDeadline: step1.registrationDeadline + "T00:00:00Z",
     maxParticipants: step1.maxParticipants,
+    acceptOnlinePayment: step1.acceptOnlinePayment,
+    acceptManualPayment: step1.acceptManualPayment,
     prices: step1.prices.map((p) => ({
       id: p.id,
       label: p.label.trim(),
