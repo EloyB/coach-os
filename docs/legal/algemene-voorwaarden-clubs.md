@@ -1,8 +1,8 @@
 # Algemene voorwaarden CoachOS — voor clubs en scholen
 
-**Versie:** 2026-12-01
-**In werking vanaf:** 01/12/2026
-**Laatst bijgewerkt:** 01/12/2026
+**Versie:** 2026-12-21
+**In werking vanaf:** 21/12/2026
+**Laatst bijgewerkt:** 21/12/2026
 **Taal:** Nederlands. Bij een vertaling heeft de Nederlandstalige versie voorrang.
 
 Deze voorwaarden gelden tussen Studio Swyft en de organisatie die CoachOS gebruikt. Ze vormen samen met de [verwerkersovereenkomst](./verwerkersovereenkomst.md) één geheel. De voorwaarden voor spelers die zich via CoachOS inschrijven voor lessen staan in een apart document.
@@ -62,7 +62,7 @@ Contact: info@coach-os.be.
 
 6.2. **Prijzen** zijn in euro en exclusief btw.
 
-6.3. **Meer leerlingen dan de formule toelaat.** Een overschrijding tot 10% boven de limiet rekenen we niet aan. Boven die marge rekenen we € 3 (exclusief btw) aan per extra Actieve leerling per abonnementsjaar. Dat gebeurt bij de volgende verlenging, op dezelfde factuur. Wordt de limiet duidelijk en blijvend overschreden, dan kunnen we de Klant voorstellen over te stappen naar een hogere formule.
+6.3. **Meer leerlingen dan de formule toelaat.** Een overschrijding tot 10% boven de limiet rekenen we niet aan. Boven die marge rekenen we € 3 (exclusief btw) aan per extra Actieve leerling per abonnementsjaar. Dat gebeurt bij de volgende verlenging, op een aparte factuur. Wordt de limiet duidelijk en blijvend overschreden, dan kunnen we de Klant voorstellen over te stappen naar een hogere formule.
 
 6.4. **Overstappen naar een hogere formule** kan op elk moment. Het verschil voor de resterende periode wordt pro rata aangerekend. Overstappen naar een lagere formule gaat in bij de volgende verlenging.
 

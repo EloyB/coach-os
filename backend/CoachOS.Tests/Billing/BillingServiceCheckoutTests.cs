@@ -81,7 +81,7 @@ public class BillingServiceCheckoutTests
         subscription.Plan.Should().Be(SubscriptionPlan.Match);
         subscription.Interval.Should().Be(BillingInterval.Yearly);
         subscription.PaymentMethod.Should().Be(BillingPaymentMethod.BankTransfer);
-        subscription.Price.Should().Be(890m);
+        subscription.Price.Should().Be(890m, "de verlenging rekent de catalogusprijs");
         subscription.StudentLimit.Should().Be(500);
         subscription.OverageMarginPercent.Should().Be(10m);
         subscription.OveragePricePerStudent.Should().Be(3m);
@@ -91,14 +91,62 @@ public class BillingServiceCheckoutTests
         SubscriptionPayment payment = (await _ctx.ReloadPaymentsAsync(org.Id)).Single();
         payment.Kind.Should().Be(SubscriptionPaymentKind.BankTransfer);
         payment.Status.Should().Be(SubscriptionPaymentStatus.Open);
-        payment.AmountInclVat.Should().Be(1076.90m);
+        payment.AmountInclVat.Should().Be(968m);
         payment.DueDate.Should().Be(BillingTestContext.Today.AddDays(30));
         payment.InvoiceStatus.Should().Be(InvoiceStatus.Pending);
 
         _ctx.Mollie.Verify(m => m.CreateFirstPaymentAsync(It.IsAny<BillingPaymentRequest>(), It.IsAny<CancellationToken>()), Times.Never);
         _ctx.Email.Verify(e => e.SendSubscriptionStartedAsync(
-            "admin@brederode.be", "TC Brederode", "Match", "jaar", 1076.90m, new DateOnly(2026, 11, 5), true,
-            BillingTestContext.Today.AddDays(30), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            "admin@brederode.be", "TC Brederode", "Match", "jaar", 968m, new DateOnly(2026, 11, 5), true,
+            BillingTestContext.Today.AddDays(30), It.IsAny<string>(), 1076.90m, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>De actie geldt t.e.m. 30/06/2027; daarna betaalt ook een nieuwe club meteen de catalogusprijs.</summary>
+    [TestCase("2027-06-30", 968)]
+    [TestCase("2027-07-01", 1076.90)]
+    public async Task StartCheckout_MatchYearlyMollie_ChargesOfferOnlyUntilLastDay(string date, decimal expected)
+    {
+        (Organization org, _) = await _ctx.SeedOrganizationAsync(SubscriptionStatus.Locked);
+        _ctx.Time.Advance(DateOnly.Parse(date).ToDateTime(new TimeOnly(10, 0)) - _ctx.Time.GetUtcNow().DateTime);
+
+        await _sut.StartCheckoutAsync(org.Id, Checkout(SubscriptionPlan.Match, BillingInterval.Yearly, BillingPaymentMethod.Mollie));
+
+        (await _ctx.ReloadPaymentsAsync(org.Id)).Single().AmountInclVat.Should().Be(expected);
+        _ctx.Mollie.Verify(m => m.CreateFirstPaymentAsync(
+            It.Is<BillingPaymentRequest>(r => r.Amount == expected), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestCase(SubscriptionPaymentStatus.Paid, 1076.90, null)]
+    [TestCase(SubscriptionPaymentStatus.Refunded, 968, 800)]
+    public async Task StartCheckout_MatchYearly_OfferOnlyForClubsThatNeverPaid(
+        SubscriptionPaymentStatus earlier, decimal expected, int? shownOffer)
+    {
+        (Organization org, Subscription subscription) = await _ctx.SeedOrganizationAsync(SubscriptionStatus.Locked);
+        SubscriptionPayment old = SubscriptionPayment.ForPeriod(subscription, SubscriptionPaymentKind.First,
+            BillingPaymentMethod.Mollie, SubscriptionPlan.Game, BillingInterval.Monthly,
+            new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31), 25m);
+        old.Status = earlier;
+        _ctx.Db.SubscriptionPayments.Add(old);
+        await _ctx.Db.SaveChangesAsync();
+        _ctx.Db.ChangeTracker.Clear();
+
+        BillingOverviewDto overview = (await _sut.GetOverviewAsync(org.Id)).Value!;
+        await _sut.StartCheckoutAsync(org.Id, Checkout(SubscriptionPlan.Match, BillingInterval.Yearly, BillingPaymentMethod.Mollie));
+
+        overview.Plans.Single(p => p.Name == "Match").FirstYearPrice.Should().Be(shownOffer);
+        overview.Plans.Where(p => p.Name != "Match").Should().OnlyContain(p => p.FirstYearPrice == null);
+        (await _ctx.ReloadPaymentsAsync(org.Id)).Single(p => p.Plan == SubscriptionPlan.Match).AmountInclVat.Should().Be(expected);
+    }
+
+    [TestCase(SubscriptionPlan.Match, BillingInterval.Monthly, 107.69)]
+    [TestCase(SubscriptionPlan.Set, BillingInterval.Yearly, 592.90)]
+    public async Task StartCheckout_OtherPlans_KeepCataloguePrice(SubscriptionPlan plan, BillingInterval interval, decimal expected)
+    {
+        (Organization org, _) = await _ctx.SeedOrganizationAsync();
+
+        await _sut.StartCheckoutAsync(org.Id, Checkout(plan, interval, BillingPaymentMethod.Mollie));
+
+        (await _ctx.ReloadPaymentsAsync(org.Id)).Single().AmountInclVat.Should().Be(expected);
     }
 
     [Test]
