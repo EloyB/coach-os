@@ -124,7 +124,7 @@ public class BillingPaymentSyncService(
                 return await RefundDuplicateFirstPaymentAsync(payment, ct);
 
             subscription.ActivatePaidPlan(payment.Plan, payment.Interval, BillingPaymentMethod.Mollie,
-                payment.PeriodStart, payment.PeriodEnd, payment.AmountExclVat);
+                payment.PeriodStart, payment.PeriodEnd);
         }
 
         if (!await TrySaveClaimAsync(payment.MolliePaymentId!, ct))

@@ -109,6 +109,35 @@ public class BillingPaymentSyncServiceTests
         (await _ctx.ReloadPaymentsAsync(org.Id)).Single().Status.Should().Be(SubscriptionPaymentStatus.Open);
     }
 
+    [Test]
+    public async Task Sync_MatchYearlyOffer_RenewsAtCataloguePrice()
+    {
+        (Organization org, _) = await _ctx.SeedOrganizationAsync(trialEndsAt: new DateOnly(2026, 11, 4));
+        await _billing.StartCheckoutAsync(org.Id, new CheckoutRequest(
+            (int)SubscriptionPlan.Match, (int)BillingInterval.Yearly, (int)BillingPaymentMethod.Mollie));
+        _ctx.Db.ChangeTracker.Clear();
+        SubscriptionPayment first = (await _ctx.ReloadPaymentsAsync(org.Id)).Single();
+        first.AmountInclVat.Should().Be(968m);
+        _ctx.FakeMollie.SetFakeStatus(first.MolliePaymentId!, "paid");
+
+        await _sut.SyncAsync(first.MolliePaymentId!);
+        _ctx.Db.ChangeTracker.Clear();
+
+        Subscription subscription = await _ctx.ReloadSubscriptionAsync(org.Id);
+        subscription.Price.Should().Be(890m);
+        _ctx.Mollie.Verify(m => m.CreateSubscriptionAsync(
+            It.Is<BillingSubscriptionRequest>(r => r.Amount == 1076.90m), It.IsAny<CancellationToken>()), Times.Once);
+
+        string renewalId = _ctx.FakeMollie.AddFakeRecurringPayment(
+            subscription.MollieSubscriptionId!, subscription.MollieCustomerId!, 1076.90m, "paid");
+        await _sut.SyncAsync(renewalId);
+
+        SubscriptionPayment renewal = (await _ctx.ReloadPaymentsAsync(org.Id))
+            .Single(p => p.Kind == SubscriptionPaymentKind.Recurring);
+        renewal.AmountExclVat.Should().Be(890m);
+        renewal.Status.Should().Be(SubscriptionPaymentStatus.Paid);
+    }
+
     private async Task<(Organization Org, Subscription Subscription)> ActiveMollieSubscriptionAsync()
     {
         (Organization org, SubscriptionPayment first) = await StartMollieCheckoutAsync();

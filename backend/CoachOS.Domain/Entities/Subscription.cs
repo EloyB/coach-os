@@ -51,7 +51,10 @@ public class Subscription : BaseEntity
 
     public bool IsActive { get; set; } = true;
 
-    /// <summary>Snapshot van het aangerekende bedrag (EUR, excl. btw) voor het gekozen interval.</summary>
+    /// <summary>
+    /// Snapshot van de verlengprijs (EUR, excl. btw) voor het gekozen interval. De eerste periode
+    /// kan goedkoper zijn: dat bedrag staat op de <see cref="SubscriptionPayment"/>.
+    /// </summary>
     public decimal Price { get; set; }
 
     // --- Platform-billing (ons Mollie-account) ---
@@ -103,12 +106,12 @@ public class Subscription : BaseEntity
     /// </summary>
     public void ActivatePaidPlan(
         SubscriptionPlan plan, BillingInterval interval, BillingPaymentMethod method,
-        DateOnly periodStart, DateOnly periodEnd, decimal priceExclVat)
+        DateOnly periodStart, DateOnly periodEnd)
     {
         Plan = plan;
         Interval = interval;
         PaymentMethod = method;
-        Price = priceExclVat;
+        Price = Subscriptions.SubscriptionPlanCatalog.PriceFor(plan, interval);
         StudentLimit = Subscriptions.SubscriptionPlanCatalog.Get(plan).StudentLimit;
         OverageMarginPercent = Subscriptions.SubscriptionPlanCatalog.OverageMarginPercent;
         OveragePricePerStudent = Subscriptions.SubscriptionPlanCatalog.OveragePricePerStudent;
