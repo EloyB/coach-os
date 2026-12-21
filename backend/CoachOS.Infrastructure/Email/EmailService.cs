@@ -609,9 +609,10 @@ public class EmailService(
     public Task SendSubscriptionStartedAsync(
         string toEmail, string organizationName, string planName, string intervalLabel,
         decimal amountInclVat, DateOnly periodStart, bool bankTransfer, DateOnly? dueDate,
-        string manageUrl, CancellationToken ct = default)
+        string manageUrl, decimal? renewalAmountInclVat, CancellationToken ct = default)
         => SendBillingNoticeAsync(toEmail, organizationName,
-            BillingEmails.SubscriptionStarted(planName, intervalLabel, amountInclVat, periodStart, bankTransfer, dueDate),
+            BillingEmails.SubscriptionStarted(planName, intervalLabel, amountInclVat, periodStart, bankTransfer, dueDate,
+                renewalAmountInclVat),
             manageUrl, ct);
 
     public Task SendSubscriptionPaymentFailedAsync(

@@ -221,7 +221,10 @@ public interface IEmailService
         string organizationName,
         CancellationToken ct = default);
 
-    /// <summary>Bevestiging dat een betaald abonnement is afgesloten (Mollie of overschrijving).</summary>
+    /// <summary>
+    /// Bevestiging dat een betaald abonnement is afgesloten (Mollie of overschrijving). De
+    /// verlengprijs komt enkel in de mail als die afwijkt van het eerste bedrag.
+    /// </summary>
     Task SendSubscriptionStartedAsync(
         string toEmail,
         string organizationName,
@@ -232,6 +235,7 @@ public interface IEmailService
         bool bankTransfer,
         DateOnly? dueDate,
         string manageUrl,
+        decimal? renewalAmountInclVat,
         CancellationToken ct = default);
 
     /// <summary>Een automatische verlenging is mislukt; bevat een link om alsnog te betalen.</summary>

@@ -143,7 +143,7 @@ public class BillingPaymentSyncService(
             await TryAsync(() => email.SendSubscriptionStartedAsync(
                 organization.Email, organization.Name, payment.Plan.ToString(), BillingService.IntervalLabel(payment.Interval),
                 payment.AmountInclVat, payment.PeriodStart, bankTransfer: false, dueDate: null,
-                $"{_frontendBaseUrl}/dashboard/settings/subscription", ct), "bevestigingsmail");
+                $"{_frontendBaseUrl}/dashboard/settings/subscription", BelgianVat.Gross(subscription.Price), ct), "bevestigingsmail");
         }
 
         return Result.Ok();

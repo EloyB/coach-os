@@ -398,7 +398,7 @@ public class BillingService(
             return Result<CheckoutResultDto>.Fail(new Error(ErrorCodes.Conflict, ConcurrentCheckoutMessage));
 
         logger.LogInformation("Organisatie {OrgId} sloot {Plan} ({Interval}) af per overschrijving", organization.Id, plan, interval);
-        await TrySendStartedMailAsync(organization, payment, ct);
+        await TrySendStartedMailAsync(organization, subscription, payment, ct);
         return Result<CheckoutResultDto>.Ok(new CheckoutResultDto(null));
     }
 
@@ -458,14 +458,16 @@ public class BillingService(
         return Result<CheckoutResultDto>.Ok(new CheckoutResultDto(created.Value.CheckoutUrl));
     }
 
-    private async Task TrySendStartedMailAsync(Organization organization, SubscriptionPayment payment, CancellationToken ct)
+    private async Task TrySendStartedMailAsync(
+        Organization organization, Subscription subscription, SubscriptionPayment payment, CancellationToken ct)
     {
         try
         {
             await email.SendSubscriptionStartedAsync(
                 organization.Email, organization.Name, payment.Plan.ToString(), IntervalLabel(payment.Interval),
                 payment.AmountInclVat, payment.PeriodStart, payment.Method == BillingPaymentMethod.BankTransfer,
-                payment.DueDate, $"{_frontendBaseUrl}/dashboard/settings/subscription", ct);
+                payment.DueDate, $"{_frontendBaseUrl}/dashboard/settings/subscription",
+                BelgianVat.Gross(subscription.Price), ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

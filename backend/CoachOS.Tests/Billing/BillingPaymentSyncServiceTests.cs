@@ -70,7 +70,7 @@ public class BillingPaymentSyncServiceTests
             It.IsAny<CancellationToken>()), Times.Once);
         _ctx.Email.Verify(e => e.SendSubscriptionStartedAsync(
             "admin@brederode.be", "TC Brederode", "Set", "maand", 59.29m, new DateOnly(2026, 11, 5), false, null,
-            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            It.IsAny<string>(), 59.29m, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Test]
@@ -127,6 +127,9 @@ public class BillingPaymentSyncServiceTests
         subscription.Price.Should().Be(890m);
         _ctx.Mollie.Verify(m => m.CreateSubscriptionAsync(
             It.Is<BillingSubscriptionRequest>(r => r.Amount == 1076.90m), It.IsAny<CancellationToken>()), Times.Once);
+        _ctx.Email.Verify(e => e.SendSubscriptionStartedAsync(
+            It.IsAny<string>(), It.IsAny<string>(), "Match", "jaar", 968m, It.IsAny<DateOnly>(), false, null,
+            It.IsAny<string>(), 1076.90m, It.IsAny<CancellationToken>()), Times.Once);
 
         string renewalId = _ctx.FakeMollie.AddFakeRecurringPayment(
             subscription.MollieSubscriptionId!, subscription.MollieCustomerId!, 1076.90m, "paid");

@@ -19,16 +19,20 @@ public static class BillingEmails
 
     public static BillingEmailContent SubscriptionStarted(
         string planName, string intervalLabel, decimal amountInclVat, DateOnly periodStart,
-        bool bankTransfer, DateOnly? dueDate)
+        bool bankTransfer, DateOnly? dueDate, decimal? renewalAmountInclVat)
     {
         string payment = bankTransfer
             ? $"Je ontvangt een factuur van {Amount(amountInclVat)} (incl. btw), te betalen per overschrijving voor {Date(dueDate ?? periodStart)}."
             : $"We ontvingen je betaling van {Amount(amountInclVat)} (incl. btw). Je abonnement wordt elke {intervalLabel} automatisch verlengd; opzeggen kan altijd in je instellingen.";
 
+        string renewal = renewalAmountInclVat is decimal amount && amount != amountInclVat
+            ? $" Vanaf de verlenging betaal je {Amount(amount)} (incl. btw) per {intervalLabel}."
+            : "";
+
         return new BillingEmailContent(
             $"Je CoachOS {planName}-abonnement is actief",
             $"Welkom bij CoachOS {planName}",
-            $"Je {planName}-abonnement (per {intervalLabel}) gaat in op {Date(periodStart)}. {payment}",
+            $"Je {planName}-abonnement (per {intervalLabel}) gaat in op {Date(periodStart)}. {payment}{renewal}",
             "Naar je abonnement");
     }
 

@@ -108,9 +108,9 @@ public class OutboxEmailServiceTests
         yield return Case("OrganizationDeletionCancelled", s => s.SendOrganizationDeletionCancelledAsync(
             "oc@x.be", "TC Ace"));
         yield return Case("SubscriptionStarted", s => s.SendSubscriptionStartedAsync(
-            "ss@x.be", "TC Ace", "Set", "jaarlijks", 1199.88m, D1, true, D2, "https://x/manage"));
+            "ss@x.be", "TC Ace", "Set", "jaarlijks", 1199.88m, D1, true, D2, "https://x/manage", 1299.88m));
         yield return Case("SubscriptionStartedWithoutDueDate", s => s.SendSubscriptionStartedAsync(
-            "ss@x.be", "TC Ace", "Game", "maandelijks", 49.99m, D1, false, null, "https://x/manage"));
+            "ss@x.be", "TC Ace", "Game", "maandelijks", 49.99m, D1, false, null, "https://x/manage", null));
         yield return Case("SubscriptionPaymentFailed", s => s.SendSubscriptionPaymentFailedAsync(
             "sp@x.be", "TC Ace", 99.99m, "https://x/pay"));
         yield return Case("SubscriptionInvitation", s => s.SendSubscriptionInvitationAsync(

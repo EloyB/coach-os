@@ -98,7 +98,7 @@ public class BillingServiceCheckoutTests
         _ctx.Mollie.Verify(m => m.CreateFirstPaymentAsync(It.IsAny<BillingPaymentRequest>(), It.IsAny<CancellationToken>()), Times.Never);
         _ctx.Email.Verify(e => e.SendSubscriptionStartedAsync(
             "admin@brederode.be", "TC Brederode", "Match", "jaar", 968m, new DateOnly(2026, 11, 5), true,
-            BillingTestContext.Today.AddDays(30), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            BillingTestContext.Today.AddDays(30), It.IsAny<string>(), 1076.90m, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>De actie geldt t.e.m. 30/06/2027; daarna betaalt ook een nieuwe club meteen de catalogusprijs.</summary>
