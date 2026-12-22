@@ -249,10 +249,17 @@ public class AssignmentService(
         if (!exists)
             return Result<Guid>.Fail(new Error(ErrorCodes.NotFound, "Lessenreeks niet gevonden."));
 
-        var enrollments = await enrollmentRepo.GetBySeriesAsync(seriesId, organizationId, ct);
-        var selected = enrollments.Where(e => request.EnrollmentIds.Contains(e.Id)).ToList();
+        // Per id laden, mét tracking: GetBySeriesAsync levert niet-gevolgde entiteiten, waardoor het koppelen aan de groep
+        // en het gelijktrekken van het maximum nooit werden opgeslagen.
+        List<Enrollment> selected = [];
+        foreach (Guid enrollmentId in request.EnrollmentIds.Distinct())
+        {
+            Enrollment? enrollment = await enrollmentRepo.GetByIdAsync(enrollmentId, organizationId, ct);
+            if (enrollment is not null && enrollment.LessonSerieId == seriesId)
+                selected.Add(enrollment);
+        }
 
-        if (selected.Count != request.EnrollmentIds.Count)
+        if (selected.Count != request.EnrollmentIds.Distinct().Count())
             return Result<Guid>.Fail(
                 new Error(ErrorCodes.Validation, "Eén of meer inschrijvingen niet gevonden."));
 

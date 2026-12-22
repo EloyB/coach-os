@@ -334,13 +334,21 @@ public class AssignmentMaxGroupSizeTests
         result.Errors[0].Message.Should().Contain("Gust (max. 3)");
     }
 
+    // Het groeperen laadt de inschrijvingen per id (mét tracking). Via GetBySeriesAsync (zonder tracking) werd de wijziging
+    // nooit opgeslagen: een echte database vangt dat, een mock niet.
+    private void ArrangeLoadById(params Enrollment[] enrollments)
+    {
+        foreach (Enrollment e in enrollments)
+            _enrollmentRepo.Setup(r => r.GetByIdAsync(e.Id, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(e);
+    }
+
     [Test]
     public async Task CreateGroup_AdminFormedGroup_GetsTheStrictestMaximumOfItsMembers()
     {
         Enrollment lead = Person("Lead", 4);
         Enrollment mate = Person("Mate", 2);
         _seriesRepo.Setup(r => r.ExistsAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        _enrollmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync([lead, mate]);
+        ArrangeLoadById(lead, mate);
         _groupRepo.Setup(r => r.CountBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
 
         Result<Guid> result = await _service.CreateGroupAsync(
@@ -358,7 +366,7 @@ public class AssignmentMaxGroupSizeTests
         Enrollment b = Person("B", 1);
         Enrollment c = Person("C", 3);
         _seriesRepo.Setup(r => r.ExistsAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        _enrollmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync([a, b, c]);
+        ArrangeLoadById(a, b, c);
         _groupRepo.Setup(r => r.CountBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
 
         await _service.CreateGroupAsync(SeriesId, new CreateGroupRequest { EnrollmentIds = [a.Id, b.Id, c.Id] }, OrgId);
