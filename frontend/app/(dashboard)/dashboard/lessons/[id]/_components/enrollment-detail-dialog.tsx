@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenEndedSeries } from "./use-open-ended-series";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -74,6 +75,7 @@ export function EnrollmentDetailDialog({
   onMarkGroupPaid?: () => void;
 }) {
   const t = useTranslations("enrollmentDetail");
+  const openEnded = useOpenEndedSeries();
 
   const { data: prefsData, isLoading: prefsLoading } = useQuery({
     queryKey: ["enrollmentPrefs", seriesId],
@@ -305,7 +307,7 @@ export function EnrollmentDetailDialog({
               )}
               <DetailRow
                 label={t("maxGroupSize")}
-                value={String(enrollment.maxGroupSize)}
+                value={openEnded && enrollment.maxGroupSize === 4 ? t("maxGroupSizeMore") : String(enrollment.maxGroupSize)}
               />
             </dl>
 

@@ -71,6 +71,7 @@ public class EnrollmentService(
             EnrollmentCount = enrollmentCount,
             MinimumAvailableSlots = series.MinimumAvailableSlots,
             MaxGroupSize = GroupSizeRules.SeriesMax(series.WeeklyTemplate.Select(w => w.MaxStudents)),
+            MaxGroupSizeIsOpenEnded = GroupSizeRules.HasLargeSlots(series.WeeklyTemplate.Select(w => w.MaxStudents)),
             AllowSoloEnrollment = series.AllowSoloEnrollment,
             AllowGroupEnrollment = series.AllowGroupEnrollment,
             PriceOptions = series.Prices
@@ -431,6 +432,15 @@ public class EnrollmentService(
             // maximum voor iedereen mee omhoog: een groep kan niet groter zijn dan het maximum dat ze zelf koos.
             int newGroupSize = group.Members.Count(m =>
                 m.Status is EnrollmentStatus.Confirmed or EnrollmentStatus.Pending or EnrollmentStatus.PendingPayment) + 1;
+            if (newGroupSize > GroupSizeRules.AbsoluteMax)
+            {
+                // Een groep kan niet groter dan het absolute maximum zijn: anders zou het maximum van iedereen boven de
+                // grens komen en zou de groep daarna zelfs niet meer te bewerken zijn.
+                await unitOfWork.RollbackTransactionAsync(ct);
+                return Result<Guid>.Fail(new Error(ErrorCodes.Validation,
+                    $"Een groep kan uit hoogstens {GroupSizeRules.AbsoluteMax} personen bestaan."));
+            }
+
             int groupMaxGroupSize = Math.Max(leader.MaxGroupSize, newGroupSize);
             if (groupMaxGroupSize != leader.MaxGroupSize)
             {
@@ -734,7 +744,7 @@ public class EnrollmentService(
             int slotSize = assignments
                 .Where(a => a.WeeklyTemplateEntryId == own.WeeklyTemplateEntryId)
                 .Sum(PlanningProposalBuilder.GetEffectiveAssignmentSize);
-            if (slotSize > requested.Value)
+            if (slotSize > GroupSizeRules.Effective(requested.Value))
                 return new Error(ErrorCodes.Validation,
                     $"Het maximum kan niet verlaagd worden naar {requested.Value}: deze inschrijving staat in een tijdslot " +
                     $"met {slotSize} personen. Haal ze eerst uit dat tijdslot.");

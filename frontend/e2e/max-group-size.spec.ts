@@ -212,6 +212,52 @@ test.describe("Inschrijven: maximum aantal personen per les", () => {
   });
 });
 
+test.describe("Reeks met een slot groter dan 4: '4 of meer'", () => {
+  const OPEN_ENDED = { maxGroupSizeIsOpenEnded: true };
+
+  test("het formulier noemt de hoogste keuze '4 of meer' en zegt dat ook in de zin", async ({ page }) => {
+    await page.route(`${API_URL}/public/lessonseries/${SERIES_ID}/timeslots`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+    await mockApi(page, "GET", `/public/lessonseries/${SERIES_ID}`, { ...TEST_PUBLIC_SERIES, ...OPEN_ENDED });
+    await mockApi(page, "GET", `/public/lessonseries/${SERIES_ID}/form`, null, 204);
+    const submitted: { body?: SubmitEnrollmentRequest } = {};
+    await page.route(`${API_URL}/public/lessonseries/${SERIES_ID}/enroll`, (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      submitted.body = route.request().postDataJSON() as SubmitEnrollmentRequest;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify("enrollment-id") });
+    });
+    await page.goto(`/enroll/${SERIES_ID}`);
+    const inputs = page.locator('input[type="text"]');
+    await inputs.nth(0).fill("Els");
+    await inputs.nth(1).fill("Peeters");
+    await page.locator('input[type="email"]').fill("els@example.com");
+    await page.locator('input[type="tel"]').fill("0470 12 34 56");
+    await page.getByLabel(/geboortedatum/i).first().fill("1985-01-01");
+
+    const question = page.getByRole("radiogroup", { name: "Samen met andere spelers?" });
+    await expect(question.getByText("Tot 3 personen")).toBeVisible();
+    await expect(question.getByText("Tot 4 personen")).toHaveCount(0);
+    await question.getByText("4 of meer personen").click();
+
+    await expect(page.locator("p[aria-live='polite']")).toContainText("In je les mogen er 4 of meer zitten.");
+    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await expect.poll(() => submitted.body).toBeDefined();
+    expect(submitted.body?.maxGroupSize).toBe(4);
+  });
+
+  test("een gewone reeks blijft 'Tot 4 personen' zeggen", async ({ page }) => {
+    await page.route(`${API_URL}/public/lessonseries/${SERIES_ID}/timeslots`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+    await mockApi(page, "GET", `/public/lessonseries/${SERIES_ID}`, TEST_PUBLIC_SERIES);
+    await mockApi(page, "GET", `/public/lessonseries/${SERIES_ID}/form`, null, 204);
+    await page.goto(`/enroll/${SERIES_ID}`);
+
+    const question = page.getByRole("radiogroup", { name: "Samen met andere spelers?" });
+    await expect(question.getByText("Tot 4 personen")).toBeVisible();
+    await expect(question.getByText("4 of meer personen")).toHaveCount(0);
+  });
+});
+
 test.describe("Planning: tijdslot groter dan het gekozen maximum", () => {
   const SLOT_1 = "11111111-2222-3333-4444-555555555555";
   const SLOT_2 = "22222222-2222-3333-4444-555555555555";

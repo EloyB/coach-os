@@ -16,6 +16,8 @@ interface TogetherWithOthersFieldProps {
   max: number;
   /** Toont de rand in de foutkleur (de vraag is verplicht en nog niet beantwoord). */
   invalid?: boolean;
+  /** De reeks heeft een slot groter dan 4: de hoogste keuze (4) betekent dan "4 of meer". */
+  openEnded?: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export function TogetherWithOthersField({
   own,
   max,
   invalid = false,
+  openEnded = false,
 }: TogetherWithOthersFieldProps) {
   const t = useTranslations("enrollments");
   const name = useId();
@@ -64,7 +67,11 @@ export function TogetherWithOthersField({
               onChange={() => onChange(option === own ? null : option)}
               className="sr-only"
             />
-            {option === own ? t("together_none") : t("together_up_to", { count: option })}
+            {option === own
+              ? t("together_none")
+              : openEnded && option === 4
+                ? t("together_more")
+                : t("together_up_to", { count: option })}
           </label>
         );
       })}

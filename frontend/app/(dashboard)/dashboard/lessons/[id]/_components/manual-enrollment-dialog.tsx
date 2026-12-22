@@ -128,6 +128,7 @@ export function ManualEnrollmentDialog({
                   onChange={setMaxGroupSize}
                   min={1}
                   max={maxGroupSizeLimit}
+                  openEnded={series?.maxGroupSizeIsOpenEnded}
                 />
               </div>
             </div>

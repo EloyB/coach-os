@@ -49,6 +49,7 @@ import {
 } from "@/lib/api/enrollments";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { EnrollmentDetailDialog } from "./enrollment-detail-dialog";
+import { useOpenEndedSeries } from "./use-open-ended-series";
 import { canEditEnrollment, isEnrollmentManager, isHeadTrainerViewer } from "@/lib/auth";
 import { ManualEnrollmentDialog } from "./manual-enrollment-dialog";
 
@@ -170,10 +171,11 @@ function SectionHeading({ label, count }: { label: string; count: number }) {
  */
 function MaxGroupSizeChip({ max, own }: { max: number; own: number }) {
   const t = useTranslations("enrollmentsTable");
+  const openEnded = useOpenEndedSeries();
   if (max <= own) return null;
   return (
     <Badge className="shrink-0 border-0 bg-blue-50 text-blue-700 text-[10px]" title={t("maxGroupSize")}>
-      {t("maxChip", { count: max })}
+      {openEnded && max === 4 ? t("maxChipMore") : t("maxChip", { count: max })}
     </Badge>
   );
 }

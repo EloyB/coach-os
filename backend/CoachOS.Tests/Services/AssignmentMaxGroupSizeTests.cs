@@ -295,4 +295,74 @@ public class AssignmentMaxGroupSizeTests
 
         result.IsSuccess.Should().BeTrue();
     }
+
+    [Test]
+    public async Task Create_HighestChoiceHasNoPersonalLimit_InASlotLargerThanFour()
+    {
+        // "4 of meer": zes personen in een groot slot geeft geen waarschuwing voor wie de hoogste keuze maakte.
+        foreach (string name in new[] { "Bram", "Carl", "Dora", "Eef", "Fien" })
+            PlaceSolo(Person(name, 4), SlotId);
+        Enrollment gust = Person("Gust", 4);
+        Arrange(gust);
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(new LessonSerie
+        {
+            Id = SeriesId, OrganizationId = OrgId, Name = "Groepsles",
+            WeeklyTemplate = [new WeeklyTemplateEntry { Id = SlotId, LessonSerieId = SeriesId, DayOfWeek = 1, MaxStudents = 20 }],
+        });
+
+        Result<Guid> result = await Create(gust);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Create_LowerChoiceStillWarnsInASlotLargerThanFour()
+    {
+        foreach (string name in new[] { "Bram", "Carl", "Dora", "Eef", "Fien" })
+            PlaceSolo(Person(name, 4), SlotId);
+        Enrollment gust = Person("Gust", 3);
+        Arrange(gust);
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(new LessonSerie
+        {
+            Id = SeriesId, OrganizationId = OrgId, Name = "Groepsles",
+            WeeklyTemplate = [new WeeklyTemplateEntry { Id = SlotId, LessonSerieId = SeriesId, DayOfWeek = 1, MaxStudents = 20 }],
+        });
+
+        Result<Guid> result = await Create(gust);
+
+        result.Errors[0].Code.Should().Be(ErrorCodes.Conflict);
+        result.Errors[0].Message.Should().Contain("Gust (max. 3)");
+    }
+
+    [Test]
+    public async Task CreateGroup_AdminFormedGroup_GetsTheStrictestMaximumOfItsMembers()
+    {
+        Enrollment lead = Person("Lead", 4);
+        Enrollment mate = Person("Mate", 2);
+        _seriesRepo.Setup(r => r.ExistsAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _enrollmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync([lead, mate]);
+        _groupRepo.Setup(r => r.CountBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
+
+        Result<Guid> result = await _service.CreateGroupAsync(
+            SeriesId, new CreateGroupRequest { EnrollmentIds = [lead.Id, mate.Id] }, OrgId);
+
+        result.IsSuccess.Should().BeTrue();
+        lead.MaxGroupSize.Should().Be(2);
+        mate.MaxGroupSize.Should().Be(2);
+    }
+
+    [Test]
+    public async Task CreateGroup_NeverLowerThanTheGroupSize()
+    {
+        Enrollment a = Person("A", 1);
+        Enrollment b = Person("B", 1);
+        Enrollment c = Person("C", 3);
+        _seriesRepo.Setup(r => r.ExistsAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _enrollmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync([a, b, c]);
+        _groupRepo.Setup(r => r.CountBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
+
+        await _service.CreateGroupAsync(SeriesId, new CreateGroupRequest { EnrollmentIds = [a.Id, b.Id, c.Id] }, OrgId);
+
+        new[] { a, b, c }.Should().OnlyContain(e => e.MaxGroupSize == 3, "een groep van 3 kan geen maximum 1 hebben");
+    }
 }

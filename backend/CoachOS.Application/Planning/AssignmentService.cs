@@ -1,3 +1,4 @@
+using CoachOS.Domain.Common;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Planning.DTOs;
 using CoachOS.Domain.Entities;
@@ -272,8 +273,15 @@ public class AssignmentService(
 
         await enrollmentGroupRepo.AddAsync(group, ct);
 
+        // Eén maximum voor de hele groep: het strengste van de leden, maar nooit lager dan de groepsgrootte.
+        // Anders zou het maximum van een lid genegeerd worden (de planner leest het maximum van de groep).
+        int groupMaxGroupSize = Math.Max(selected.Min(e => e.MaxGroupSize), selected.Count);
+
         foreach (var enrollment in selected)
+        {
             enrollment.EnrollmentGroupId = group.Id;
+            enrollment.MaxGroupSize = groupMaxGroupSize;
+        }
 
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -397,7 +405,7 @@ public class AssignmentService(
 
         // Het maximum is nooit lager dan de eigen groep, ook niet bij onverwachte data (zoals in de planner).
         return active
-            .Select(e => new Participant(e.StudentName, Math.Max(e.MaxGroupSize, active.Count)))
+            .Select(e => new Participant(e.StudentName, Math.Max(GroupSizeRules.Effective(e.MaxGroupSize), active.Count)))
             .ToList();
     }
 

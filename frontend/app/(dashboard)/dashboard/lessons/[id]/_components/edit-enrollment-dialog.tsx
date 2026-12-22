@@ -227,6 +227,7 @@ export function EditEnrollmentDialog({
               onChange={(value) => form.setValue("maxGroupSize", value, { shouldDirty: true })}
               min={ownSize}
               max={maxGroupSizeLimit}
+              openEnded={series?.maxGroupSizeIsOpenEnded}
             />
             <p className="mt-1 text-xs text-gray-400">
               {inGroup ? `${t("maxGroupSizeGroupHint")} ` : ""}

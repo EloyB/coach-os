@@ -322,6 +322,9 @@
     "together_title": "Samen met andere spelers?",
     "together_none": "Liever niet",
     "together_up_to": "Tot {count} personen",
+    "together_more": "4 of meer personen",
+    "summary_lesson_more_solo": "In je les mogen er <b>4 of meer</b> zitten.",
+    "summary_lesson_more_group": "In jullie les mogen er <b>4 of meer</b> zitten.",
     "together_required": "Kies of je liever niet samen met andere spelers les volgt, of tot hoeveel personen.",
     "remove_member": "Verwijderen",
     "remove_member_locked": "Deze reeks is enkel voor groepen: minstens 2 personen",
@@ -394,6 +397,7 @@
     "manualAdd": "Manueel toevoegen",
     "maxGroupSize": "Max. personen per les",
     "maxChip": "max. {count}",
+    "maxChipMore": "4 of meer",
     "maxGroupSizeEdit": "Maximum aantal personen per les",
     "maxGroupSizeGroupHint": "Geldt voor de hele groep.",
     "maxGroupSizeLowerHint": "Lager dan het huidige tijdslot kan pas nadat je de inschrijving uit dat tijdslot haalt.",
@@ -449,6 +453,7 @@
     "markGroupPaid": "Markeer hele groep als betaald",
     "markMemberPaidLabel": "Markeer {name} als betaald",
     "maxGroupSize": "Max. personen per les",
+    "maxGroupSizeMore": "4 of meer",
     "yes": "Ja",
     "no": "Nee",
     "viaContact": "via {email}",
@@ -1820,7 +1825,9 @@
     "hint1": "alleen",
     "hint2": "max. 2 personen",
     "hint3": "max. 3 personen",
-    "hint4": "max. 4 personen"
+    "hint4": "max. 4 personen",
+    "option4OrMore": "4 of meer",
+    "hint4OrMore": "geen limiet"
   },
   "richText": {
     "bold": "Vet",

@@ -1,3 +1,4 @@
+using CoachOS.Domain.Common;
 using CoachOS.Application.Planning.DTOs;
 using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
@@ -67,8 +68,9 @@ internal static class PlanningProposalBuilder
                 EnrollmentIds: memberEnrollments.Select(e => e.Id).ToList(),
                 StudentNames: memberEnrollments.Select(e => e.StudentName).ToList(),
                 Size: memberEnrollments.Count,
-                // Een groep kiest één maximum voor iedereen: dat van de leider (leden erven het).
-                MaxGroupSize: leaderEnrollment?.MaxGroupSize ?? memberEnrollments.Min(e => e.MaxGroupSize),
+                // Een groep kiest één maximum voor iedereen. Zijn er toch verschillende waarden (bv. een groep die de
+                // admin zelf vormde, of oudere data), dan telt het strengste: niemands keuze wordt genegeerd.
+                MaxGroupSize: memberEnrollments.Min(e => e.MaxGroupSize),
                 Preferences: groupPrefs));
 
             foreach (var e in memberEnrollments)
@@ -174,11 +176,11 @@ internal static class PlanningProposalBuilder
                 .Where(IsActiveEnrollment)
                 .Select(m => m.MaxGroupSize)
                 .ToList();
-            return maxima.Count > 0 ? Math.Max(maxima.Min(), maxima.Count) : int.MaxValue;
+            return maxima.Count > 0 ? Math.Max(GroupSizeRules.Effective(maxima.Min()), maxima.Count) : int.MaxValue;
         }
 
         return assignment.Enrollment is not null && IsActiveEnrollment(assignment.Enrollment)
-            ? Math.Max(assignment.Enrollment.MaxGroupSize, 1)
+            ? Math.Max(GroupSizeRules.Effective(assignment.Enrollment.MaxGroupSize), 1)
             : int.MaxValue;
     }
 

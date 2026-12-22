@@ -59,6 +59,7 @@ public partial class ApplicationMapper
             MaxAge = ls.MaxAge,
             MinimumAvailableSlots = ls.MinimumAvailableSlots,
             MaxGroupSize = GroupSizeRules.SeriesMax(ls.WeeklyTemplate.Select(w => w.MaxStudents)),
+            MaxGroupSizeIsOpenEnded = GroupSizeRules.HasLargeSlots(ls.WeeklyTemplate.Select(w => w.MaxStudents)),
             LessonCount = lessonCount,
             EnrolledCount = enrolledCount,
             TotalCapacity = totalCapacity,
