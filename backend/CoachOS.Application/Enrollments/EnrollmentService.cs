@@ -734,12 +734,17 @@ public class EnrollmentService(
         // Verlagen onder de grootte van het tijdslot waarin ze nu al staat, is niet toegestaan.
         HashSet<Guid> memberIds = members.Select(m => m.Id).ToHashSet();
         Guid? groupId = enrollment.EnrollmentGroupId;
-        IReadOnlyList<ScheduleAssignment> assignments =
-            await scheduleAssignmentRepo.GetBySeriesAsync(lessonSeriesId, organizationId, ct);
+        // Enkel toewijzingen die echt blijven staan: vergrendeld, wacht op bevestiging of bevestigd.
+        // Een niet-vergrendeld voorstel wordt bij de volgende planning toch vervangen en mag het
+        // verlagen van het maximum dus niet blokkeren (zelfde regel als PlanningService).
+        List<ScheduleAssignment> assignments = (await scheduleAssignmentRepo.GetBySeriesAsync(
+                lessonSeriesId, organizationId, ct))
+            .Where(a => (a.IsLocked && a.Status == ScheduleAssignmentStatus.Proposed)
+                        || a.Status is ScheduleAssignmentStatus.AwaitingConfirmation or ScheduleAssignmentStatus.Confirmed)
+            .ToList();
         foreach (ScheduleAssignment own in assignments.Where(a =>
-                     a.Status != ScheduleAssignmentStatus.Declined
-                     && ((a.EnrollmentId.HasValue && memberIds.Contains(a.EnrollmentId.Value))
-                         || (groupId.HasValue && a.EnrollmentGroupId == groupId))))
+                     (a.EnrollmentId.HasValue && memberIds.Contains(a.EnrollmentId.Value))
+                         || (groupId.HasValue && a.EnrollmentGroupId == groupId)))
         {
             int slotSize = assignments
                 .Where(a => a.WeeklyTemplateEntryId == own.WeeklyTemplateEntryId)
