@@ -17,8 +17,8 @@ namespace CoachOS.Tests.Privacy;
 [TestFixture]
 public class MaxGroupSizeMigrationPostgresTests
 {
-    private const string PreviousMigration = "20261121142455_AddCampDateOfBirthAndActiveSince";
-    private const string ThisMigration = "20261124200719_ReplaceIsOpenToGroupingWithMaxGroupSize";
+    private const string PreviousMigration = "20261221161204_AddCampPaymentMethods";
+    private const string ThisMigration = "20261222165319_ReplaceIsOpenToGroupingWithMaxGroupSize";
 
     private string? _admin;
     private string? _database;
