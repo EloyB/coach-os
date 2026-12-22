@@ -114,11 +114,11 @@ public class EnrollmentMaxGroupSizeTests
         return (leader, all[1]);
     }
 
-    private void PlaceInSlot(Enrollment enrollment, Guid slotId, ScheduleAssignmentStatus status = ScheduleAssignmentStatus.Proposed)
+    private void PlaceInSlot(Enrollment enrollment, Guid slotId, ScheduleAssignmentStatus status = ScheduleAssignmentStatus.Confirmed, bool isLocked = false)
         => _assignments.Add(new ScheduleAssignment
         {
             Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId, WeeklyTemplateEntryId = slotId,
-            EnrollmentId = enrollment.Id, Enrollment = enrollment, Status = status,
+            EnrollmentId = enrollment.Id, Enrollment = enrollment, Status = status, IsLocked = isLocked,
         });
 
     // ── Bewerken ─────────────────────────────────────────────────────────────
@@ -173,6 +173,26 @@ public class EnrollmentMaxGroupSizeTests
 
         result.Errors[0].Message.Should().Contain("hoger dan wat deze reeks toelaat (2)");
         anna.MaxGroupSize.Should().Be(1);
+    }
+
+    [Test]
+    public async Task Edit_UnlockedProposalDoesNotBlockLowering_ButLockedProposalDoes()
+    {
+        // Een niet-vergrendeld voorstel wordt bij de volgende planning toch vervangen.
+        Enrollment anna = Person("Anna", 4);
+        ArrangeEnrollment(anna);
+        PlaceInSlot(anna, SlotA, ScheduleAssignmentStatus.Proposed);
+        PlaceInSlot(Person("Bram", 4), SlotA, ScheduleAssignmentStatus.Proposed);
+        PlaceInSlot(Person("Carl", 4), SlotA, ScheduleAssignmentStatus.Proposed);
+
+        (await _service.UpdateBasicEnrollmentAsync(SeriesId, anna.Id, OrgId, Edit(anna, 1))).IsSuccess.Should().BeTrue();
+
+        Enrollment dina = Person("Dina", 4);
+        ArrangeEnrollment(dina);
+        PlaceInSlot(dina, SlotB, ScheduleAssignmentStatus.Proposed, isLocked: true);
+        PlaceInSlot(Person("Eva", 4), SlotB, ScheduleAssignmentStatus.Proposed, isLocked: true);
+
+        (await _service.UpdateBasicEnrollmentAsync(SeriesId, dina.Id, OrgId, Edit(dina, 1))).IsSuccess.Should().BeFalse();
     }
 
     [Test]
@@ -238,7 +258,7 @@ public class EnrollmentMaxGroupSizeTests
         _assignments.Add(new ScheduleAssignment
         {
             Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId, WeeklyTemplateEntryId = SlotA,
-            EnrollmentGroupId = leader.EnrollmentGroupId, EnrollmentGroup = leader.EnrollmentGroup, Status = ScheduleAssignmentStatus.Proposed,
+            EnrollmentGroupId = leader.EnrollmentGroupId, EnrollmentGroup = leader.EnrollmentGroup, Status = ScheduleAssignmentStatus.Confirmed,
         });
         PlaceInSlot(Person("Bram", 4), SlotA);
 
