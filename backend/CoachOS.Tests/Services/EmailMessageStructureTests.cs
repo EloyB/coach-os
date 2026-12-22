@@ -57,6 +57,15 @@ public class EmailMessageStructureTests
         if (Directory.Exists(_pickupDir)) Directory.Delete(_pickupDir, recursive: true);
     }
 
+    [TestCase(null)]
+    [TestCase("club@tennis.be")]
+    public void BuildMessage_SetsReplyToOnlyWhenGiven(string? replyTo)
+    {
+        using MailMessage message = _sut.BuildMessage("anna@b.be", "Anna", "Onderwerp", Html, replyTo);
+
+        message.ReplyToList.Select(a => a.Address).Should().Equal(replyTo is null ? [] : [replyTo]);
+    }
+
     [Test]
     public void BuildMessage_HtmlBody_AddsPlainTextViewBeforeHtmlView()
     {

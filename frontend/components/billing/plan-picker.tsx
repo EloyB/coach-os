@@ -77,6 +77,7 @@ export function PlanPicker({ overview, pending, onCheckout }: PlanPickerProps) {
         {overview.plans.map((plan) => {
           const isSelected = selected.plan === plan.plan;
           const net = planPrice(plan, interval);
+          const firstYear = interval === "Yearly" && plan.firstYearPrice !== null;
           return (
             <button
               key={plan.plan}
@@ -100,10 +101,18 @@ export function PlanPicker({ overview, pending, onCheckout }: PlanPickerProps) {
               <p className="text-lg font-bold text-gray-900 mt-1">
                 {formatEuro(net)}
                 <span className="text-xs font-normal text-gray-400 ml-1">
-                  {interval === "Yearly" ? t("perYear") : t("perMonth")}
+                  {firstYear ? t("firstYear") : interval === "Yearly" ? t("perYear") : t("perMonth")}
                 </span>
               </p>
               <p className="text-[11px] text-gray-400">{t("inclVat", { amount: formatEuro(grossAmount(net)) })}</p>
+              {firstYear && (
+                <p className="text-xs font-semibold text-gray-700 mt-1">
+                  {t("thenPerYear", {
+                    amount: formatEuro(plan.yearlyPrice),
+                    gross: formatEuro(grossAmount(plan.yearlyPrice)),
+                  })}
+                </p>
+              )}
               <p className="text-xs text-gray-600 mt-2">{t("studentLimit", { count: plan.studentLimit })}</p>
             </button>
           );

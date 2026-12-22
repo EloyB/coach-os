@@ -13,6 +13,8 @@ export interface PlanOption {
   monthlyPrice: number;
   yearlyPrice: number;
   studentLimit: number;
+  /** Actieprijs voor het eerste jaar van een nieuwe abonnee; null = geen actie. */
+  firstYearPrice: number | null;
 }
 
 /** Bedrag incl. 21% btw, afgerond op centen. */
@@ -36,8 +38,9 @@ export function canPayByBankTransfer(interval: BillingIntervalName): boolean {
   return interval === "Yearly";
 }
 
+/** Wat je nu betaalt: bij jaarlijks de actieprijs voor het eerste jaar als die er is. */
 export function planPrice(plan: PlanOption, interval: BillingIntervalName): number {
-  return interval === "Yearly" ? plan.yearlyPrice : plan.monthlyPrice;
+  return interval === "Yearly" ? (plan.firstYearPrice ?? plan.yearlyPrice) : plan.monthlyPrice;
 }
 
 /** Belgisch ondernemingsnummer: 10 cijfers, beginnend met 0 of 1, met of zonder "BE" (zelfde regel als de backend). */

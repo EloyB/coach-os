@@ -59,6 +59,8 @@ public class BillingService(
                 : (today.AddDays(-365), today);
         int activeStudents = await students.CountAsync(organizationId, from, to, ct);
 
+        var newSubscriber = IsNewSubscriber(history);
+
         return Result<BillingOverviewDto>.Ok(new BillingOverviewDto
         {
             Status = (subscription?.Status ?? SubscriptionStatus.Legacy).ToString(),
@@ -82,7 +84,8 @@ public class BillingService(
             OveragePricePerStudent = SubscriptionPlanCatalog.OveragePricePerStudent,
             Plans = SubscriptionPlanCatalog.Plans.Values
                 .OrderBy(p => (int)p.Plan)
-                .Select(p => new PlanOptionDto((int)p.Plan, p.Name, p.MonthlyPrice, p.YearlyPrice, p.StudentLimit))
+                .Select(p => new PlanOptionDto((int)p.Plan, p.Name, p.MonthlyPrice, p.YearlyPrice, p.StudentLimit,
+                    newSubscriber ? SubscriptionPlanCatalog.FirstYearOffer(p.Plan, BillingInterval.Yearly, today) : null))
                 .ToList(),
             Profile = profile is null ? null : ToDto(profile),
             // Foutdetails van de facturatie zijn intern: enkel de superadmin ziet ze.
@@ -175,7 +178,9 @@ public class BillingService(
         // dezelfde club kan maar één de eerste opslag winnen (de andere krijgt Conflict).
         subscription.ConcurrencyStamp = Guid.NewGuid();
 
-        decimal priceExclVat = SubscriptionPlanCatalog.PriceFor(plan, interval);
+        var newSubscriber = IsNewSubscriber(await payments.ListByOrganizationAsync(organizationId, ct));
+        decimal priceExclVat = (newSubscriber ? SubscriptionPlanCatalog.FirstYearOffer(plan, interval, today) : null)
+                               ?? SubscriptionPlanCatalog.PriceFor(plan, interval);
         DateOnly periodStart = BillingPeriods.FirstPeriodStart(subscription, today);
         DateOnly periodEnd = BillingPeriods.PeriodEnd(periodStart, interval);
 
@@ -358,6 +363,10 @@ public class BillingService(
         }
     }
 
+    /// <summary>Nieuwe abonnee (komt in aanmerking voor de actie): nog nooit iets betaald.</summary>
+    private static bool IsNewSubscriber(IReadOnlyList<SubscriptionPayment> history)
+        => history.All(p => p.Status != SubscriptionPaymentStatus.Paid);
+
     private async Task NotifySuperAdminAsync(string subject, string body, CancellationToken ct)
     {
         string to = superAdminOptions.Value.Email;
@@ -377,7 +386,7 @@ public class BillingService(
         Organization organization, Subscription subscription, SubscriptionPlan plan, BillingInterval interval,
         DateOnly periodStart, DateOnly periodEnd, decimal priceExclVat, DateOnly today, CancellationToken ct)
     {
-        subscription.ActivatePaidPlan(plan, interval, BillingPaymentMethod.BankTransfer, periodStart, periodEnd, priceExclVat);
+        subscription.ActivatePaidPlan(plan, interval, BillingPaymentMethod.BankTransfer, periodStart, periodEnd);
 
         SubscriptionPayment payment = SubscriptionPayment.ForPeriod(
             subscription, SubscriptionPaymentKind.BankTransfer, BillingPaymentMethod.BankTransfer,
@@ -389,7 +398,7 @@ public class BillingService(
             return Result<CheckoutResultDto>.Fail(new Error(ErrorCodes.Conflict, ConcurrentCheckoutMessage));
 
         logger.LogInformation("Organisatie {OrgId} sloot {Plan} ({Interval}) af per overschrijving", organization.Id, plan, interval);
-        await TrySendStartedMailAsync(organization, payment, ct);
+        await TrySendStartedMailAsync(organization, subscription, payment, ct);
         return Result<CheckoutResultDto>.Ok(new CheckoutResultDto(null));
     }
 
@@ -449,14 +458,16 @@ public class BillingService(
         return Result<CheckoutResultDto>.Ok(new CheckoutResultDto(created.Value.CheckoutUrl));
     }
 
-    private async Task TrySendStartedMailAsync(Organization organization, SubscriptionPayment payment, CancellationToken ct)
+    private async Task TrySendStartedMailAsync(
+        Organization organization, Subscription subscription, SubscriptionPayment payment, CancellationToken ct)
     {
         try
         {
             await email.SendSubscriptionStartedAsync(
                 organization.Email, organization.Name, payment.Plan.ToString(), IntervalLabel(payment.Interval),
                 payment.AmountInclVat, payment.PeriodStart, payment.Method == BillingPaymentMethod.BankTransfer,
-                payment.DueDate, $"{_frontendBaseUrl}/dashboard/settings/subscription", ct);
+                payment.DueDate, $"{_frontendBaseUrl}/dashboard/settings/subscription",
+                BelgianVat.Gross(subscription.Price), ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

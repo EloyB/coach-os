@@ -34,6 +34,25 @@ public class EmailService(
         return ms.ToArray();
     }
 
+    private const string PlatformFooterContact =
+        " — vragen? <a href=\"mailto:info@coach-os.be\" style=\"color:#2D5016;text-decoration:none;font-weight:600\">info@coach-os.be</a>";
+
+    /// <summary>Clubadres voor het bericht in behandeling; de outbox-worker zet het.</summary>
+    internal string? ClubReplyTo { get; set; }
+
+    /// <summary>
+    /// Contacttekst voor mails aan spelers en ouders: met een clubadres kan er op de mail
+    /// geantwoord worden, anders blijft de bestaande tekst met de CoachOS-footer staan.
+    /// </summary>
+    private Dictionary<string, string> WithClubContact(Dictionary<string, string> tokens, string fallback = "")
+    {
+        tokens["contactLine"] = ClubReplyTo is null
+            ? fallback
+            : $"Vragen? Antwoord gewoon op deze mail, dan komt je bericht bij je club ({ClubReplyTo}).";
+        tokens["raw:footerContact"] = ClubReplyTo is null ? PlatformFooterContact : string.Empty;
+        return tokens;
+    }
+
     public async Task SendWebsiteWaitlistAsync(string email, string token, CancellationToken ct = default)
     {
         if (!System.Text.RegularExpressions.Regex.IsMatch(token, "\\A[a-f0-9]{64}\\z"))
@@ -101,46 +120,46 @@ public class EmailService(
         string studentEmail, string studentName, string seriesName,
         IReadOnlyList<string>? participantNames = null, CancellationToken ct = default)
     {
-        var html = renderer.Render("enrollment-confirmation", new Dictionary<string, string>
+        var html = renderer.Render("enrollment-confirmation", WithClubContact(new Dictionary<string, string>
         {
             ["studentName"] = studentName,
             ["seriesName"] = seriesName,
             ["participantsLine"] = ParticipantsLine(participantNames, "Ingeschreven"),
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Vragen? Neem contact op met je trainer of club."));
         await SendAsync(studentEmail, studentName,
-            $"Inschrijving bevestigd: {seriesName}", html, ct);
+            $"Inschrijving bevestigd: {seriesName}", html, ct, clubReply: true);
     }
 
     public async Task SendGroupMemberAddedAsync(
         string studentEmail, string studentName, string seriesName, string groupName,
         CancellationToken ct = default)
     {
-        var html = renderer.Render("group-member-added", new Dictionary<string, string>
+        var html = renderer.Render("group-member-added", WithClubContact(new Dictionary<string, string>
         {
             ["studentName"] = studentName,
             ["seriesName"] = seriesName,
             ["groupName"] = groupName,
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Vragen? Neem contact op met je trainer of club."));
         await SendAsync(studentEmail, studentName,
-            $"Toegevoegd aan {groupName}: {seriesName}", html, ct);
+            $"Toegevoegd aan {groupName}: {seriesName}", html, ct, clubReply: true);
     }
 
     public async Task SendEnrollmentPendingCashAsync(
         string studentEmail, string studentName, string seriesName, decimal amount,
         IReadOnlyList<string>? participantNames = null, CancellationToken ct = default)
     {
-        string html = renderer.Render("enrollment-pending-cash", new Dictionary<string, string>
+        string html = renderer.Render("enrollment-pending-cash", WithClubContact(new Dictionary<string, string>
         {
             ["studentName"] = studentName,
             ["seriesName"] = seriesName,
             ["amount"] = $"€ {amount.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("nl-BE"))}",
             ["participantsLine"] = ParticipantsLine(participantNames, "Ingeschreven"),
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Vragen? Neem contact op met je trainer of club."));
         await SendAsync(studentEmail, studentName,
-            $"Plek gereserveerd: {seriesName}", html, ct);
+            $"Plek gereserveerd: {seriesName}", html, ct, clubReply: true);
     }
 
     public async Task SendScheduleConfirmationAsync(
@@ -157,7 +176,7 @@ public class EmailService(
         var dayName = DaysNl[netIndex];
         var courtLine = string.IsNullOrWhiteSpace(courtName) ? string.Empty : $"Baan: {courtName}";
 
-        var html = renderer.Render("schedule-confirmation", new Dictionary<string, string>
+        var html = renderer.Render("schedule-confirmation", WithClubContact(new Dictionary<string, string>
         {
             ["studentName"] = studentName,
             ["seriesName"] = seriesName,
@@ -168,9 +187,9 @@ public class EmailService(
             ["participantsLine"] = ParticipantsLine(participantNames, "Deze les is voor"),
             ["confirmationUrl"] = confirmationUrl,
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }));
         await SendAsync(studentEmail, studentName,
-            $"Bevestig je lesmoment: {seriesName}", html, ct);
+            $"Bevestig je lesmoment: {seriesName}", html, ct, clubReply: true);
     }
 
     public async Task SendScheduleConfirmationBundleAsync(
@@ -200,16 +219,16 @@ public class EmailService(
 
         string names = string.Join(", ", items.Select(i => i.ParticipantName));
 
-        var html = renderer.Render("schedule-confirmation-multi", new Dictionary<string, string>
+        var html = renderer.Render("schedule-confirmation-multi", WithClubContact(new Dictionary<string, string>
         {
             ["seriesName"] = seriesName,
             ["participantNames"] = names,
             ["raw:participantBlocks"] = blocks.ToString(),
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }));
 
         await SendAsync(contactEmail, names,
-            $"Bevestig de lesmomenten voor {names} — {seriesName}", html, ct);
+            $"Bevestig de lesmomenten voor {names} — {seriesName}", html, ct, clubReply: true);
     }
 
     public async Task SendScheduleInfoAsync(
@@ -221,7 +240,7 @@ public class EmailService(
         var dayName = DaysNl[(Math.Clamp(dayOfWeek, 0, 6) + 1) % 7];
         var courtLine = string.IsNullOrWhiteSpace(courtName) ? string.Empty : $"Baan: {courtName}";
 
-        var html = renderer.Render("schedule-info", new Dictionary<string, string>
+        var html = renderer.Render("schedule-info", WithClubContact(new Dictionary<string, string>
         {
             ["studentName"] = toName,
             ["seriesName"] = seriesName,
@@ -231,9 +250,9 @@ public class EmailService(
             ["endTime"] = endTime,
             ["courtLine"] = courtLine,
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Klopt er iets niet? Neem dan contact op met je club."));
         await SendAsync(toEmail, toName,
-            $"Je lesmoment is ingepland: {seriesName}", html, ct);
+            $"Je lesmoment is ingepland: {seriesName}", html, ct, clubReply: true);
     }
 
     public async Task SendAssignmentMovedAsync(
@@ -247,7 +266,7 @@ public class EmailService(
         string NewDay() => DaysNl[(Math.Clamp(newDayOfWeek, 0, 6) + 1) % 7];
         var courtLine = string.IsNullOrWhiteSpace(newCourtName) ? string.Empty : $"Baan: {newCourtName}";
 
-        var html = renderer.Render("assignment-moved", new Dictionary<string, string>
+        var html = renderer.Render("assignment-moved", WithClubContact(new Dictionary<string, string>
         {
             ["studentName"] = toName,
             ["seriesName"] = seriesName,
@@ -256,9 +275,9 @@ public class EmailService(
             ["courtLine"] = courtLine,
             ["participantsLine"] = ParticipantsLine(participantNames, "Deze les is voor"),
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Klopt dit nieuwe moment niet voor jou? Neem dan contact op met je club."));
         await SendAsync(toEmail, toName,
-            $"Je lesmoment is verplaatst: {seriesName}", html, ct);
+            $"Je lesmoment is verplaatst: {seriesName}", html, ct, clubReply: true);
     }
 
     public async Task SendStudentMagicLinkAsync(
@@ -325,7 +344,7 @@ public class EmailService(
             ? string.Empty
             : $"<em>Reden: {WebUtility.HtmlEncode(cancellationReason)}</em>";
 
-        string html = renderer.Render("lesson-cancellation", new Dictionary<string, string>
+        string html = renderer.Render("lesson-cancellation", WithClubContact(new Dictionary<string, string>
         {
             ["studentName"] = studentName,
             ["seriesName"] = seriesName,
@@ -334,9 +353,9 @@ public class EmailService(
             ["startTime"] = startTime.ToString("HH:mm"),
             ["raw:reasonBlock"] = reasonBlock,
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Neem contact op met je trainer of club voor meer informatie of om een inhaalles in te plannen."));
         await SendAsync(studentEmail, studentName,
-            $"Lesannulatie: {seriesName} op {dateText}", html, ct);
+            $"Lesannulatie: {seriesName} op {dateText}", html, ct, clubReply: true);
     }
 
     public async Task SendLessonRescheduledAsync(
@@ -356,7 +375,7 @@ public class EmailService(
             ? string.Empty
             : $"<em>Reden: {WebUtility.HtmlEncode(reason)}</em>";
 
-        string html = renderer.Render("lesson-rescheduled", new Dictionary<string, string>
+        string html = renderer.Render("lesson-rescheduled", WithClubContact(new Dictionary<string, string>
         {
             ["recipientName"] = toName,
             ["lessonLabel"] = lessonLabel,
@@ -370,9 +389,9 @@ public class EmailService(
             ["courtLine"] = courtLine,
             ["raw:reasonBlock"] = reasonBlock,
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Noteer de nieuwe datum in je agenda. Heb je vragen, neem contact op met je trainer of club."));
         await SendAsync(toEmail, toName,
-            $"Lesmoment verplaatst naar {newDateText}", html, ct);
+            $"Lesmoment verplaatst naar {newDateText}", html, ct, clubReply: true);
     }
 
     public async Task SendStandaloneLessonInvitationAsync(
@@ -395,7 +414,7 @@ public class EmailService(
         string notesLine = string.IsNullOrWhiteSpace(notes) ? string.Empty : notes!;
         string toName = string.IsNullOrWhiteSpace(firstName) ? toEmail : firstName!;
 
-        string html = renderer.Render("standalone-lesson-invitation", new Dictionary<string, string>
+        string html = renderer.Render("standalone-lesson-invitation", WithClubContact(new Dictionary<string, string>
         {
             ["greetingName"] = greetingName,
             ["dayName"] = dayName,
@@ -407,10 +426,10 @@ public class EmailService(
             ["notesLine"] = notesLine,
             ["invitationUrl"] = invitationUrl,
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }));
 
         await SendAsync(toEmail, toName,
-            $"Uitnodiging tennisles op {dateText}", html, ct);
+            $"Uitnodiging tennisles op {dateText}", html, ct, clubReply: true);
     }
 
     public async Task SendAccountEmailChangeAsync(
@@ -454,16 +473,16 @@ public class EmailService(
         DateOnly startDate, DateOnly endDate, string checkoutUrl, CancellationToken ct = default)
     {
         string period = $"{startDate:dd/MM/yyyy} tot {endDate:dd/MM/yyyy}";
-        string html = renderer.Render("camp-enrollment-payment", new Dictionary<string, string>
+        string html = renderer.Render("camp-enrollment-payment", WithClubContact(new Dictionary<string, string>
         {
             ["participantName"] = participantName,
             ["campName"] = campName,
             ["period"] = period,
             ["checkoutUrl"] = checkoutUrl,
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Vragen? Neem contact op met je club."));
         await SendAsync(participantEmail, participantName,
-            $"Inschrijving ontvangen: {campName}", html, ct);
+            $"Inschrijving ontvangen: {campName}", html, ct, clubReply: true);
     }
 
     public async Task SendCampEnrollmentConfirmedAsync(
@@ -471,15 +490,42 @@ public class EmailService(
         DateOnly startDate, DateOnly endDate, CancellationToken ct = default)
     {
         string period = $"{startDate:dd/MM/yyyy} tot {endDate:dd/MM/yyyy}";
-        string html = renderer.Render("camp-enrollment-confirmed", new Dictionary<string, string>
+        string html = renderer.Render("camp-enrollment-confirmed", WithClubContact(new Dictionary<string, string>
         {
             ["participantName"] = participantName,
             ["campName"] = campName,
             ["period"] = period,
             ["year"] = DateTime.UtcNow.Year.ToString(),
-        });
+        }, "Vragen? Neem contact op met je club."));
         await SendAsync(participantEmail, participantName,
-            $"Inschrijving bevestigd: {campName}", html, ct);
+            $"Inschrijving bevestigd: {campName}", html, ct, clubReply: true);
+    }
+
+    public async Task SendCampCancellationAsync(
+        string participantEmail, string participantName, string campName,
+        DateOnly startDate, DateOnly endDate, bool campCancelled, string? reason,
+        CancellationToken ct = default)
+    {
+        string camp = $"<strong style=\"color:#111827\">{WebUtility.HtmlEncode(campName)}</strong>";
+        string message = campCancelled
+            ? $"helaas gaat {camp} niet door. Het kamp is geannuleerd en je inschrijving vervalt."
+            : $"Je inschrijving voor {camp} is geannuleerd.";
+        string reasonBlock = string.IsNullOrWhiteSpace(reason)
+            ? string.Empty
+            : $"<em>Reden: {WebUtility.HtmlEncode(reason)}</em>";
+
+        string html = renderer.Render("camp-cancellation", WithClubContact(new Dictionary<string, string>
+        {
+            ["participantName"] = participantName,
+            ["campName"] = campName,
+            ["heading"] = campCancelled ? "Het kamp gaat niet door" : "Je inschrijving is geannuleerd",
+            ["raw:message"] = message,
+            ["raw:reasonBlock"] = reasonBlock,
+            ["period"] = $"{startDate:dd/MM/yyyy} tot {endDate:dd/MM/yyyy}",
+            ["year"] = DateTime.UtcNow.Year.ToString(),
+        }, "Vragen? Neem contact op met je club."));
+        string subject = campCancelled ? $"Kamp geannuleerd: {campName}" : $"Inschrijving geannuleerd: {campName}";
+        await SendAsync(participantEmail, participantName, subject, html, ct, clubReply: true);
     }
 
     public async Task SendEmailVerificationAsync(
@@ -563,9 +609,10 @@ public class EmailService(
     public Task SendSubscriptionStartedAsync(
         string toEmail, string organizationName, string planName, string intervalLabel,
         decimal amountInclVat, DateOnly periodStart, bool bankTransfer, DateOnly? dueDate,
-        string manageUrl, CancellationToken ct = default)
+        string manageUrl, decimal? renewalAmountInclVat, CancellationToken ct = default)
         => SendBillingNoticeAsync(toEmail, organizationName,
-            BillingEmails.SubscriptionStarted(planName, intervalLabel, amountInclVat, periodStart, bankTransfer, dueDate),
+            BillingEmails.SubscriptionStarted(planName, intervalLabel, amountInclVat, periodStart, bankTransfer, dueDate,
+                renewalAmountInclVat),
             manageUrl, ct);
 
     public Task SendSubscriptionPaymentFailedAsync(
@@ -605,7 +652,8 @@ public class EmailService(
     /// laatste de HTML. Omdat de HTML-view LinkedResources heeft, maakt System.Net.Mail
     /// daar zelf een multipart/related (HTML + cid-logo) van.
     /// </summary>
-    internal MailMessage BuildMessage(string toEmail, string toName, string subject, string htmlBody)
+    internal MailMessage BuildMessage(
+        string toEmail, string toName, string subject, string htmlBody, string? replyTo = null)
     {
         MailMessage message = new()
         {
@@ -614,6 +662,8 @@ public class EmailService(
         };
 
         message.To.Add(new MailAddress(toEmail, toName));
+        if (replyTo is not null)
+            message.ReplyToList.Add(new MailAddress(replyTo));
 
         // Platte-tekstvariant tegen MIME_HTML_ONLY. Volgorde telt: in
         // multipart/alternative staat de eenvoudigste variant eerst, de HTML laatst.
@@ -642,7 +692,7 @@ public class EmailService(
 
     private async Task SendAsync(
         string toEmail, string toName, string subject, string htmlBody,
-        CancellationToken ct = default, bool privateDelivery = false)
+        CancellationToken ct = default, bool privateDelivery = false, bool clubReply = false)
     {
         using SmtpClient smtp = new(_options.SmtpHost, _options.SmtpPort)
         {
@@ -651,7 +701,8 @@ public class EmailService(
             DeliveryMethod = SmtpDeliveryMethod.Network
         };
 
-        using MailMessage message = BuildMessage(toEmail, toName, subject, htmlBody);
+        using MailMessage message = BuildMessage(
+            toEmail, toName, subject, htmlBody, clubReply ? ClubReplyTo : null);
 
         try
         {

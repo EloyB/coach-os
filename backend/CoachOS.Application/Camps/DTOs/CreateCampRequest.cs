@@ -15,4 +15,6 @@ public record CreateCampRequest(
     DateTime RegistrationDeadline,
     int? MaxParticipants,
     List<CreateCampDayRequest> Days,
-    List<SaveCampPriceRequest>? Prices = null);
+    List<SaveCampPriceRequest>? Prices = null,
+    bool? AcceptOnlinePayment = null,
+    bool? AcceptManualPayment = null);

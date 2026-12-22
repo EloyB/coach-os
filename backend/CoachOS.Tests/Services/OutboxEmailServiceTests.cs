@@ -98,6 +98,8 @@ public class OutboxEmailServiceTests
             "cp@x.be", "Cleo", "Paaskamp", D1, D2, "https://x/checkout/c1"));
         yield return Case("CampEnrollmentConfirmed", s => s.SendCampEnrollmentConfirmedAsync(
             "cc@x.be", "Cleo", "Paaskamp", D1, D2));
+        yield return Case("CampCancellation", s => s.SendCampCancellationAsync(
+            "cx@x.be", "Cleo", "Paaskamp", D1, D2, true, "Te weinig inschrijvingen"));
         yield return Case("EmailVerification", s => s.SendEmailVerificationAsync("ev@x.be", "Eva", "482913"));
         yield return Case("TrialReminder", s => s.SendTrialReminderAsync(
             "tr2@x.be", "TC Ace", 3, D2, "https://app.x"));
@@ -106,9 +108,9 @@ public class OutboxEmailServiceTests
         yield return Case("OrganizationDeletionCancelled", s => s.SendOrganizationDeletionCancelledAsync(
             "oc@x.be", "TC Ace"));
         yield return Case("SubscriptionStarted", s => s.SendSubscriptionStartedAsync(
-            "ss@x.be", "TC Ace", "Set", "jaarlijks", 1199.88m, D1, true, D2, "https://x/manage"));
+            "ss@x.be", "TC Ace", "Set", "jaarlijks", 1199.88m, D1, true, D2, "https://x/manage", 1299.88m));
         yield return Case("SubscriptionStartedWithoutDueDate", s => s.SendSubscriptionStartedAsync(
-            "ss@x.be", "TC Ace", "Game", "maandelijks", 49.99m, D1, false, null, "https://x/manage"));
+            "ss@x.be", "TC Ace", "Game", "maandelijks", 49.99m, D1, false, null, "https://x/manage", null));
         yield return Case("SubscriptionPaymentFailed", s => s.SendSubscriptionPaymentFailedAsync(
             "sp@x.be", "TC Ace", 99.99m, "https://x/pay"));
         yield return Case("SubscriptionInvitation", s => s.SendSubscriptionInvitationAsync(

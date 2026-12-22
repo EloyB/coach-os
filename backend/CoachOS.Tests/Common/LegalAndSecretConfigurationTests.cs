@@ -8,14 +8,14 @@ namespace CoachOS.Tests.Common;
 [TestFixture]
 public class LegalAndSecretConfigurationTests
 {
-    [TestCase("algemene-voorwaarden-clubs.md")]
-    [TestCase("verwerkersovereenkomst.md")]
-    public void Vastgelegde_versie_komt_overeen_met_de_juridische_tekst(string document)
+    [TestCase("algemene-voorwaarden-clubs.md", LegalDocumentVersions.Terms)]
+    [TestCase("verwerkersovereenkomst.md", LegalDocumentVersions.DataProcessingAgreement)]
+    public void Vastgelegde_versie_komt_overeen_met_de_juridische_tekst(string document, string version)
     {
         var path = Path.Combine(FindRepoRoot(), "docs", "legal", document);
         var versionLine = File.ReadLines(path).First(l => l.StartsWith("**Versie:**"));
 
-        versionLine.Should().Be($"**Versie:** {LegalDocumentVersions.Current}");
+        versionLine.Should().Be($"**Versie:** {version}");
     }
 
     [Test]
@@ -23,8 +23,8 @@ public class LegalAndSecretConfigurationTests
     {
         var options = new RegistrationOptions();
 
-        options.TermsVersion.Should().Be(LegalDocumentVersions.Current);
-        options.DataProcessingAgreementVersion.Should().Be(LegalDocumentVersions.Current);
+        options.TermsVersion.Should().Be(LegalDocumentVersions.Terms);
+        options.DataProcessingAgreementVersion.Should().Be(LegalDocumentVersions.DataProcessingAgreement);
     }
 
     [Test]

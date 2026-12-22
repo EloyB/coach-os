@@ -15,7 +15,9 @@ public sealed record CheckoutRequest(int Plan, int Interval, int Method);
 /// <summary>Checkout-URL van Mollie, of null bij overschrijving (abonnement is dan meteen actief).</summary>
 public sealed record CheckoutResultDto(string? CheckoutUrl);
 
-public sealed record PlanOptionDto(int Plan, string Name, decimal MonthlyPrice, decimal YearlyPrice, int StudentLimit);
+/// <param name="FirstYearPrice">Actieprijs voor het eerste jaar van een nieuwe abonnee; null = geen actie.</param>
+public sealed record PlanOptionDto(
+    int Plan, string Name, decimal MonthlyPrice, decimal YearlyPrice, int StudentLimit, decimal? FirstYearPrice);
 
 public sealed record BillingProfileDto(
     string Name,

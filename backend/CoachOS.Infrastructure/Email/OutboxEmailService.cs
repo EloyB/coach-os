@@ -130,6 +130,12 @@ internal sealed class OutboxEmailService(IEmailOutboxWriter outbox) : IEmailServ
         => outbox.EnqueueAsync(new CampEnrollmentConfirmedMail(
             participantEmail, participantName, campName, startDate, endDate));
 
+    public Task SendCampCancellationAsync(
+        string participantEmail, string participantName, string campName, DateOnly startDate,
+        DateOnly endDate, bool campCancelled, string? reason, CancellationToken ct = default)
+        => outbox.EnqueueAsync(new CampCancellationMail(
+            participantEmail, participantName, campName, startDate, endDate, campCancelled, reason));
+
     public Task SendEmailVerificationAsync(
         string toEmail, string firstName, string code, CancellationToken ct = default)
         => outbox.EnqueueAsync(new EmailVerificationMail(toEmail, firstName, code));
@@ -153,10 +159,10 @@ internal sealed class OutboxEmailService(IEmailOutboxWriter outbox) : IEmailServ
     public Task SendSubscriptionStartedAsync(
         string toEmail, string organizationName, string planName, string intervalLabel,
         decimal amountInclVat, DateOnly periodStart, bool bankTransfer, DateOnly? dueDate,
-        string manageUrl, CancellationToken ct = default)
+        string manageUrl, decimal? renewalAmountInclVat, CancellationToken ct = default)
         => outbox.EnqueueAsync(new SubscriptionStartedMail(
             toEmail, organizationName, planName, intervalLabel, amountInclVat, periodStart,
-            bankTransfer, dueDate, manageUrl));
+            bankTransfer, dueDate, manageUrl, renewalAmountInclVat));
 
     public Task SendSubscriptionPaymentFailedAsync(
         string toEmail, string organizationName, decimal amountInclVat, string paymentUrl,

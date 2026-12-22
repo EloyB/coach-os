@@ -13,9 +13,9 @@ import {
 import type { BillingOverview, SubscriptionPayment } from "./api/billing";
 
 const plans: PlanOption[] = [
-  { plan: 1, name: "Game", monthlyPrice: 25, yearlyPrice: 250, studentLimit: 60 },
-  { plan: 2, name: "Set", monthlyPrice: 49, yearlyPrice: 490, studentLimit: 200 },
-  { plan: 3, name: "Match", monthlyPrice: 89, yearlyPrice: 890, studentLimit: 500 },
+  { plan: 1, name: "Game", monthlyPrice: 25, yearlyPrice: 250, studentLimit: 60, firstYearPrice: null },
+  { plan: 2, name: "Set", monthlyPrice: 49, yearlyPrice: 490, studentLimit: 200, firstYearPrice: null },
+  { plan: 3, name: "Match", monthlyPrice: 89, yearlyPrice: 890, studentLimit: 500, firstYearPrice: null },
 ];
 
 describe("grossAmount", () => {
@@ -98,5 +98,15 @@ describe("hasPendingMollieCheckout", () => {
     expect(hasPendingMollieCheckout(overview([payment({ status: "Paid" })]))).toBe(false);
     expect(hasPendingMollieCheckout(overview([payment({ kind: "BankTransfer", method: "BankTransfer" })]))).toBe(false);
     expect(hasPendingMollieCheckout(undefined)).toBe(false);
+  });
+});
+
+describe("planPrice met eerstejaarsactie", () => {
+  const match = { ...plans[2], firstYearPrice: 800 };
+
+  it("rekent de actieprijs enkel bij jaarlijks", () => {
+    expect(planPrice(match, "Yearly")).toBe(800);
+    expect(planPrice(match, "Monthly")).toBe(89);
+    expect(planPrice(plans[2], "Yearly")).toBe(890);
   });
 });

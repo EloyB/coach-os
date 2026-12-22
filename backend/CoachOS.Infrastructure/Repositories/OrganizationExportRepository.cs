@@ -60,7 +60,7 @@ public class OrganizationExportRepository(ApplicationDbContext db) : IOrganizati
 
     private async Task<IReadOnlyList<ExportTable>> GetCampTablesAsync(Guid org, CancellationToken ct) =>
     [
-        await TableAsync("camps", db.Camps.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,TennisClubId,Level,Name,Description,Price,StartDate,EndDate,RegistrationDeadline,MaxParticipants,IsActive", ct),
+        await TableAsync("camps", db.Camps.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,TennisClubId,Level,Name,Description,Price,AcceptOnlinePayment,AcceptManualPayment,StartDate,EndDate,RegistrationDeadline,MaxParticipants,IsActive,CancelledAt,CancellationReason", ct),
         await TableAsync("camp-prices", db.CampPrices.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,CampId,Label,Description,Amount,SortOrder", ct),
         await TableAsync("camp-days", db.CampDays.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,CampId,OrganizationId,Date,StartTime,EndTime", ct),
         await TableAsync("camp-trainers", db.CampDayTrainers.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,CampDayId,OrganizationId,TrainerId,StartTime,EndTime", ct),

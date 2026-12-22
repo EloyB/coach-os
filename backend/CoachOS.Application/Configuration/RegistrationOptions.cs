@@ -15,13 +15,13 @@ public class RegistrationOptions
     /// Versie van de algemene voorwaarden die bij registratie wordt vastgelegd. Moet gelijk zijn
     /// aan de <c>Versie</c> bovenaan <c>docs/legal/algemene-voorwaarden-clubs.md</c>.
     /// </summary>
-    public string TermsVersion { get; set; } = LegalDocumentVersions.Current;
+    public string TermsVersion { get; set; } = LegalDocumentVersions.Terms;
 
     /// <summary>
     /// Versie van de verwerkersovereenkomst die bij registratie wordt vastgelegd. Moet gelijk
     /// zijn aan de <c>Versie</c> bovenaan <c>docs/legal/verwerkersovereenkomst.md</c>.
     /// </summary>
-    public string DataProcessingAgreementVersion { get; set; } = LegalDocumentVersions.Current;
+    public string DataProcessingAgreementVersion { get; set; } = LegalDocumentVersions.DataProcessingAgreement;
 
     /// <summary>
     /// Noodrem: maximaal aantal nieuwe organisaties per uur, over alle IP's samen. Daarboven
@@ -37,6 +37,9 @@ public class RegistrationOptions
 /// <summary>Versie van de geldende juridische teksten in <c>docs/legal/</c>.</summary>
 public static class LegalDocumentVersions
 {
-    /// <summary>Definitieve teksten, in werking vanaf 01/12/2026.</summary>
-    public const string Current = "2026-12-01";
+    /// <summary>Algemene voorwaarden voor clubs (art. 6.3: meerprijs op een aparte factuur).</summary>
+    public const string Terms = "2026-12-21";
+
+    /// <summary>Verwerkersovereenkomst, in werking vanaf 01/12/2026.</summary>
+    public const string DataProcessingAgreement = "2026-12-01";
 }

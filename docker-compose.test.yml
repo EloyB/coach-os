@@ -13,6 +13,11 @@ services:
     restart: "no"
   backend:
     container_name: !reset null
+    environment:
+      # Alle live tests delen deze vensters; met de standaarden (30 publiek, 300 per IP, per minuut)
+      # vallen ze willekeurig om.
+      RateLimiting__PublicPermitLimit: "1000"
+      RateLimiting__PermitLimitPerIp: "3000"
   frontend:
     container_name: !reset null
   pgadmin:

@@ -167,6 +167,20 @@ public interface IEmailService
         DateOnly endDate,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Annulatie van een kampinschrijving: het hele kamp gaat niet door (<paramref name="campCancelled"/>),
+    /// of enkel deze inschrijving is geannuleerd.
+    /// </summary>
+    Task SendCampCancellationAsync(
+        string participantEmail,
+        string participantName,
+        string campName,
+        DateOnly startDate,
+        DateOnly endDate,
+        bool campCancelled,
+        string? reason,
+        CancellationToken ct = default);
+
     /// <summary>Verificatiecode waarmee een nieuwe gebruiker zijn e-mailadres bevestigt.</summary>
     Task SendEmailVerificationAsync(
         string toEmail,
@@ -207,7 +221,10 @@ public interface IEmailService
         string organizationName,
         CancellationToken ct = default);
 
-    /// <summary>Bevestiging dat een betaald abonnement is afgesloten (Mollie of overschrijving).</summary>
+    /// <summary>
+    /// Bevestiging dat een betaald abonnement is afgesloten (Mollie of overschrijving). De
+    /// verlengprijs komt enkel in de mail als die afwijkt van het eerste bedrag.
+    /// </summary>
     Task SendSubscriptionStartedAsync(
         string toEmail,
         string organizationName,
@@ -218,6 +235,7 @@ public interface IEmailService
         bool bankTransfer,
         DateOnly? dueDate,
         string manageUrl,
+        decimal? renewalAmountInclVat,
         CancellationToken ct = default);
 
     /// <summary>Een automatische verlenging is mislukt; bevat een link om alsnog te betalen.</summary>
