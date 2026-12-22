@@ -32,6 +32,8 @@ const CAMP_DETAIL: CampDetailDto = {
   tennisClubId: "33333333-3333-3333-3333-333333333333",
   isActive: true,
   cancellationReason: null,
+  acceptOnlinePayment: true,
+  acceptManualPayment: true,
 };
 
 function buildEnrollment(overrides: Partial<CampEnrollmentDto>): CampEnrollmentDto {

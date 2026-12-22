@@ -46,6 +46,9 @@ export function Step1Basis({ defaultValues, onNext }: Step1Props) {
       endDate: "",
       registrationDeadline: "",
       prices: [],
+      // Een verse kamp biedt overschrijving aan en online zodra Mollie gekoppeld is (zie PaymentMethods).
+      acceptOnlinePayment: true,
+      acceptManualPayment: true,
     },
   });
 
@@ -61,6 +64,8 @@ export function Step1Basis({ defaultValues, onNext }: Step1Props) {
       endDate: values.endDate,
       registrationDeadline: values.registrationDeadline,
       prices: values.prices,
+      acceptOnlinePayment: values.acceptOnlinePayment,
+      acceptManualPayment: values.acceptManualPayment,
     });
   }
 

@@ -388,7 +388,8 @@ public class CampEnrollmentService(
             return Result<CampPaymentOptionsDto>.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
 
         Result<MollieConnectionStatusDto> statusResult = await mollieConnect.GetStatusAsync(camp.OrganizationId, ct);
-        bool onlineAvailable = statusResult.Value?.Connected ?? false;
+        // Online betalen: het kamp moet het aanbieden én Mollie moet gekoppeld zijn.
+        bool onlineAvailable = camp.AcceptOnlinePayment && (statusResult.Value?.Connected ?? false);
         if (!statusResult.IsSuccess)
         {
             logger.LogWarning(
@@ -397,7 +398,8 @@ public class CampEnrollmentService(
             onlineAvailable = false;
         }
 
-        return Result<CampPaymentOptionsDto>.Ok(new CampPaymentOptionsDto(camp.Price, onlineAvailable));
+        return Result<CampPaymentOptionsDto>.Ok(
+            new CampPaymentOptionsDto(camp.Price, onlineAvailable, camp.AcceptManualPayment));
     }
 
     public async Task<Result<ChooseCampPaymentResultDto>> ChoosePaymentAsync(
@@ -426,6 +428,15 @@ public class CampEnrollmentService(
             return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Validation, "Ongeldige betaalmethode."));
 
         PaymentMethod chosen = (PaymentMethod)method;
+
+        // De gekozen methode moet door het kamp aangeboden worden (de pagina toont enkel die, dit is de server-kant).
+        Camp? camp = await camps.GetByIdPublicAsync(enrollment.CampId, ct);
+        if (camp is not null
+            && ((chosen == PaymentMethod.Online && !camp.AcceptOnlinePayment)
+                || (chosen == PaymentMethod.Cash && !camp.AcceptManualPayment)))
+            return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Validation,
+                "Deze betaalmethode is voor dit kamp niet beschikbaar."));
+
         if (chosen == PaymentMethod.Online)
         {
             Result<CreatePaymentResultDto> paymentResult = await paymentService.CreatePaymentForCampEnrollmentAsync(

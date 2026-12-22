@@ -77,6 +77,8 @@ export function CampPricesCard({ camp, canEdit }: CampPricesCardProps) {
             endDate: toDateOnly(camp.endDate),
             registrationDeadline: toDateOnly(camp.registrationDeadline),
             prices,
+            acceptOnlinePayment: camp.acceptOnlinePayment,
+            acceptManualPayment: camp.acceptManualPayment,
           },
           detailToDays(camp),
         ),
