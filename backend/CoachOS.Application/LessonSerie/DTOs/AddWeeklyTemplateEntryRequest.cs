@@ -14,5 +14,11 @@ public record AddWeeklyTemplateEntryRequest
     public Guid? TrainerId { get; init; }
     public string? CourtName { get; init; }
     public int MaxStudents { get; init; }
+
+    /// <summary>Optionele minimumleeftijd (inclusief) voor dit slot, op de startdatum van de reeks.</summary>
+    public int? MinAge { get; init; }
+
+    /// <summary>Optionele maximumleeftijd (inclusief) voor dit slot, op de startdatum van de reeks.</summary>
+    public int? MaxAge { get; init; }
     public int? Level { get; init; }
 }

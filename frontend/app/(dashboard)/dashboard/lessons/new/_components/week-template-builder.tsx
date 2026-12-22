@@ -9,6 +9,7 @@ import { formatDateShort } from "@/lib/date-utils";
 import { localId } from "@/lib/local-id";
 import type { WizardSlot } from "../_types";
 import { SlotDialog } from "./slot-dialog";
+import { formatAgeLimits, hasAgeLimits } from "@/lib/slot-age";
 
 const DAY_NAMES_SHORT = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 const DAY_NAMES_FULL = [
@@ -44,6 +45,11 @@ function SlotCard({
           <span className="bg-gray-100 text-gray-500 rounded px-1.5 py-0.5 text-[10px] leading-none">
             {slot.maxStudents} max
           </span>
+          {hasAgeLimits(slot) && (
+            <span className="bg-blue-50 text-blue-700 rounded px-1.5 py-0.5 text-[10px] leading-none">
+              {formatAgeLimits(slot)}
+            </span>
+          )}
           {slot.level !== null && (
             <span className="bg-tennis-lime/30 text-tennis-green rounded px-1.5 py-0.5 text-[10px] leading-none">
               {LESSON_LEVELS[slot.level]}
@@ -82,6 +88,11 @@ function SlotCard({
         <span className="bg-gray-100 text-gray-500 rounded px-1 py-0.5 text-[10px] leading-none">
           {slot.maxStudents} max
         </span>
+        {hasAgeLimits(slot) && (
+          <span className="bg-blue-50 text-blue-700 rounded px-1 py-0.5 text-[10px] leading-none">
+            {formatAgeLimits(slot)}
+          </span>
+        )}
         {slot.level !== null && (
           <span className="bg-tennis-lime/30 text-tennis-green rounded px-1 py-0.5 text-[10px] leading-none">
             {LESSON_LEVELS[slot.level]}

@@ -33,6 +33,7 @@ public class AssignmentService(
         var existingAssignments = await scheduleAssignmentRepo.GetBySeriesAsync(seriesId, organizationId, ct);
 
         int addSize;
+        List<(string Name, DateOnly? DateOfBirth)> agePeople;
         List<Participant> addedParticipants;
         Guid? enrollmentId = null;
         Guid? groupId = null;
@@ -60,6 +61,9 @@ public class AssignmentService(
 
             groupId = group.Id;
             addedParticipants = GetParticipants(group.Members);
+            agePeople = group.Members
+                .Where(m => m.Status != EnrollmentStatus.Cancelled)
+                .Select(m => (m.StudentName, m.DateOfBirth)).ToList();
             addSize = PlanningProposalBuilder.GetEffectiveAssignmentSize(new ScheduleAssignment
             {
                 EnrollmentGroup = group,
@@ -84,8 +88,15 @@ public class AssignmentService(
 
             enrollmentId = enrollment.Id;
             addedParticipants = GetParticipants([enrollment]);
+            agePeople = [(enrollment.StudentName, enrollment.DateOfBirth)];
             addSize = 1;
         }
+
+        // Harde blokkade (anders dan het maximum): buiten de leeftijdsgrenzen van het slot is nooit de bedoeling.
+        Error? ageError = SlotAgeChecks.Check(
+            slot, agePeople, series.StartDate);
+        if (ageError is not null)
+            return Result<Guid>.Fail(ageError);
 
         // De geweigerde toewijzing telt nog 0 mee (size 0), dus de capaciteit klopt
         // ook wanneer we ze straks heractiveren.
@@ -141,6 +152,19 @@ public class AssignmentService(
         var assignment = await scheduleAssignmentRepo.GetByIdAsync(assignmentId, organizationId, ct);
         if (assignment is null || assignment.LessonSerieId != seriesId)
             return Result<bool>.Fail(new Error(ErrorCodes.NotFound, "Toewijzing niet gevonden."));
+
+        var series = await lessonSeriesRepo.GetByIdAsync(seriesId, organizationId, ct);
+        var targetSlot = series?.WeeklyTemplate.FirstOrDefault(s => s.Id == request.WeeklyTemplateEntryId);
+        if (series is null || targetSlot is null)
+            return Result<bool>.Fail(new Error(ErrorCodes.NotFound, "Tijdslot niet gevonden."));
+
+        // Harde blokkade: buiten de leeftijdsgrenzen van het nieuwe slot kan niet, ook niet met bevestiging.
+        Error? ageError = SlotAgeChecks.Check(
+            targetSlot,
+            SlotAgeChecks.ParticipantsOf(assignment).Select(p => (p.StudentName, p.DateOfBirth)),
+            series.StartDate);
+        if (ageError is not null)
+            return Result<bool>.Fail(ageError);
 
         // Een bevestigde toewijzing mag de admin nog naar een ander tijdslot verplaatsen: de
         // betaling hangt aan de inschrijving (niet aan het slot) en blijft dus geldig. Verwijderen

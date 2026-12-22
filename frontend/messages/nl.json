@@ -341,6 +341,20 @@
     "duplicate_participant": "Deze deelnemer staat al in de groep.",
     "general_title": "Over deze inschrijving"
   },
+  "slotAge": {
+    "title": "Leeftijd",
+    "min": "Vanaf (jaar)",
+    "max": "Tot en met (jaar)",
+    "hint": "Leeg laten = open voor iedereen. De leeftijd geldt op de startdatum van de reeks.",
+    "minAboveMax": "De minimumleeftijd kan niet hoger zijn dan de maximumleeftijd.",
+    "belowSeries": "Het slot kan niet ruimer zijn dan de reeks: minimaal {min} jaar.",
+    "aboveSeries": "Het slot kan niet ruimer zijn dan de reeks: hoogstens {max} jaar.",
+    "notForYourAge": "Niet voor jouw leeftijd",
+    "notForYourAgeHint": "Dit tijdvak is voor {limits}.",
+    "noSlotForAge": "Er is nog geen tijdvak voor jouw leeftijd. Schrijf je toch in: de club neemt contact op.",
+    "badgeLabel": "Leeftijd {limits}",
+    "conflictsTitle": "{count, plural, one {1 deelnemer staat op een tijdslot waar de leeftijd niet bij past} other {# deelnemers staan op een tijdslot waar de leeftijd niet bij past}}"
+  },
   "enrollmentsTable": {
     "title": "Inschrijvingen",
     "searchPlaceholder": "Zoek op naam…",

@@ -19,6 +19,7 @@ import {
 import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
 import type { WizardSlot } from "../_types";
 import { SlotEditPopover } from "./slot-edit-popover";
+import { formatAgeLimits } from "@/lib/slot-age";
 import { localId } from "@/lib/local-id";
 
 const DRAG_THRESHOLD = 5;
@@ -320,6 +321,7 @@ export function CalendarWeekView({
       slot.trainerName,
       slot.courtName,
       t("maxStudentsShort", { count: slot.maxStudents }),
+      formatAgeLimits(slot),
       slot.level != null ? LESSON_LEVELS[slot.level as keyof typeof LESSON_LEVELS] : null,
     ]
       .filter(Boolean)

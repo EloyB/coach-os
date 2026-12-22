@@ -9,4 +9,6 @@ public class WeeklyTemplateEntryDto
     public Guid? TrainerId { get; set; }
     public string? CourtName { get; set; }
     public int MaxStudents { get; set; }
+    public int? MinAge { get; set; }
+    public int? MaxAge { get; set; }
 }

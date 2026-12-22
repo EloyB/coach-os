@@ -177,6 +177,8 @@ export function Step3Validation({
         trainerId: s.trainerId ?? undefined,
         courtName: s.courtName ?? undefined,
         maxStudents: s.maxStudents,
+        minAge: s.minAge ?? null,
+        maxAge: s.maxAge ?? null,
       })),
       lessons: buildLessonsList(),
     });

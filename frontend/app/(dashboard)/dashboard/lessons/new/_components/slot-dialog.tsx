@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,6 +22,7 @@ import { FieldError } from "@/components/forms/field-error";
 import { inputClass, btnPrimary, btnSecondary } from "@/lib/styles";
 import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
 import type { TrainerDto } from "@/lib/api/trainers";
+import { SlotAgeFields, slotAgeErrorKey, type SlotAgeValue } from "@/components/forms/slot-age-fields";
 import type { WizardSlot } from "../_types";
 
 const DAY_NAMES_FULL = [
@@ -87,6 +89,8 @@ export function SlotDialog({
   onClose,
 }: SlotDialogProps) {
   const t = useTranslations("lessonWizard");
+  const tAge = useTranslations("slotAge");
+  const [age, setAge] = useState<SlotAgeValue>({ minAge: null, maxAge: null });
 
   const {
     register,
@@ -105,6 +109,7 @@ export function SlotDialog({
   });
 
   function onSubmit(data: FormValues) {
+    if (slotAgeErrorKey(age) !== null) return;
     const trainer = trainers.find((tr) => tr.id === data.trainerId);
     onSave({
       dayOfWeek,
@@ -115,12 +120,16 @@ export function SlotDialog({
       courtName: data.courtName,
       maxStudents: data.maxStudents,
       level: data.level && data.level !== "none" ? parseInt(data.level) : null,
+      minAge: age.minAge,
+      maxAge: age.maxAge,
     });
+    setAge({ minAge: null, maxAge: null });
     reset({ maxStudents: 4, level: "none" });
     onClose();
   }
 
   function handleClose() {
+    setAge({ minAge: null, maxAge: null });
     reset({ maxStudents: 4, level: "none" });
     onClose();
   }
@@ -238,6 +247,12 @@ export function SlotDialog({
                 )}
               />
             </div>
+          </div>
+
+          {/* Leeftijd (optioneel) */}
+          <div>
+            <Label>{tAge("title")}</Label>
+            <SlotAgeFields value={age} onChange={setAge} idPrefix="wizard-slot-age" />
           </div>
 
           {/* Actions */}

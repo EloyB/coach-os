@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -21,6 +22,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { inputClass } from "@/lib/styles";
 import { addWeeklyTemplateEntry, updateWeekSlot } from "@/lib/api/lessonSeries";
 import { isAssignableTrainer, type TrainerDto } from "@/lib/api/trainers";
+import { SlotAgeFields, slotAgeErrorKey, type SlotAgeValue } from "@/components/forms/slot-age-fields";
 
 const WEEKDAY_NAMES = [
   "Maandag",
@@ -44,6 +46,8 @@ export interface WeekSlotEditData {
   trainerId?: string | null;
   courtName?: string | null;
   maxStudents: number;
+  minAge?: number | null;
+  maxAge?: number | null;
   /** Aantal ingeplande studenten op dit slot; >0 vraagt een extra bevestiging bij aanpassen. */
   plannedCount?: number;
 }
@@ -51,17 +55,21 @@ export interface WeekSlotEditData {
 export function AddWeekSlotDialog({
   seriesId,
   trainers,
+  series,
   editEntry,
   onClose,
   onSaved,
 }: {
   seriesId: string;
   trainers: TrainerDto[];
+  /** De leeftijdsgrens van de reeks: een slot kan niet ruimer zijn. */
+  series?: { minAge: number; maxAge: number };
   /** Aanwezig => aanpas-modus (bestaand weekslot); afwezig => toevoeg-modus. */
   editEntry?: WeekSlotEditData;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const tAge = useTranslations("slotAge");
   const isEdit = editEntry != null;
   const [dayOfWeek, setDayOfWeek] = useState(editEntry?.dayOfWeek ?? 0);
   const [trainerId, setTrainerId] = useState(editEntry?.trainerId ?? "");
@@ -69,11 +77,16 @@ export function AddWeekSlotDialog({
   const [startTime, setStartTime] = useState(editEntry?.startTime ?? "18:00");
   const [endTime, setEndTime] = useState(editEntry?.endTime ?? "19:00");
   const [maxStudents, setMaxStudents] = useState(editEntry?.maxStudents ?? 4);
+  const [age, setAge] = useState<SlotAgeValue>({
+    minAge: editEntry?.minAge ?? null,
+    maxAge: editEntry?.maxAge ?? null,
+  });
   const [saving, setSaving] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const plannedCount = editEntry?.plannedCount ?? 0;
-  const isValid = startTime !== "" && endTime < "24:00" && endTime > startTime;
+  const isValid =
+    startTime !== "" && endTime < "24:00" && endTime > startTime && slotAgeErrorKey(age, series) === null;
 
   async function doSubmit() {
     setSaving(true);
@@ -85,6 +98,8 @@ export function AddWeekSlotDialog({
           trainerId: trainerId || null,
           courtName: courtName.trim() || undefined,
           maxStudents,
+          minAge: age.minAge,
+          maxAge: age.maxAge,
         });
         toast.success("Weekslot aangepast");
       } else {
@@ -95,6 +110,8 @@ export function AddWeekSlotDialog({
           trainerId: trainerId || null,
           courtName: courtName.trim() || undefined,
           maxStudents,
+          minAge: age.minAge,
+          maxAge: age.maxAge,
         });
         toast.success("Weekslot toegevoegd");
       }
@@ -218,6 +235,11 @@ export function AddWeekSlotDialog({
               onChange={(e) => setMaxStudents(parseInt(e.target.value) || 1)}
               className={inputClass}
             />
+          </div>
+
+          <div>
+            <p className="block text-xs font-medium text-gray-600 mb-1">{tAge("title")}</p>
+            <SlotAgeFields value={age} onChange={setAge} series={series} idPrefix="week-slot-age" />
           </div>
         </div>
 

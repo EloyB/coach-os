@@ -50,6 +50,7 @@ import type {
 } from "@/lib/api/planning";
 import { getLessonSeriesById, deleteWeekSlot } from "@/lib/api/lessonSeries";
 import { getTrainers } from "@/lib/api/trainers";
+import { formatAgeLimits, slotFitsAll } from "@/lib/slot-age";
 import {
   getLessonSeriesEnrollments,
   updateBasicEnrollment,
@@ -100,6 +101,7 @@ export default function PlanningPage({
   const { id } = use(params);
   const t = useTranslations("planning");
   const te = useTranslations("enrollmentsTable");
+  const tAge = useTranslations("slotAge");
   const router = useRouter();
   const queryClient = useQueryClient();
   // Hoofdtrainer = read-only: enkel de planning raadplegen, geen bewerkacties.
@@ -667,6 +669,8 @@ export default function PlanningPage({
   const shownTotalUnassigned =
     shownUnassignedSolos.length + shownUnassignedGroups.length;
 
+  const ageConflicts = (planning?.conflicts ?? []).filter((c) => c.type === "age_outside_slot");
+
   // Stats
   const totalUnassigned = unassignedSolos.length + unassignedGroups.length;
   const totalSlots = planning?.timeSlots.length ?? 0;
@@ -751,6 +755,17 @@ export default function PlanningPage({
       .sort(
         (a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime)
       );
+  }
+
+  // Leeftijden van wie je nu toewijst: voor een groep elk lid. Een slot met leeftijdsgrenzen is enkel
+  // kiesbaar als het voor iedereen past (de backend blokkeert het anders met een foutmelding).
+  function assignTargetAges(): (number | null)[] {
+    if (!planning || !assignTarget) return [];
+    const ids =
+      assignTarget.kind === "group"
+        ? (planning.groups.find((g) => g.id === assignTarget.groupId)?.memberEnrollmentIds ?? [])
+        : [assignTarget.enrollmentId];
+    return ids.map((id) => planning.enrollments.find((e) => e.id === id)?.age ?? null);
   }
 
   function slotHasProposed(slotId: string): boolean {
@@ -838,7 +853,8 @@ export default function PlanningPage({
             assignTarget != null && declinedSlotsForTarget.has(slot.id);
           const assignFits =
             assignTarget != null &&
-            slot.maxCapacity - currentCount >= assignTarget.size;
+            slot.maxCapacity - currentCount >= assignTarget.size &&
+            slotFitsAll(slot, assignTargetAges());
           const assignable = assignTarget != null && assignFits;
 
           const railColor = assignTarget
@@ -922,6 +938,11 @@ export default function PlanningPage({
                     {currentCount}/{slot.maxCapacity}
                   </span>
                 </div>
+                {formatAgeLimits(slot) && (
+                  <span className="mt-0.5 inline-block rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-blue-700">
+                    {formatAgeLimits(slot)}
+                  </span>
+                )}
                 <p className="mt-0.5 truncate text-xs text-gray-500">
                   {declinedForTarget ? (
                     <span className="inline-flex items-center gap-1 text-amber-700">
@@ -989,6 +1010,18 @@ export default function PlanningPage({
         <ChevronLeft size={15} />
         {t("backToSeries")}
       </Link>
+
+      {/* Wie op een tijdslot staat waar de leeftijd niet (meer) bij past: niets wordt stilzwijgend aangepast. */}
+      {ageConflicts.length > 0 && (
+        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">{tAge("conflictsTitle", { count: ageConflicts.length })}</p>
+          <ul className="mt-1 list-disc pl-5 text-xs">
+            {ageConflicts.map((c) => (
+              <li key={c.enrollmentId ?? c.message}>{c.message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Header-card: titel, acties en legende */}
       <div className="bg-white rounded-xl shadow-sm shadow-gray-100 overflow-hidden">
@@ -1264,7 +1297,8 @@ export default function PlanningPage({
                       assignTarget != null && declinedSlotsForTarget.has(slot.id);
                     const assignFits =
                       assignTarget != null &&
-                      slot.maxCapacity - currentCount >= assignTarget.size;
+                      slot.maxCapacity - currentCount >= assignTarget.size &&
+                      slotFitsAll(slot, assignTargetAges());
 
                     const borderColor = assignTarget
                       ? !assignFits
@@ -1364,7 +1398,7 @@ export default function PlanningPage({
                               </span>
                             ) : (
                               <span className="text-[10px] font-medium text-gray-500 truncate">
-                                {slot.courtName ?? ""}
+                                {[slot.courtName, formatAgeLimits(slot)].filter(Boolean).join(" · ")}
                               </span>
                             )}
                             {hasAutoMerged && !declinedForTarget && (
@@ -2147,6 +2181,8 @@ export default function PlanningPage({
             trainerId: s.trainerId,
             courtName: s.courtName,
             maxStudents: s.maxCapacity,
+            minAge: s.minAge,
+            maxAge: s.maxAge,
             plannedCount: getSlotCurrentCount(s.id),
           });
           setOpenSlotId(null);
@@ -2274,6 +2310,7 @@ export default function PlanningPage({
         <AddWeekSlotDialog
           seriesId={id}
           trainers={trainers}
+          series={series ? { minAge: series.minAge, maxAge: series.maxAge } : undefined}
           editEntry={editingSlot ?? undefined}
           onClose={() => {
             setAddingSlot(false);
