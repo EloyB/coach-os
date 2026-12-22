@@ -271,9 +271,14 @@ export default function ConfirmationPage({
                     <div className="text-[11px] text-ink-3">{slot.courtName}</div>
                   )}
                 </div>
-                <Mono className="text-[10.5px] text-ink-3">
-                  {slot.remainingCapacity} {t("spotsLeft")}
-                </Mono>
+                <div className="text-right">
+                  <Mono className="block text-[10.5px] text-ink-3">
+                    {t("playersInSlot", { count: slot.currentCount })}
+                  </Mono>
+                  <Mono className="block text-[10.5px] text-ink-3">
+                    {slot.remainingCapacity} {t("spotsLeft")}
+                  </Mono>
+                </div>
               </label>
             ))}
           </div>
