@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { TEST_PUBLIC_SERIES, answerNotTogether } from "./helpers";
+import { TEST_PUBLIC_SERIES, WIZARD_TITLE, completeToLastStep, fillLeader, goNext, nextButton, submitButton, wizardTitle } from "./helpers";
 
 const seriesId = "66666666-6666-6666-6666-666666666666";
 const API_BASE = "http://localhost:5142/api";
@@ -112,7 +112,13 @@ test.describe("Public Enrollment", () => {
     await expect(page.getByText("Voornaam")).toBeVisible();
     await expect(page.getByText("Achternaam")).toBeVisible();
     await expect(page.getByText("E-mailadres")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Inschrijven", exact: true })).toBeVisible();
+    // Stap 1: nog geen verzendknop, die staat op de laatste stap.
+    await expect(nextButton(page)).toBeVisible();
+    await expect(submitButton(page)).toHaveCount(0);
+
+    await fillLeader(page);
+    await completeToLastStep(page);
+    await expect(submitButton(page)).toBeVisible();
   });
 
   test("links to the player terms and privacy statement under the submit button", async ({ page }) => {
@@ -120,6 +126,11 @@ test.describe("Public Enrollment", () => {
     await mockPublicApi(page, "GET", `/public/lessonseries/${seriesId}/form`, null, 204);
 
     await page.goto(`/enroll/${seriesId}`);
+
+    // De juridische links staan bij de verzendknop: pas op de laatste stap.
+    await expect(page.getByRole("link", { name: "privacyverklaring" })).toHaveCount(0);
+    await fillLeader(page);
+    await completeToLastStep(page);
 
     await expect(
       page.getByRole("link", { name: "voorwaarden voor inschrijving" })
@@ -137,16 +148,9 @@ test.describe("Public Enrollment", () => {
 
     await page.goto(`/enroll/${seriesId}`);
 
-    // Labels aren't associated with inputs via htmlFor, use input locators
-    const inputs = page.locator('input[type="text"]');
-    await inputs.nth(0).fill("Sophie");
-    await inputs.nth(1).fill("De Vries");
-    await page.locator('input[type="email"]').fill("sophie@example.be");
-    await page.locator('input[type="tel"]').fill("0470 12 34 56");
-    // Geboortedatum is verplicht sinds de tariefcategorieën (volwassene/jeugd).
-    await page.locator('input[type="date"]').fill("1990-05-12");
-    await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await fillLeader(page, { firstName: "Sophie", lastName: "De Vries", email: "sophie@example.be", dateOfBirth: "1990-05-12" });
+    await completeToLastStep(page);
+    await submitButton(page).click();
 
     await expect(page.getByText("Ingeschreven!")).toBeVisible();
   });
@@ -158,15 +162,9 @@ test.describe("Public Enrollment", () => {
 
     await page.goto(`/enroll/${seriesId}`);
 
-    const inputs = page.locator('input[type="text"]');
-    await inputs.nth(0).fill("Sophie");
-    await inputs.nth(1).fill("De Vries");
-    await page.locator('input[type="email"]').fill("sophie@example.be");
-    await page.locator('input[type="tel"]').fill("0470 12 34 56");
-    // Geboortedatum is verplicht sinds de tariefcategorieën (volwassene/jeugd).
-    await page.locator('input[type="date"]').fill("1990-05-12");
-    await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await fillLeader(page, { firstName: "Sophie", lastName: "De Vries", email: "sophie@example.be", dateOfBirth: "1990-05-12" });
+    await completeToLastStep(page);
+    await submitButton(page).click();
 
     await expect(page.getByText("Inschrijven mislukt.")).toBeVisible();
   });
@@ -195,12 +193,9 @@ test.describe("Public Enrollment", () => {
 
     // Leader (group leader) — labels aren't associated via htmlFor, so use
     // input locators like the other tests. DOB has an associated label.
-    const inputs = page.locator('input[type="text"]');
-    await inputs.nth(0).fill("Els");
-    await inputs.nth(1).fill("Peeters");
-    await page.locator('input[type="email"]').fill("ouder@example.com");
-    await page.locator('input[type="tel"]').fill("0470 12 34 56");
-    await page.getByLabel(/geboortedatum/i).first().fill("1985-01-01");
+    await fillLeader(page, { email: "ouder@example.com" });
+    await goNext(page);
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.people);
 
     // Add a group member (the enrollment type follows from the people) and fill it,
     // leaving "eigen e-mailadres" unchecked.
@@ -213,8 +208,8 @@ test.describe("Public Enrollment", () => {
       page.getByText("Alle communicatie loopt via ouder@example.com")
     ).toBeVisible();
 
-    await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await completeToLastStep(page);
+    await submitButton(page).click();
 
     await expect
       .poll(() => postBody?.groupMembers)
@@ -255,6 +250,9 @@ test.describe("Public Enrollment", () => {
     });
 
     await page.goto(`/enroll/${seriesId}`);
+    await fillLeader(page, { firstName: "Sophie", lastName: "De Vries", email: "sophie@example.be", dateOfBirth: "1990-05-12" });
+    await completeToLastStep(page);
+    await expect(wizardTitle(page)).toHaveText(WIZARD_TITLE.availability);
 
     // Het uur staat maar één keer per layout (desktop + mobiel = 2 DOM-nodes),
     // niet drie keer voor de drie banen. En de baannaam is weg voor de speler.
@@ -266,16 +264,10 @@ test.describe("Public Enrollment", () => {
       .locator(".sm\\:grid")
       .filter({ hasText: "10:00 — 11:00" })
       .first();
-    await hourRow.getByRole("radio").first().check({ force: true });
+    // Klik op het label. Geen toBeChecked: de desktop- en mobiele radio delen een naam, dus de DOM-eigenschap van de zichtbare radio klopt niet altijd met de keuze.
+    await hourRow.getByRole("radio").first().locator("xpath=..").click();
 
-    const inputs = page.locator('input[type="text"]');
-    await inputs.nth(0).fill("Sophie");
-    await inputs.nth(1).fill("De Vries");
-    await page.locator('input[type="email"]').fill("sophie@example.be");
-    await page.locator('input[type="tel"]').fill("0470 12 34 56");
-    await page.locator('input[type="date"]').fill("1990-05-12");
-    await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    await submitButton(page).click();
 
     await expect(page.getByText("Ingeschreven!")).toBeVisible();
 
@@ -320,21 +312,18 @@ test.describe("Public Enrollment", () => {
     });
 
     await page.goto(`/enroll/${seriesId}`);
+    await fillLeader(page, { firstName: "Sophie", lastName: "De Vries", email: "sophie@example.be", dateOfBirth: "1990-05-12" });
+    await completeToLastStep(page);
 
+    // Het minimum staat in de stap "Beschikbaarheid".
     await expect(page.getByText("Kies minstens 2 tijdvakken waarop je kunt.")).toBeVisible();
-
-    const inputs = page.locator('input[type="text"]');
-    await inputs.nth(0).fill("Sophie");
-    await inputs.nth(1).fill("De Vries");
-    await page.locator('input[type="email"]').fill("sophie@example.be");
-    await page.locator('input[type="tel"]').fill("0470 12 34 56");
-    await page.locator('input[type="date"]').fill("1990-05-12");
 
     // Slechts één tijdvak gekozen: geblokkeerd met foutmelding.
     const rows = page.locator(".sm\\:grid");
-    await rows.filter({ hasText: "10:00 — 11:00" }).first().getByRole("radio").first().check({ force: true });
-    await answerNotTogether(page);
-    await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
+    // Klik op het label. Geen toBeChecked: de desktop- en mobiele radio delen een naam, dus de DOM-eigenschap van de zichtbare radio klopt niet altijd met de keuze.
+    const pref = rows.filter({ hasText: "10:00 — 11:00" }).first().getByRole("radio").first();
+    await pref.locator("xpath=..").click();
+    await submitButton(page).click();
     await expect(page.getByRole("alert").filter({ hasText: "Kies minstens 2 tijdvakken" })).toBeVisible();
     expect(postCount).toBe(0);
   });

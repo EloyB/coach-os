@@ -2,7 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 import type { PublicCampDto, SubmitCampEnrollmentRequest } from "@/lib/api/camps";
 import type { SubmitEnrollmentRequest } from "@/lib/api/enrollments";
 import type { OrganizationTermsDto, PublicTermsDto, SaveOrganizationTermsRequest } from "@/lib/api/organizationTerms";
-import { API_URL, TEST_PUBLIC_SERIES, answerNotTogether, loginViaStorage, mockAllDashboardApis, mockApi } from "./helpers";
+import {
+  API_URL, TEST_PUBLIC_SERIES, completeToLastStep, fillLeader, goNext, loginViaStorage, mockAllDashboardApis, mockApi,
+} from "./helpers";
 
 // Eigen algemene voorwaarden van de club: instellen en verplicht aanvaarden bij inschrijven (#419).
 
@@ -41,19 +43,17 @@ test.describe("Voorwaarden bij een lessenreeks", () => {
       return route.fulfill(json(status === 200 ? "enrollment-id" : ["De voorwaarden zijn gewijzigd."], status));
     });
 
+    // Het akkoord staat bij de verzendknop: de gegevens in stap 1 invullen en doorklikken naar de laatste stap.
     await page.goto(`/enroll/${SERIES_ID}`);
-    const inputs = page.locator('input[type="text"]');
-    await inputs.nth(0).fill("Els");
-    await inputs.nth(1).fill("Peeters");
-    await page.locator('input[type="email"]').fill("els@example.com");
-    await page.locator('input[type="tel"]').fill("0470 12 34 56");
-    await page.getByLabel(/geboortedatum/i).first().fill("1985-01-01");
-    await answerNotTogether(page);
+    await fillLeader(page);
     return state;
   }
 
   test("zonder akkoord wordt niets verstuurd; met akkoord gaat de versie mee", async ({ page }) => {
     const state = await arrange(page);
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await expect(submit(page)).toHaveCount(0);
+    await completeToLastStep(page);
 
     await submit(page).click();
     await expect(page.getByText("Ga akkoord met de algemene voorwaarden om je in te schrijven.")).toBeVisible();
@@ -66,6 +66,7 @@ test.describe("Voorwaarden bij een lessenreeks", () => {
 
   test("de tekst is leesbaar in een venster, zonder onveilige HTML", async ({ page }) => {
     await arrange(page);
+    await completeToLastStep(page);
 
     await page.getByRole("button", { name: "algemene voorwaarden" }).click();
 
@@ -77,13 +78,18 @@ test.describe("Voorwaarden bij een lessenreeks", () => {
 
   test("bij een groep zegt de tekst dat de leider voor iedereen aanvaardt", async ({ page }) => {
     await arrange(page);
+    await goNext(page);
     await page.getByRole("button", { name: "Nog iemand inschrijven" }).click();
+    await page.getByPlaceholder("Naam").fill("Lotte Peeters");
+    await page.getByLabel(/geboortedatum 1/i).fill("2015-03-04");
+    await completeToLastStep(page);
 
     await expect(page.getByText("Ik doe dit ook namens alle groepsleden.")).toBeVisible();
   });
 
   test("gewijzigde voorwaarden zetten het vinkje weer uit", async ({ page }) => {
     const state = await arrange(page, 409);
+    await completeToLastStep(page);
     await checkbox(page).check();
     state.terms = LINK_TERMS;
 
