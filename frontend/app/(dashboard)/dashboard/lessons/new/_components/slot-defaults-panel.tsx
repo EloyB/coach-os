@@ -25,7 +25,7 @@ const PRESET_LABEL_KEY = {
 } as const;
 
 const selectTriggerClass =
-  "border border-gray-200 rounded-lg h-8 text-xs focus:ring-2 focus:ring-tennis-green/30 focus:border-tennis-green";
+  "w-full border border-gray-200 rounded-lg h-8 text-xs focus:ring-2 focus:ring-tennis-green/30 focus:border-tennis-green";
 
 interface SlotDefaultsPanelProps {
   defaults: SlotDefaults;
