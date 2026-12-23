@@ -6,7 +6,7 @@ import { getAvatarColor, getInitials } from "@/lib/planning-avatars";
 import type { SlotAgeLimits } from "@/lib/slot-age";
 import { SlotAgeBand } from "./slot-age-band";
 import { slotFrameClass, type SlotAssignMode } from "./slot-assign-mode";
-import { SlotCapacityPips } from "./slot-capacity-pips";
+import { SlotCapacity } from "./slot-capacity";
 import { SLOT_STATUS_STYLE, type SlotStatus } from "./slot-status";
 
 export interface SlotCardPerson {
@@ -38,7 +38,7 @@ interface SlotCardContentProps {
 
 /**
  * Inhoud van een slot: leeftijdsband bovenaan (voor wie het is, met de status als stip en woord), daaronder
- * tijd en capaciteit als bolletjes, de baan en trainer, en de ingeplande personen. Zonder tijd komen baan en
+ * tijd en bezetting (3/4), de baan en trainer, en de ingeplande personen. Zonder tijd komen baan en
  * trainer op de plek van het tijdstip. De omlijsting (rand, klik, positie) zit op de aanroeper.
  */
 export function SlotCardContent({
@@ -81,7 +81,7 @@ export function SlotCardContent({
           )}
           <span className="flex shrink-0 items-center gap-1.5">
             {isLocked && <Lock size={11} className="text-tennis-green" />}
-            <SlotCapacityPips count={count} max={slot.maxCapacity} className={SLOT_STATUS_STYLE[status].text} />
+            <SlotCapacity count={count} max={slot.maxCapacity} className={SLOT_STATUS_STYLE[status].text} />
           </span>
         </div>
 
