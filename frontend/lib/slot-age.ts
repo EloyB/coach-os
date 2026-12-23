@@ -33,3 +33,18 @@ export function formatAgeLimits(slot: SlotAgeLimits): string | null {
   if (minAge != null) return `${minAge}+ jaar`;
   return `tot ${maxAge} jaar`;
 }
+
+export type SlotAgeGroup = "kids" | "teens" | "adults" | "open";
+
+/**
+ * Indeling voor de kleur van een slot, afgeleid uit de grenzen zelf (niet instelbaar):
+ * tot en met 12 jaar jeugd, tot en met 17 tieners, vanaf 16 jaar volwassenen. Zonder grenzen of een
+ * gemengde range (bv. 8–20) is het slot "open"; de exacte cijfers staan altijd in het label.
+ */
+export function slotAgeGroup(slot: SlotAgeLimits): SlotAgeGroup {
+  const { minAge, maxAge } = slot;
+  if (maxAge != null && maxAge <= 12) return "kids";
+  if (maxAge != null && maxAge <= 17) return "teens";
+  if (minAge != null && minAge >= 16) return "adults";
+  return "open";
+}

@@ -352,6 +352,7 @@
     "notForYourAgeHint": "Dit tijdvak is voor {limits}.",
     "noSlotForAge": "Er is nog geen tijdvak voor jouw leeftijd. Schrijf je toch in: de club neemt contact op.",
     "badgeLabel": "Leeftijd {limits}",
+    "everyone": "Iedereen",
     "conflictsTitle": "{count, plural, one {1 deelnemer staat op een tijdslot waar de leeftijd niet bij past} other {# deelnemers staan op een tijdslot waar de leeftijd niet bij past}}"
   },
   "enrollmentsTable": {
@@ -680,6 +681,7 @@
     "legendConcept": "Concept",
     "legendOffered": "Aangeboden",
     "legendConfirmed": "Bevestigd",
+    "legendEmpty": "Leeg",
     "legendLocked": "Vastgezet",
     "confirmTitle": "Planning bevestigen?",
     "confirmDesc": "Na bevestiging worden alle lessen gegenereerd. Dit kan niet ongedaan worden gemaakt.",
