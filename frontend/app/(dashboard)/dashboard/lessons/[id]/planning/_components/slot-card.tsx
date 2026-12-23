@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Lock } from "lucide-react";
+import { Ban } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getAvatarColor, getInitials } from "@/lib/planning-avatars";
 import type { SlotAgeLimits } from "@/lib/slot-age";
@@ -25,12 +25,9 @@ interface SlotCardContentProps {
   status: SlotStatus;
   count: number;
   people: SlotCardPerson[];
-  isLocked: boolean;
   isAutoMerged: boolean;
   /** Null buiten toewijs-modus. */
   assignMode: SlotAssignMode | null;
-  /** Toon het tijdstip. Uit in de weekkalender, waar de tijd al op de as staat. */
-  showTime: boolean;
   /** Smalle tegel: de band toont enkel de statusstip, zonder woord. */
   isNarrow?: boolean;
   onPersonClick: (enrollmentId: string) => void;
@@ -38,18 +35,16 @@ interface SlotCardContentProps {
 
 /**
  * Inhoud van een slot: leeftijdsband bovenaan (voor wie het is, met de status als stip en woord), daaronder
- * tijd en bezetting (3/4), de baan en trainer, en de ingeplande personen. Zonder tijd komen baan en
- * trainer op de plek van het tijdstip. De omlijsting (rand, klik, positie) zit op de aanroeper.
+ * tijd en bezetting (3/4), de baan en trainer, en de ingeplande personen. Gedeeld door de mobiele kaart en de
+ * weekkalender. De omlijsting (rand, klik, positie) zit op de aanroeper.
  */
 export function SlotCardContent({
   slot,
   status,
   count,
   people,
-  isLocked,
   isAutoMerged,
   assignMode,
-  showTime,
   isNarrow = false,
   onPersonClick,
 }: SlotCardContentProps) {
@@ -72,20 +67,13 @@ export function SlotCardContent({
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3 pt-2.5">
         <div className="flex items-center justify-between gap-2">
-          {showTime ? (
-            <span className="text-sm font-semibold tabular-nums text-gray-900">
-              {slot.startTime} – {slot.endTime}
-            </span>
-          ) : (
-            <span className="truncate text-sm font-semibold text-gray-900">{courtAndTrainer}</span>
-          )}
-          <span className="flex shrink-0 items-center gap-1.5">
-            {isLocked && <Lock size={11} className="text-tennis-green" />}
-            <SlotCapacity count={count} max={slot.maxCapacity} className={SLOT_STATUS_STYLE[status].text} />
+          <span className="text-sm font-semibold tabular-nums text-gray-900">
+            {slot.startTime} – {slot.endTime}
           </span>
+          <SlotCapacity count={count} max={slot.maxCapacity} className={SLOT_STATUS_STYLE[status].text} />
         </div>
 
-        {showTime && <p className="truncate text-xs text-gray-500">{courtAndTrainer}</p>}
+        <p className="truncate text-xs text-gray-500">{courtAndTrainer}</p>
 
         {people.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
@@ -119,11 +107,11 @@ export function SlotCardContent({
   );
 }
 
-/** Slot als kaart in de mobiele planning: omlijsting rond de gedeelde inhoud, met het tijdstip erbij. */
+/** Slot als kaart in de mobiele planning: omlijsting rond de gedeelde inhoud. */
 export function SlotCard({
   onClick,
   ...content
-}: Omit<SlotCardContentProps, "showTime" | "isNarrow"> & { onClick: () => void }) {
+}: Omit<SlotCardContentProps, "isNarrow"> & { onClick: () => void }) {
   return (
     <div
       role="button"
@@ -131,7 +119,7 @@ export function SlotCard({
       onClick={onClick}
       className={`overflow-hidden rounded-xl border transition-shadow ${slotFrameClass(content.assignMode)}`}
     >
-      <SlotCardContent {...content} showTime />
+      <SlotCardContent {...content} />
     </div>
   );
 }

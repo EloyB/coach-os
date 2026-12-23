@@ -875,7 +875,6 @@ export default function PlanningPage({
               status={status}
               count={currentCount}
               people={getSlotPeople(slot.id)}
-              isLocked={slotAssignments.some((a) => a.isLocked)}
               isAutoMerged={slotAssignments.some((a) => a.isAutoMerged)}
               assignMode={
                 assignTarget
@@ -1239,10 +1238,8 @@ export default function PlanningPage({
                           status={slotStatus}
                           count={currentCount}
                           people={getSlotPeople(slot.id)}
-                          isLocked={slotAssignments.some((a) => a.isLocked)}
                           isAutoMerged={slotAssignments.some((a) => a.isAutoMerged)}
                           assignMode={assignMode}
-                          showTime={false}
                           isNarrow={col.totalCols > 1}
                           onPersonClick={openPersonDetail}
                         />
