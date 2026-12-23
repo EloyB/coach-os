@@ -16,6 +16,20 @@ export interface LessonDto {
   weeklyTemplateEntryId?: string | null;
 }
 
+export interface WeeklyTemplateEntryDto {
+  id: string;
+  /** 0 = maandag … 6 = zondag. */
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  trainerId?: string | null;
+  courtName?: string | null;
+  maxStudents: number;
+  /** Optionele leeftijdsgrenzen van het slot. */
+  minAge?: number | null;
+  maxAge?: number | null;
+}
+
 export interface LessonSeriesDto {
   id: string;
   organizationId: string;
@@ -45,6 +59,7 @@ export interface LessonSeriesDto {
   maxGroupSizeIsOpenEnded: boolean;
   createdAt: string;
   lessons: LessonDto[];
+  weeklyTemplate: WeeklyTemplateEntryDto[];
   allowSoloEnrollment: boolean;
   allowGroupEnrollment: boolean;
   acceptOnlinePayment: boolean;

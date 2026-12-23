@@ -16,7 +16,7 @@ const STATUS_ORDER: SlotStatus[] = ["concept", "offered", "confirmed", "empty"];
  * Legende bij de slots: de kleur van een slot is de leeftijdsgroep, de stip rechtsboven in de band is de status.
  * Toont enkel de leeftijdsgroepen die in deze reeks voorkomen, en niets over leeftijd als geen enkel slot grenzen heeft.
  */
-export function SlotLegend({ slots }: { slots: SlotAgeLimits[] }) {
+export function SlotLegend({ slots, showStatus = true }: { slots: SlotAgeLimits[]; showStatus?: boolean }) {
   const t = useTranslations("planning");
   const tAge = useTranslations("slotAge");
 
@@ -32,13 +32,14 @@ export function SlotLegend({ slots }: { slots: SlotAgeLimits[] }) {
           {tAge(AGE_GROUP_LABEL_KEY[group])}
         </div>
       ))}
-      {groups.length > 0 && <span className="hidden h-3 w-px bg-gray-200 sm:block" />}
-      {STATUS_ORDER.map((status) => (
-        <div key={status} className="flex shrink-0 items-center gap-1.5">
-          <span className={`h-2 w-2 rounded-full ${SLOT_STATUS_STYLE[status].dot}`} />
-          {t(SLOT_STATUS_STYLE[status].labelKey)}
-        </div>
-      ))}
+      {showStatus && groups.length > 0 && <span className="hidden h-3 w-px bg-gray-200 sm:block" />}
+      {showStatus &&
+        STATUS_ORDER.map((status) => (
+          <div key={status} className="flex shrink-0 items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${SLOT_STATUS_STYLE[status].dot}`} />
+            {t(SLOT_STATUS_STYLE[status].labelKey)}
+          </div>
+        ))}
     </>
   );
 }

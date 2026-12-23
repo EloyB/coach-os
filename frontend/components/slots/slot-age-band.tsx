@@ -1,6 +1,6 @@
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { formatAgeLimits, slotAgeGroup, type SlotAgeGroup, type SlotAgeLimits } from "@/lib/slot-age";
-import { SLOT_STATUS_STYLE, type SlotStatus } from "./slot-status";
 
 /** Kleuren per leeftijdsgroep. Bewust niet amber of blauw: die horen bij de status van een slot. */
 export const AGE_GROUP_TONE: Record<SlotAgeGroup, string> = {
@@ -23,34 +23,19 @@ export function slotAgeFrameClass(slot: SlotAgeLimits): string {
 }
 
 /**
- * Band bovenaan een slot: links voor wie het slot is (de leeftijdsgrenzen), rechts de status als stip met woord.
- * Gedeeld door de slotkaart (mobiel) en de kalendertegel (desktop).
+ * Band bovenaan een slot: links voor wie het slot is (de leeftijdsgrenzen), rechts wat de aanroeper meegeeft
+ * (de status in de planning, "Geannuleerd" bij een les). Gedeeld door de planning en de lesmomenten.
  */
-export function SlotAgeBand({
-  slot,
-  status,
-  showStatusLabel = true,
-}: {
-  slot: SlotAgeLimits;
-  status: SlotStatus;
-  /** Verberg het woord in een smalle tegel; de stip blijft. */
-  showStatusLabel?: boolean;
-}) {
-  const t = useTranslations("planning");
+export function SlotAgeBand({ slot, children }: { slot: SlotAgeLimits; children?: ReactNode }) {
   const tAge = useTranslations("slotAge");
-  const statusStyle = SLOT_STATUS_STYLE[status];
-  const statusLabel = t(statusStyle.labelKey);
 
   return (
     <div
       data-testid="slot-age-band"
-      className={`flex items-center justify-between gap-2 font-semibold leading-tight px-3 py-1.5 text-[11.5px] ${AGE_GROUP_TONE[slotAgeGroup(slot)]}`}
+      className={`flex items-center justify-between gap-2 px-3 py-1.5 text-[11.5px] font-semibold leading-tight ${AGE_GROUP_TONE[slotAgeGroup(slot)]}`}
     >
       <span className="truncate">{formatAgeLimits(slot) ?? tAge("everyone")}</span>
-      <span className="inline-flex shrink-0 items-center gap-1.5" title={statusLabel}>
-        <span className={`h-2 w-2 rounded-full ${statusStyle.dot}`} />
-        {showStatusLabel && statusLabel}
-      </span>
+      {children}
     </div>
   );
 }

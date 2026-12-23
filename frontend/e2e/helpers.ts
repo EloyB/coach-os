@@ -105,6 +105,7 @@ export const TEST_SERIES: LessonSeriesDto[] = [
     acceptOnlinePayment: false,
     acceptManualPayment: true,
     createdAt: "2026-03-15T10:00:00Z",
+    weeklyTemplate: [],
     lessons: [
       {
         id: "77777777-7777-7777-7777-777777777777",

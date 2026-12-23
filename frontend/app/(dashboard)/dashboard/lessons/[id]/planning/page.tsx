@@ -51,11 +51,11 @@ import type {
 import { getLessonSeriesById, deleteWeekSlot } from "@/lib/api/lessonSeries";
 import { getTrainers } from "@/lib/api/trainers";
 import { slotFitsAll } from "@/lib/slot-age";
-import { SlotCard, SlotCardContent } from "./_components/slot-card";
-import { SlotLegend } from "./_components/slot-legend";
-import { getSlotStatus } from "./_components/slot-status";
-import { slotAgeFrameClass } from "./_components/slot-age-band";
-import { slotFrameClass } from "./_components/slot-assign-mode";
+import { SLOT_ROW_HEIGHT_WITH_PEOPLE, SlotCard, SlotCardContent } from "@/components/slots/slot-card";
+import { SlotLegend } from "@/components/slots/slot-legend";
+import { getSlotStatus } from "@/components/slots/slot-status";
+import { slotAgeFrameClass } from "@/components/slots/slot-age-band";
+import { slotFrameClass } from "@/components/slots/slot-assign-mode";
 import {
   getLessonSeriesEnrollments,
   updateBasicEnrollment,
@@ -93,8 +93,6 @@ import { useAuthUser } from "@/lib/hooks/use-auth-user";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-/** Pixels per uur in de planningskalender: ruimer dan het standaardraster, zodat een slot er niet op elkaar geplakt uitziet. */
-const PLANNING_ROW_HEIGHT = 170;
 
 const DAY_NAMES_SHORT = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 const DAY_NAMES_FULL = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"];
@@ -1115,7 +1113,7 @@ export default function PlanningPage({
             readOnly
             startHour={calStartHour}
             endHour={calEndHour}
-            rowHeight={PLANNING_ROW_HEIGHT}
+            rowHeight={SLOT_ROW_HEIGHT_WITH_PEOPLE}
             renderDayOverlay={(dayIndex) => {
               const daySlots = planning.timeSlots.filter(
                 (s) => s.dayOfWeek === dayIndex
@@ -1142,7 +1140,7 @@ export default function PlanningPage({
                         trainerId: null,
                       },
                       calStartHour,
-                      PLANNING_ROW_HEIGHT
+                      SLOT_ROW_HEIGHT_WITH_PEOPLE
                     );
                     const col = layout.get(slot.id) ?? {
                       colIndex: 0,

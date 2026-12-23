@@ -11,8 +11,8 @@ export interface SlotAssignMode {
  * Rand, achtergrond en cursor van een slot. Normaal de tint van de leeftijdsgroep (`ageFrame`);
  * in toewijs-modus kleurt de voorkeur van de geselecteerde eenheid het slot.
  */
-export function slotFrameClass(assignMode: SlotAssignMode | null, ageFrame: string): string {
-  if (!assignMode) return `cursor-pointer hover:shadow-md ${ageFrame}`;
+export function slotFrameClass(assignMode: SlotAssignMode | null, ageFrame: string, interactive = true): string {
+  if (!assignMode) return `${interactive ? "cursor-pointer hover:shadow-md" : "cursor-default"} ${ageFrame}`;
   if (!assignMode.fits) return "cursor-not-allowed border-gray-200 bg-gray-50 opacity-60";
   const tone =
     assignMode.preference === "Preferred"

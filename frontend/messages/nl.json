@@ -674,6 +674,8 @@
     "noSlotsThisDay": "Geen tijdslots op deze dag.",
     "noCourtTrainer": "Geen baan/trainer",
     "morePeople": "+{count} meer",
+    "maxPlaces": "max {count}",
+    "cancelledBadge": "Geannuleerd",
     "noOneAssigned": "Nog niemand toegewezen",
     "assignManually": "Handmatig toewijzen",
     "assignShort": "Inplannen",
