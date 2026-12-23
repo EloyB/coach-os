@@ -8,7 +8,6 @@ import {
   formatTime,
   parseTime,
   getSlotPosition,
-  getTrainerColor,
   layoutDaySlots,
   START_HOUR,
   END_HOUR,
@@ -538,24 +537,22 @@ export function CalendarWeekView({
           if (!ghostStyle || !drag) return null;
 
           const draggedSlot = slots.find((s) => s.id === drag.slotId);
-          const ghostColor = getTrainerColor(draggedSlot?.trainerId ?? null);
+          if (!draggedSlot) return null;
+
+          // Het spoor volgt de slotkaart, met het tijdstip waar het slot terechtkomt.
+          const ghostSlot: WizardSlot = {
+            ...draggedSlot,
+            startTime: formatTime(drag.previewStartMin),
+            endTime: formatTime(drag.previewStartMin + drag.durationMin),
+          };
 
           return (
             <div
-              className="absolute pointer-events-none rounded-r-md border-l-[3px] px-2 py-1 z-30"
-              style={{
-                ...ghostStyle,
-                backgroundColor: ghostColor.bg,
-                borderLeftColor: ghostColor.border,
-              }}
+              data-testid="slot-drag-ghost"
+              className={`absolute pointer-events-none z-30 overflow-hidden rounded-lg border opacity-90 shadow-lg ring-2 ring-tennis-green/40 ${wizardSlotFrameClass(ghostSlot)}`}
+              style={ghostStyle}
             >
-              <div
-                className="text-[11px] font-semibold"
-                style={{ color: ghostColor.text }}
-              >
-                {formatTime(drag.previewStartMin)} —{" "}
-                {formatTime(drag.previewStartMin + drag.durationMin)}
-              </div>
+              <WizardSlotCardContent slot={ghostSlot} />
             </div>
           );
         }}
