@@ -65,11 +65,6 @@ import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { EnrollmentDetailDialog } from "../_components/enrollment-detail-dialog";
 import { EditEnrollmentDialog } from "../_components/edit-enrollment-dialog";
 import {
-  HoverCard,
-  HoverCardTrigger,
-  HoverCardContent,
-} from "@/components/ui/hover-card";
-import {
   AddWeekSlotDialog,
   type WeekSlotEditData,
 } from "../_components/add-week-slot-dialog";
@@ -1199,9 +1194,8 @@ export default function PlanningPage({
                     };
 
                     return (
-                      <HoverCard key={slot.id} openDelay={120} closeDelay={80}>
-                        <HoverCardTrigger asChild>
                       <div
+                        key={slot.id}
                         className={`absolute z-10 overflow-hidden rounded-lg border shadow-sm transition-shadow ${slotFrameClass(assignMode, slotAgeFrameClass(slot))}`}
                         style={{
                           top: pos.top,
@@ -1229,90 +1223,6 @@ export default function PlanningPage({
                           onPersonClick={openPersonDetail}
                         />
                       </div>
-                        </HoverCardTrigger>
-                        {slotAssignments.length > 0 && (
-                          <HoverCardContent
-                            side="right"
-                            align="start"
-                            sideOffset={8}
-                            collisionPadding={12}
-                            className="w-64 p-3"
-                          >
-                            <div className="text-[11px] font-semibold text-gray-800 mb-0.5">
-                              {DAY_NAMES_SHORT[slot.dayOfWeek]} {slot.startTime}–{slot.endTime}
-                            </div>
-                            <div className="text-[10px] text-gray-400 mb-2">
-                              {[slot.courtName, slot.trainerName].filter(Boolean).join(" · ")}
-                            </div>
-                            <div className="space-y-2.5">
-                              {slotAssignments.map((assignment) => {
-                                const aPeople: { name: string; enrollmentId: string }[] = [];
-                                let gName: string | null = null;
-                                if (assignment.groupId) {
-                                  const group = groupMap.get(assignment.groupId);
-                                  if (group) {
-                                    gName = group.name;
-                                    for (const mId of group.memberEnrollmentIds) {
-                                      const e = enrollmentMap.get(mId);
-                                      if (e) aPeople.push({ name: e.studentName, enrollmentId: mId });
-                                    }
-                                  }
-                                } else if (assignment.enrollmentId) {
-                                  const e = enrollmentMap.get(assignment.enrollmentId);
-                                  if (e) aPeople.push({ name: e.studentName, enrollmentId: assignment.enrollmentId });
-                                }
-                                if (aPeople.length === 0) return null;
-                                return (
-                                  <div key={assignment.id}>
-                                    {(gName || assignment.isLocked) && (
-                                      <div className="flex items-center gap-1.5 mb-1">
-                                        {gName && (
-                                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                                            assignment.isAutoMerged ? "bg-blue-100 text-blue-700" : "bg-green-100 text-green-700"
-                                          }`}>
-                                            {gName}
-                                          </span>
-                                        )}
-                                        {assignment.isAutoMerged && <span className="text-[9px] text-blue-500 italic">auto</span>}
-                                        {assignment.isLocked && (
-                                          <span className="inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[9px] font-semibold text-green-700">
-                                            <Lock size={9} />
-                                            {t("locked")}
-                                          </span>
-                                        )}
-                                      </div>
-                                    )}
-                                    <div className={`space-y-1 ${gName ? "pl-2" : ""}`}>
-                                      {aPeople.map((person, ni) => {
-                                        const aColor = getAvatarColor(person.name);
-                                        return (
-                                          <button
-                                            key={ni}
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              openPersonDetail(person.enrollmentId);
-                                            }}
-                                            className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 -mx-1 text-left hover:bg-gray-50"
-                                          >
-                                            <div className={`w-4 h-4 rounded-full ${aColor.bg} ${aColor.text} flex items-center justify-center text-[7px] font-bold shrink-0`}>
-                                              {getInitials(person.name)}
-                                            </div>
-                                            <span className="text-[11px] text-gray-700 hover:text-tennis-green">{person.name}</span>
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                            <div className="mt-2 pt-2 border-t border-gray-100 text-[10px] text-gray-400">
-                              {t("occupied", { count: currentCount, max: slot.maxCapacity })}
-                            </div>
-                          </HoverCardContent>
-                        )}
-                      </HoverCard>
                     );
                   })}
                 </>
