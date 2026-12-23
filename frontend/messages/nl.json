@@ -673,6 +673,7 @@
     "noSlotsAvailable": "Geen tijdslot ingesteld",
     "noSlotsThisDay": "Geen tijdslots op deze dag.",
     "noCourtTrainer": "Geen baan/trainer",
+    "morePeople": "+{count} meer",
     "noOneAssigned": "Nog niemand toegewezen",
     "assignManually": "Handmatig toewijzen",
     "assignShort": "Inplannen",

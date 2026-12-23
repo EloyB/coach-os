@@ -9,6 +9,9 @@ import { slotFrameClass, type SlotAssignMode } from "./slot-assign-mode";
 import { SlotCapacity } from "./slot-capacity";
 import { SLOT_STATUS_STYLE, type SlotStatus } from "./slot-status";
 
+/** Zoveel personen tonen we met naam in een slot; de rest wordt "+N meer" (de volledige lijst staat in de dialog en de hover). */
+export const MAX_VISIBLE_PEOPLE = 4;
+
 export interface SlotCardPerson {
   name: string;
   enrollmentId: string;
@@ -77,11 +80,12 @@ export function SlotCardContent({
 
         {people.length > 0 ? (
           <div className="flex shrink-0 flex-wrap gap-1.5">
-            {people.map((person) => {
+            {people.slice(0, MAX_VISIBLE_PEOPLE).map((person) => {
               const color = getAvatarColor(person.name);
               return (
                 <button
                   key={person.enrollmentId}
+                  data-testid="slot-person"
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -98,6 +102,14 @@ export function SlotCardContent({
                 </button>
               );
             })}
+            {people.length > MAX_VISIBLE_PEOPLE && (
+              <span
+                data-testid="slot-more-people"
+                className="flex items-center rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-gray-600"
+              >
+                {t("morePeople", { count: people.length - MAX_VISIBLE_PEOPLE })}
+              </span>
+            )}
           </div>
         ) : (
           <p className="shrink-0 text-[11px] text-gray-400">{t("noOneAssigned")}</p>
