@@ -50,10 +50,11 @@ import type {
 } from "@/lib/api/planning";
 import { getLessonSeriesById, deleteWeekSlot } from "@/lib/api/lessonSeries";
 import { getTrainers } from "@/lib/api/trainers";
-import { formatAgeLimits, slotFitsAll } from "@/lib/slot-age";
-import { SlotAgeBadge } from "./_components/slot-age-badge";
+import { slotFitsAll } from "@/lib/slot-age";
 import { SlotCard } from "./_components/slot-card";
-import { getSlotStatus, SLOT_STATUS_STYLE } from "./_components/slot-status";
+import { getSlotStatus } from "./_components/slot-status";
+import { SlotTileContent } from "./_components/slot-tile";
+import { slotFrameClass } from "./_components/slot-assign-mode";
 import {
   getLessonSeriesEnrollments,
   updateBasicEnrollment,
@@ -1167,10 +1168,8 @@ export default function PlanningPage({
                     const hasConfirmed = slotAssignments.some(
                       (a) => a.status === "Confirmed"
                     );
-                    const hasAutoMerged = slotAssignments.some((a) => a.isAutoMerged);
-                    const lockedAssignment = slotAssignments.find((a) => a.isLocked);
 
-                    // Tegelkleur volgt de bevestigings-lifecycle. Bij een gemengd slot
+                    // Status volgt de bevestigings-lifecycle. Bij een gemengd slot
                     // wint de meest urgente status (Concept > Aangeboden > Bevestigd),
                     // zodat "hier moet je nog iets doen" nooit verborgen raakt.
                     const slotStatus = getSlotStatus({ hasProposed, hasAwaiting, hasConfirmed });
@@ -1187,44 +1186,13 @@ export default function PlanningPage({
                       slot.maxCapacity - currentCount >= assignTarget.size &&
                       slotFitsAll(slot, assignTargetAges());
 
-                    const borderColor = assignTarget
-                      ? !assignFits
-                        ? "border-gray-200"
-                        : assignPref === "Preferred"
-                          ? "border-green-500"
-                          : assignPref === "Available"
-                            ? "border-blue-500"
-                            : "border-gray-300"
-                      : slotStatus === "concept"
-                        ? "border-amber-400"
-                        : slotStatus === "offered"
-                          ? "border-blue-400"
-                          : slotStatus === "confirmed"
-                            ? "border-tennis-green"
-                            : "border-gray-200";
-                    const bgColor = assignTarget
-                      ? !assignFits
-                        ? "bg-gray-50"
-                        : assignPref === "Preferred"
-                          ? "bg-green-100"
-                          : assignPref === "Available"
-                            ? "bg-blue-100"
-                            : "bg-gray-100/60"
-                      : slotStatus === "concept"
-                        ? "bg-amber-50"
-                        : slotStatus === "offered"
-                          ? "bg-blue-50"
-                          : slotStatus === "confirmed"
-                            ? "bg-green-50"
-                            : "bg-gray-50";
-                    const countTextColor = SLOT_STATUS_STYLE[slotStatus].text;
+                    const assignMode = assignTarget
+                      ? { fits: assignFits, preference: assignPref, declined: declinedForTarget }
+                      : null;
 
                     // In toewijs-modus is een volle tegel niet klikbaar; anders
                     // wijst een klik toe (ook een 'niet beschikbaar'-tegel, als
                     // bewuste overschrijving). Buiten toewijs-modus opent de dialog.
-                    const assignable = assignTarget != null && assignFits;
-                    // De leeftijdsbadge past pas in een tegel die hoog genoeg is; anders blijft het tekst in de kopregel.
-                    const showAgeBadge = pos.height >= 52 && formatAgeLimits(slot) !== null;
                     const handleTileClick = () => {
                       if (assignTarget) {
                         if (!assignFits) return;
@@ -1246,13 +1214,7 @@ export default function PlanningPage({
                       <HoverCard key={slot.id} openDelay={120} closeDelay={80}>
                         <HoverCardTrigger asChild>
                       <div
-                        className={`absolute ${bgColor} border ${borderColor} rounded-lg px-2 py-1.5 shadow-sm transition-shadow z-10 hover:shadow-md ${
-                          assignTarget
-                            ? assignable
-                              ? "cursor-pointer ring-2 ring-offset-1 ring-tennis-green/30"
-                              : "cursor-not-allowed opacity-60"
-                            : "cursor-pointer"
-                        }`}
+                        className={`absolute z-10 overflow-hidden rounded-lg border shadow-sm transition-shadow ${slotFrameClass(assignMode)}`}
                         style={{
                           top: pos.top,
                           height: pos.height,
@@ -1268,71 +1230,17 @@ export default function PlanningPage({
                         }
                         onClick={handleTileClick}
                       >
-                        {/* Header: court + status-glyphs + capacity */}
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="flex items-center gap-1 min-w-0">
-                            {/* Toewijs-modus: dit slot werd door de geselecteerde
-                                eenheid eerder geweigerd → kiesbaar mits bevestiging. */}
-                            {declinedForTarget ? (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-700">
-                                <Ban size={9} />
-                                {t("declinedBadge")}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-medium text-gray-500 truncate">
-                                {[slot.courtName, showAgeBadge ? null : formatAgeLimits(slot)]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            )}
-                            {hasAutoMerged && !declinedForTarget && (
-                              <span className="text-[9px] text-gray-400 italic shrink-0">
-                                auto
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {lockedAssignment && (
-                              <Lock
-                                size={9}
-                                className="text-tennis-green shrink-0"
-                              />
-                            )}
-                            <span className={`text-[10px] ${countTextColor}`}>
-                              {currentCount}/{slot.maxCapacity}
-                            </span>
-                          </div>
-                        </div>
-
-                        {showAgeBadge && (
-                          <div className="mt-1">
-                            <SlotAgeBadge slot={slot} />
-                          </div>
-                        )}
-
-                        {/* Assigned people — enkel avatars (namen + klik zitten in de hover-popover) */}
-                        {pos.height >= 36 &&
-                          (() => {
-                            const people = getSlotPeople(slot.id);
-                            if (people.length === 0) return null;
-
-                            return (
-                              <div className="mt-1 flex items-center gap-0.5 flex-wrap">
-                                {people.map((person, i) => {
-                                  const color = getAvatarColor(person.name);
-                                  return (
-                                    <div
-                                      key={i}
-                                      title={person.name}
-                                      className={`w-5 h-5 rounded-full ${color.bg} ${color.text} flex items-center justify-center text-[8px] font-bold shrink-0`}
-                                    >
-                                      {getInitials(person.name)}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            );
-                          })()}
+                        <SlotTileContent
+                          slot={slot}
+                          status={slotStatus}
+                          count={currentCount}
+                          peopleNames={getSlotPeople(slot.id).map((p) => p.name)}
+                          isLocked={slotAssignments.some((a) => a.isLocked)}
+                          isAutoMerged={slotAssignments.some((a) => a.isAutoMerged)}
+                          assignMode={assignMode}
+                          height={pos.height}
+                          isNarrow={col.totalCols > 1}
+                        />
                       </div>
                         </HoverCardTrigger>
                         {slotAssignments.length > 0 && (

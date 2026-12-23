@@ -146,7 +146,8 @@ test.describe("Planning: leeftijdsgrenzen per tijdslot", () => {
     const banner = page.getByRole("alert").filter({ hasText: "1 deelnemer staat op een tijdslot waar de leeftijd niet bij past" });
     await expect(banner).toBeVisible();
     await expect(banner).toContainText("Volwassene Test (35 jaar) staat op een tijdslot voor 3 tot 6 jaar.");
-    await expect(page.getByText("3–6 jaar").first()).toBeVisible();
+    // De leeftijd staat in de band bovenaan het slot, naast de status.
+    await expect(page.getByTestId("slot-age-band").first()).toContainText("3–6 jaar");
   });
 
   test("een weekslot toevoegen stuurt de leeftijdsgrenzen mee, en een omgekeerd bereik wordt geweigerd", async ({ page }) => {

@@ -3,23 +3,15 @@
 import { Ban, Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getAvatarColor, getInitials } from "@/lib/planning-avatars";
-import { formatAgeLimits, slotAgeGroup, type SlotAgeLimits } from "@/lib/slot-age";
-import { AGE_GROUP_STYLE } from "./slot-age-badge";
+import type { SlotAgeLimits } from "@/lib/slot-age";
+import { SlotAgeBand } from "./slot-age-band";
+import { slotFrameClass, type SlotAssignMode } from "./slot-assign-mode";
 import { SlotCapacityPips } from "./slot-capacity-pips";
 import { SLOT_STATUS_STYLE, type SlotStatus } from "./slot-status";
 
 export interface SlotCardPerson {
   name: string;
   enrollmentId: string;
-}
-
-/** Hoe het slot eruitziet als er een persoon of groep wordt toegewezen. */
-export interface SlotCardAssignMode {
-  /** Past de eenheid nog (capaciteit en leeftijd)? */
-  fits: boolean;
-  preference?: string;
-  /** Het slot werd eerder door deze eenheid geweigerd. */
-  declined: boolean;
 }
 
 interface SlotCardProps {
@@ -36,21 +28,9 @@ interface SlotCardProps {
   isLocked: boolean;
   isAutoMerged: boolean;
   /** Null buiten toewijs-modus. */
-  assignMode: SlotCardAssignMode | null;
+  assignMode: SlotAssignMode | null;
   onClick: () => void;
   onPersonClick: (enrollmentId: string) => void;
-}
-
-function frameClass(assignMode: SlotCardAssignMode | null): string {
-  if (!assignMode) return "cursor-pointer border-gray-100 bg-white hover:shadow-sm";
-  if (!assignMode.fits) return "cursor-not-allowed border-gray-200 bg-gray-50 opacity-60";
-  const tone =
-    assignMode.preference === "Preferred"
-      ? "border-green-300 bg-green-50"
-      : assignMode.preference === "Available"
-        ? "border-blue-300 bg-blue-50"
-        : "border-gray-200 bg-white";
-  return `cursor-pointer ring-2 ring-tennis-green/30 ring-offset-1 ${tone}`;
 }
 
 /**
@@ -69,8 +49,6 @@ export function SlotCard({
   onPersonClick,
 }: SlotCardProps) {
   const t = useTranslations("planning");
-  const tAge = useTranslations("slotAge");
-  const ageTone = AGE_GROUP_STYLE[slotAgeGroup(slot)].tone;
   const statusStyle = SLOT_STATUS_STYLE[status];
 
   return (
@@ -78,15 +56,9 @@ export function SlotCard({
       role="button"
       tabIndex={0}
       onClick={onClick}
-      className={`overflow-hidden rounded-xl border transition-shadow ${frameClass(assignMode)}`}
+      className={`overflow-hidden rounded-xl border transition-shadow ${slotFrameClass(assignMode)}`}
     >
-      <div className={`flex items-center justify-between gap-2 px-3 py-1.5 text-[11.5px] font-semibold ${ageTone}`}>
-        <span>{formatAgeLimits(slot) ?? tAge("everyone")}</span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className={`h-2 w-2 rounded-full ${statusStyle.dot}`} />
-          {t(statusStyle.labelKey)}
-        </span>
-      </div>
+      <SlotAgeBand slot={slot} status={status} size="md" />
 
       <div className="flex flex-col gap-1.5 px-3 pb-3 pt-2.5">
         <div className="flex items-center justify-between gap-2">
