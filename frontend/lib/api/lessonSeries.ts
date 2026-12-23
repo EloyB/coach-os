@@ -16,6 +16,20 @@ export interface LessonDto {
   weeklyTemplateEntryId?: string | null;
 }
 
+export interface WeeklyTemplateEntryDto {
+  id: string;
+  /** 0 = maandag … 6 = zondag. */
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  trainerId?: string | null;
+  courtName?: string | null;
+  maxStudents: number;
+  /** Optionele leeftijdsgrenzen van het slot. */
+  minAge?: number | null;
+  maxAge?: number | null;
+}
+
 export interface LessonSeriesDto {
   id: string;
   organizationId: string;
@@ -45,6 +59,7 @@ export interface LessonSeriesDto {
   maxGroupSizeIsOpenEnded: boolean;
   createdAt: string;
   lessons: LessonDto[];
+  weeklyTemplate: WeeklyTemplateEntryDto[];
   allowSoloEnrollment: boolean;
   allowGroupEnrollment: boolean;
   acceptOnlinePayment: boolean;
@@ -149,6 +164,9 @@ export interface AddWeeklyTemplateEntryRequest {
   courtName?: string;
   maxStudents: number;
   level?: number | null;
+  /** Optionele leeftijdsgrenzen van het slot, binnen die van de reeks. */
+  minAge?: number | null;
+  maxAge?: number | null;
 }
 
 /**
@@ -205,6 +223,9 @@ export interface UpdateWeekSlotRequest {
   trainerId?: string | null;
   courtName?: string;
   maxStudents: number;
+  /** Optionele leeftijdsgrenzen van het slot, binnen die van de reeks. */
+  minAge?: number | null;
+  maxAge?: number | null;
 }
 
 /** Past een weekslot aan (tijd/trainer/baan/capaciteit) — geldt voor het slot én al z'n lessen. */
@@ -228,6 +249,9 @@ export interface WizardSlotRequest {
   trainerId?: string;
   courtName?: string;
   maxStudents: number;
+  /** Optionele leeftijdsgrenzen van het slot, binnen die van de reeks. */
+  minAge?: number | null;
+  maxAge?: number | null;
 }
 
 export interface LessonRequest {
