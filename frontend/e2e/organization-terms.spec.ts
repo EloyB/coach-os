@@ -105,7 +105,7 @@ test.describe("Voorwaarden bij een kamp", () => {
     const camp: PublicCampDto = {
       id: CAMP_ID, name: "Zomerkamp", description: null, level: null, price: 0,
       startDate: "2099-07-01", endDate: "2099-07-05", registrationDeadline: "2099-06-20T00:00:00Z",
-      tennisClubName: "TC De Aces", maxParticipants: null, participantCount: 0, days: [], prices: [],
+      tennisClubName: "TC De Aces", maxParticipants: null, participantCount: 0, days: [], prices: [], isCancelled: false,
       terms: LINK_TERMS,
     };
     await mockApi(page, "GET", `/public/camps/${CAMP_ID}`, camp);

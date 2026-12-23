@@ -21,6 +21,9 @@ public class PublicLessonSerieDto
     /// <summary>Hoogste maximum aantal personen per tijdslot dat een deelnemer voor deze reeks kan kiezen (1 tot 4).</summary>
     public int MaxGroupSize { get; init; }
 
+    /// <summary>De reeks heeft een slot groter dan 4: de hoogste keuze betekent dan "4 of meer" (geen persoonlijke limiet).</summary>
+    public bool MaxGroupSizeIsOpenEnded { get; init; }
+
     public int MinimumAvailableSlots { get; set; }
     public bool AllowSoloEnrollment { get; set; }
     public bool AllowGroupEnrollment { get; set; }

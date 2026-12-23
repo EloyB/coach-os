@@ -1,3 +1,4 @@
+using CoachOS.Domain.Common;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Planning.DTOs;
 using CoachOS.Domain.Entities;
@@ -248,10 +249,17 @@ public class AssignmentService(
         if (!exists)
             return Result<Guid>.Fail(new Error(ErrorCodes.NotFound, "Lessenreeks niet gevonden."));
 
-        var enrollments = await enrollmentRepo.GetBySeriesAsync(seriesId, organizationId, ct);
-        var selected = enrollments.Where(e => request.EnrollmentIds.Contains(e.Id)).ToList();
+        // Per id laden, mét tracking: GetBySeriesAsync levert niet-gevolgde entiteiten, waardoor het koppelen aan de groep
+        // en het gelijktrekken van het maximum nooit werden opgeslagen.
+        List<Enrollment> selected = [];
+        foreach (Guid enrollmentId in request.EnrollmentIds.Distinct())
+        {
+            Enrollment? enrollment = await enrollmentRepo.GetByIdAsync(enrollmentId, organizationId, ct);
+            if (enrollment is not null && enrollment.LessonSerieId == seriesId)
+                selected.Add(enrollment);
+        }
 
-        if (selected.Count != request.EnrollmentIds.Count)
+        if (selected.Count != request.EnrollmentIds.Distinct().Count())
             return Result<Guid>.Fail(
                 new Error(ErrorCodes.Validation, "Eén of meer inschrijvingen niet gevonden."));
 
@@ -272,8 +280,15 @@ public class AssignmentService(
 
         await enrollmentGroupRepo.AddAsync(group, ct);
 
+        // Eén maximum voor de hele groep: het strengste van de leden, maar nooit lager dan de groepsgrootte.
+        // Anders zou het maximum van een lid genegeerd worden (de planner leest het maximum van de groep).
+        int groupMaxGroupSize = Math.Max(selected.Min(e => e.MaxGroupSize), selected.Count);
+
         foreach (var enrollment in selected)
+        {
             enrollment.EnrollmentGroupId = group.Id;
+            enrollment.MaxGroupSize = groupMaxGroupSize;
+        }
 
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -397,7 +412,7 @@ public class AssignmentService(
 
         // Het maximum is nooit lager dan de eigen groep, ook niet bij onverwachte data (zoals in de planner).
         return active
-            .Select(e => new Participant(e.StudentName, Math.Max(e.MaxGroupSize, active.Count)))
+            .Select(e => new Participant(e.StudentName, Math.Max(GroupSizeRules.Effective(e.MaxGroupSize), active.Count)))
             .ToList();
     }
 

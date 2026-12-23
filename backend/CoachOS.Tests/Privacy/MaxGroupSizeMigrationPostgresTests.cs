@@ -17,8 +17,8 @@ namespace CoachOS.Tests.Privacy;
 [TestFixture]
 public class MaxGroupSizeMigrationPostgresTests
 {
-    private const string PreviousMigration = "20261121142455_AddCampDateOfBirthAndActiveSince";
-    private const string ThisMigration = "20261124200719_ReplaceIsOpenToGroupingWithMaxGroupSize";
+    private const string PreviousMigration = "20261221161204_AddCampPaymentMethods";
+    private const string ThisMigration = "20261222165319_ReplaceIsOpenToGroupingWithMaxGroupSize";
 
     private string? _admin;
     private string? _database;
@@ -198,17 +198,18 @@ public class MaxGroupSizeMigrationPostgresTests
 
         await MigrateToAsync(ThisMigration);
 
-        // Iedereen krijgt het maximum van de reeks, ook wie "niet open voor groepering" was.
+        // Solo's en open groepen krijgen het maximum van de reeks, ook een gesloten solo (de planner beschermde die niet).
+        // Een gesloten groep (vlag van de LEIDER) houdt haar afscherming: de eigen groepsgrootte.
         (await MaxOfAsync(connection, closedSolo)).Should().Be(3, "reeksmaximum 3, ook voor een gesloten solo");
         (await MaxOfAsync(connection, openSolo)).Should().Be(3, "het maximum van de reeks");
         (await MaxOfAsync(connection, closedSoloNoSlots)).Should().Be(4, "reeks zonder weekslots: 4, ook voor een gesloten solo");
         (await MaxOfAsync(connection, openSoloNoSlots)).Should().Be(4, "reeks zonder weekslots: 4");
         (await MaxOfAsync(connection, openSoloPrivate)).Should().Be(1, "de reeks laat maximum 1 toe");
-        (await MaxOfAsync(connection, openSoloBig)).Should().Be(4, "begrensd tot 4");
-        foreach (Guid id in closedGroup) (await MaxOfAsync(connection, id)).Should().Be(3, "reeksmaximum, voor iedereen in de groep");
+        (await MaxOfAsync(connection, openSoloBig)).Should().Be(4, "begrensd tot 4: bij een slot groter dan 4 betekent dat \"4 of meer\"");
+        foreach (Guid id in closedGroup) (await MaxOfAsync(connection, id)).Should().Be(2, "een gesloten groep houdt de eigen groepsgrootte, voor iedereen in de groep");
         foreach (Guid id in openGroup) (await MaxOfAsync(connection, id)).Should().Be(3, "reeksmaximum, voor iedereen in de groep");
         foreach (Guid id in groupOfThreeInPrivateSeries) (await MaxOfAsync(connection, id)).Should().Be(3, "nooit lager dan de eigen groep");
-        foreach (Guid id in groupWithCancelledMember) (await MaxOfAsync(connection, id)).Should().Be(3, "een geannuleerd lid telt niet mee voor de groepsgrootte, het reeksmaximum geldt");
+        foreach (Guid id in groupWithCancelledMember) (await MaxOfAsync(connection, id)).Should().Be(1, "een geannuleerd lid telt niet mee voor de groepsgrootte: de gesloten groep telt nog 1 actieve persoon");
 
         // De weg terug: open = het maximum is groter dan de eigen groep; leden krijgen de vlag niet. De oorspronkelijke
         // vlaggen zijn niet te herstellen, want alles stond op het reeksmaximum.
@@ -218,9 +219,10 @@ public class MaxGroupSizeMigrationPostgresTests
         (await OpenOfAsync(connection, openSolo)).Should().BeTrue();
         (await OpenOfAsync(connection, openSoloNoSlots)).Should().BeTrue();
         (await OpenOfAsync(connection, openSoloPrivate)).Should().BeFalse("maximum 1 is niet groter dan de eigen groep");
-        (await OpenOfAsync(connection, closedGroup[0])).Should().BeTrue("de leider: 3 is groter dan de groep van 2");
+        (await OpenOfAsync(connection, closedGroup[0])).Should().BeFalse("de leider: maximum 2 is gelijk aan de groep van 2");
         (await OpenOfAsync(connection, closedGroup[1])).Should().BeFalse("een lid had de vlag nooit");
         (await OpenOfAsync(connection, groupOfThreeInPrivateSeries[0])).Should().BeFalse("maximum 3 is gelijk aan de groep van 3");
-        (await OpenOfAsync(connection, groupWithCancelledMember[0])).Should().BeTrue();
+        (await OpenOfAsync(connection, groupWithCancelledMember[0])).Should().BeFalse("maximum 1 is gelijk aan de enige actieve persoon");
+        (await OpenOfAsync(connection, openGroup[0])).Should().BeTrue("de leider van de open groep: 3 is groter dan de groep van 2");
     }
 }

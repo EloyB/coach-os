@@ -18,7 +18,7 @@ public class SubscriptionDeletionScheduleTests
         subscription.DeletionStage = OrganizationDeletionStage.FinalNotice;
 
         subscription.ActivatePaidPlan(SubscriptionPlan.Set, BillingInterval.Yearly, BillingPaymentMethod.Mollie,
-            Today, Today.AddYears(1).AddDays(-1), 100m);
+            Today, Today.AddYears(1).AddDays(-1));
 
         subscription.ScheduledDeletionOn.Should().BeNull();
         subscription.DeletionStage.Should().BeNull();

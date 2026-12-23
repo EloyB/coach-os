@@ -33,6 +33,25 @@ public class CreateCampRequestValidatorTests
         });
 
     [Test]
+    public void Validate_NoPaymentMethod_Fails()
+    {
+        ValidationResult result = _validator.Validate(Valid() with { AcceptOnlinePayment = false, AcceptManualPayment = false });
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.ErrorMessage == "Kies minstens één betaalmethode");
+    }
+
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public void Validate_AtLeastOnePaymentMethod_Passes(bool online, bool manual)
+    {
+        ValidationResult result = _validator.Validate(Valid() with { AcceptOnlinePayment = online, AcceptManualPayment = manual });
+
+        result.IsValid.Should().BeTrue();
+    }
+
+    [Test]
     public void Validate_Valid_Passes()
     {
         ValidationResult result = _validator.Validate(Valid());

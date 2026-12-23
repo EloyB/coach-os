@@ -1,3 +1,4 @@
+using CoachOS.Domain.Common;
 using CoachOS.Domain.Enums;
 
 namespace CoachOS.Application.Planning;
@@ -19,7 +20,7 @@ public record EnrollmentUnit(
     /// <summary>
     /// Het maximum dat de planner hanteert: nooit lager dan de eigen groep, ook niet bij onverwachte data.
     /// </summary>
-    public int EffectiveMaxGroupSize => Math.Max(MaxGroupSize, Size);
+    public int EffectiveMaxGroupSize => Math.Max(GroupSizeRules.Effective(MaxGroupSize), Size);
 
     /// <summary>Wil (of aanvaardt) samen met anderen in een slot te zitten: het maximum is groter dan de eigen groep.</summary>
     public bool IsOpenToGrouping => EffectiveMaxGroupSize > Size;

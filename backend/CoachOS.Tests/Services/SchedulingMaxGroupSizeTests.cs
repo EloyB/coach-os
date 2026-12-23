@@ -33,14 +33,8 @@ public class SchedulingMaxGroupSizeTests
             groupId, true, groupId, ids, ids.Select((_, i) => $"{name}_{i}").ToList(), size, maxGroupSize, Prefer(preferredSlots));
     }
 
-    private static Dictionary<Guid, int> PeoplePerSlot(SchedulingResult result, IEnumerable<EnrollmentUnit> units)
+    private static Dictionary<Guid, int> PeoplePerSlot(SchedulingResult result)
     {
-        Dictionary<Guid, EnrollmentUnit> byKey = new();
-        foreach (EnrollmentUnit u in units)
-        {
-            byKey[u.IsGroup ? u.GroupId!.Value : u.EnrollmentIds[0]] = u;
-        }
-
         return result.Assignments
             .GroupBy(a => a.WeeklyTemplateEntryId)
             .ToDictionary(g => g.Key, g => g.Sum(a => a.Size));
@@ -55,7 +49,7 @@ public class SchedulingMaxGroupSizeTests
 
         SchedulingResult result = Generate(new SchedulingInput([group, anna, bram], [new SlotInfo(Slot1, 4)]));
 
-        PeoplePerSlot(result, [group, anna, bram])[Slot1].Should().Be(3);
+        PeoplePerSlot(result)[Slot1].Should().Be(3);
         result.Assignments.Should().HaveCount(2);
         result.Conflicts.Should().HaveCount(1);
     }
@@ -70,7 +64,7 @@ public class SchedulingMaxGroupSizeTests
 
         SchedulingResult result = Generate(new SchedulingInput([anna, bram, carl], [new SlotInfo(Slot1, 4)]));
 
-        PeoplePerSlot(result, [anna, bram, carl])[Slot1].Should().BeLessThanOrEqualTo(2);
+        PeoplePerSlot(result)[Slot1].Should().BeLessThanOrEqualTo(2);
         result.Assignments.Should().HaveCount(2);
         result.Conflicts.Should().HaveCount(1);
     }
@@ -87,7 +81,7 @@ public class SchedulingMaxGroupSizeTests
             [anna, bram, carl, dora], [new SlotInfo(Slot1, 4), new SlotInfo(Slot2, 4)]));
 
         result.Conflicts.Should().BeEmpty();
-        PeoplePerSlot(result, [anna, bram, carl, dora]).Values.Should().AllSatisfy(v => v.Should().BeLessThanOrEqualTo(2));
+        PeoplePerSlot(result).Values.Should().AllSatisfy(v => v.Should().BeLessThanOrEqualTo(2));
     }
 
     [Test]
@@ -229,5 +223,58 @@ public class SchedulingMaxGroupSizeTests
             result.Assignments.Select(a => a.GroupId?.ToString() ?? a.EnrollmentId!.Value.ToString())
                 .Should().OnlyHaveUniqueItems($"ronde {round}");
         }
+    }
+
+    [Test]
+    public void LargeSlot_IsFilledWhenEveryoneChoseTheHighestOption()
+    {
+        // Een groepsles voor 20: wie "4 of meer" koos, heeft geen persoonlijke limiet.
+        List<EnrollmentUnit> units = Enumerable.Range(0, 10).Select(i => Solo($"S{i}", 4, Slot1)).ToList();
+
+        SchedulingResult result = Generate(new SchedulingInput(units, [new SlotInfo(Slot1, 20)]));
+
+        PeoplePerSlot(result)[Slot1].Should().Be(10);
+        result.Conflicts.Should().BeEmpty();
+    }
+
+    [Test]
+    public void LargeSlot_StillRespectsSomeonesLowerMaximum()
+    {
+        EnrollmentUnit careful = Solo("Careful", 2, Slot1);
+        List<EnrollmentUnit> others = Enumerable.Range(0, 6).Select(i => Solo($"S{i}", 4, Slot1)).ToList();
+        List<EnrollmentUnit> units = [careful, .. others];
+
+        SchedulingResult result = Generate(new SchedulingInput(units, [new SlotInfo(Slot1, 20)]));
+
+        // Wie zich bij Careful voegt, houdt het slot op twee. De rest komt er niet meer in.
+        PeoplePerSlot(result).GetValueOrDefault(Slot1).Should().BeLessThanOrEqualTo(6);
+        if (result.Assignments.Any(a => a.EnrollmentId == careful.EnrollmentIds[0]))
+            PeoplePerSlot(result)[Slot1].Should().BeLessThanOrEqualTo(2);
+    }
+
+    [Test]
+    public void SmallSlot_BehavesAsBefore_TheSlotCapacityStopsAtFour()
+    {
+        List<EnrollmentUnit> units = Enumerable.Range(0, 6).Select(i => Solo($"S{i}", 4, Slot1)).ToList();
+
+        SchedulingResult result = Generate(new SchedulingInput(units, [new SlotInfo(Slot1, 4)]));
+
+        PeoplePerSlot(result)[Slot1].Should().Be(4);
+        result.Conflicts.Should().HaveCount(2);
+    }
+
+    [Test]
+    public void StoredMaxFour_MeansFourOrMore_SoItDependsOnTheCurrentSlotSizes()
+    {
+        // Gedocumenteerd gedrag: er is geen aparte opslag voor "4 of meer". Dezelfde opgeslagen waarde 4 leest
+        // de planner als een harde 4 zolang alle slots hoogstens 4 groot zijn, en als geen limiet zodra
+        // de reeks een groter slot heeft. Past de admin de slots later aan, dan verandert die lezing mee.
+        List<EnrollmentUnit> six = Enumerable.Range(0, 6).Select(i => Solo($"P{i}", 4, Slot1)).ToList();
+
+        SchedulingResult smallSlot = Generate(new SchedulingInput(six, [new SlotInfo(Slot1, 4)]));
+        PeoplePerSlot(smallSlot)[Slot1].Should().Be(4, "het slot zelf begrenst op 4");
+
+        SchedulingResult largeSlot = Generate(new SchedulingInput(six, [new SlotInfo(Slot1, 6)]));
+        PeoplePerSlot(largeSlot)[Slot1].Should().Be(6, "in een slot van 6 is max. 4 geen limiet ('4 of meer')");
     }
 }

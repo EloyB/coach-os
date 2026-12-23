@@ -63,6 +63,33 @@ public class EmailServiceTests
         captured.Should().NotContainKey("trainerLine");
     }
 
+    [TestCase(null, "Vragen? Neem contact op met je trainer of club.", true)]
+    [TestCase("club@tennis.be",
+        "Vragen? Antwoord gewoon op deze mail, dan komt je bericht bij je club (club@tennis.be).", false)]
+    public async Task SendEnrollmentConfirmation_ContactTextFollowsClubReplyTo(
+        string? replyTo, string expectedLine, bool platformFooter)
+    {
+        IReadOnlyDictionary<string, string>? captured = null;
+        _renderer
+            .Setup(r => r.Render("enrollment-confirmation", It.IsAny<IReadOnlyDictionary<string, string>>()))
+            .Callback<string, IReadOnlyDictionary<string, string>>((_, dict) => captured = dict)
+            .Returns("<html/>");
+        _sut.ClubReplyTo = replyTo;
+
+        try
+        {
+            await _sut.SendEnrollmentConfirmationAsync(
+                "a@b.be", "Anna", "Tennisreeks 1", null, CancellationToken.None);
+        }
+        catch
+        {
+            // SMTP-failure verwacht; renderer.Render is reeds aangeroepen.
+        }
+
+        captured!["contactLine"].Should().Be(expectedLine);
+        captured["raw:footerContact"].Contains("info@coach-os.be").Should().Be(platformFooter);
+    }
+
     [TestCase(0, "maandag")]   // EU 0 = maandag
     [TestCase(1, "dinsdag")]   // EU 1 = dinsdag (de bug-case: gaf voorheen "maandag")
     [TestCase(2, "woensdag")]

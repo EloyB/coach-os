@@ -103,6 +103,50 @@ public class PlanningServiceTests
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
+    [Test]
+    public async Task GenerateProposalAsync_GroupWithDifferentMaxima_IsNotMergedBeyondTheStrictestMember()
+    {
+        // Een groep (leider max 4, lid max 2) die de admin zelf vormde. Een solo met max 4 mag er niet bij, want
+        // het lid met max 2 wil met hoogstens twee zijn.
+        var series = BuildSeries(withSlots: true);
+        Guid groupId = Guid.NewGuid();
+        Enrollment lead = BuildEnrollment("Lead");
+        lead.MaxGroupSize = 4; lead.EnrollmentGroupId = groupId;
+        Enrollment mate = BuildEnrollment("Mate");
+        mate.MaxGroupSize = 2; mate.EnrollmentGroupId = groupId;
+        Enrollment solo = BuildEnrollment("Solo");
+        solo.MaxGroupSize = 4;
+        EnrollmentGroup group = new()
+        {
+            Id = groupId, OrganizationId = OrgId, LessonSerieId = SeriesId, Name = "Groep A",
+            LeaderEnrollmentId = lead.Id, Members = [lead, mate],
+        };
+        List<ScheduleAssignment>? added = null;
+        _assignmentRepo.Setup(r => r.AddRangeAsync(It.IsAny<IEnumerable<ScheduleAssignment>>(), It.IsAny<CancellationToken>()))
+            .Callback<IEnumerable<ScheduleAssignment>, CancellationToken>((a, _) => added = a.ToList())
+            .Returns(Task.CompletedTask);
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(series);
+        _enrollmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Enrollment> { lead, mate, solo });
+        _groupRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<EnrollmentGroup> { group });
+        _prefRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<TimeSlotPreference>
+            {
+                new() { EnrollmentId = lead.Id, WeeklyTemplateEntryId = SlotId, Preference = SlotPreference.Preferred },
+                new() { EnrollmentId = mate.Id, WeeklyTemplateEntryId = SlotId, Preference = SlotPreference.Preferred },
+                new() { EnrollmentId = solo.Id, WeeklyTemplateEntryId = SlotId, Preference = SlotPreference.Preferred },
+            });
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ScheduleAssignment>());
+
+        await _service.GenerateProposalAsync(SeriesId, OrgId);
+
+        added.Should().NotBeNull();
+        added!.Should().ContainSingle("alleen de groep past in het slot; de solo komt er niet bij")
+            .Which.EnrollmentGroupId.Should().Be(groupId);
+    }
+
     // ── Guard tegen onbedoelde regenerate (Bug 1) ────────────────────────────
 
     [Test]

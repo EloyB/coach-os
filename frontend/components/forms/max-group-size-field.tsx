@@ -13,13 +13,15 @@ interface MaxGroupSizeFieldProps {
   max: number;
   /** Maakt de radiogroep uniek wanneer er meerdere op één pagina staan. */
   name?: string;
+  /** De reeks heeft een slot groter dan 4: de hoogste keuze (4) betekent dan "4 of meer", zonder persoonlijke limiet. */
+  openEnded?: boolean;
 }
 
 /**
  * Keuze van het maximum aantal personen waarmee iemand (of een groep) in één tijdslot wil zitten:
  * solo, duo, trio of groep van 4, begrensd door de eigen groepsgrootte en wat de reeks toelaat.
  */
-export function MaxGroupSizeField({ value, onChange, min, max, name }: MaxGroupSizeFieldProps) {
+export function MaxGroupSizeField({ value, onChange, min, max, name, openEnded = false }: MaxGroupSizeFieldProps) {
   const t = useTranslations("maxGroupSize");
   const generatedName = useId();
   const groupName = name ?? `max-group-size-${generatedName}`;
@@ -46,8 +48,12 @@ export function MaxGroupSizeField({ value, onChange, min, max, name }: MaxGroupS
               onChange={() => onChange(option)}
               className="sr-only"
             />
-            <span className="font-medium">{t(`option${option}` as "option1")}</span>
-            <span className="ml-1.5 text-xs text-gray-500">{t(`hint${option}` as "hint1")}</span>
+            <span className="font-medium">
+              {openEnded && option === 4 ? t("option4OrMore") : t(`option${option}` as "option1")}
+            </span>
+            <span className="ml-1.5 text-xs text-gray-500">
+              {openEnded && option === 4 ? t("hint4OrMore") : t(`hint${option}` as "hint1")}
+            </span>
           </label>
         );
       })}

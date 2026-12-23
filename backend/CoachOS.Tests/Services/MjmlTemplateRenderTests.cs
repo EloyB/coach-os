@@ -39,6 +39,27 @@ public class MjmlTemplateRenderTests
         html.Should().Contain("Voorjaar");
     }
 
+    [TestCase("enrollment-confirmation")]
+    [TestCase("group-member-added")]
+    [TestCase("enrollment-pending-cash")]
+    [TestCase("schedule-confirmation")]
+    [TestCase("schedule-confirmation-multi")]
+    [TestCase("schedule-info")]
+    [TestCase("assignment-moved")]
+    [TestCase("lesson-cancellation")]
+    [TestCase("lesson-rescheduled")]
+    [TestCase("standalone-lesson-invitation")]
+    [TestCase("camp-enrollment-payment")]
+    [TestCase("camp-enrollment-confirmed")]
+    [TestCase("camp-cancellation")]
+    public void PlayerTemplate_TakesContactTextFromTokens(string templateName)
+    {
+        string html = _renderer.Render(templateName, new Dictionary<string, string>());
+
+        html.Should().Contain("{{contactLine}}").And.Contain("{{footerContact}}");
+        html.Should().NotContain("info@coach-os.be");
+    }
+
     [Test]
     public void EmailVerification_RendersCodeAndValidity()
     {

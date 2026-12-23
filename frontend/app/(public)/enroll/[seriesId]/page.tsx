@@ -1261,9 +1261,13 @@ export default function EnrollPage() {
                           ? ownGroupSize === 1
                             ? "summary_lesson_alone_solo"
                             : "summary_lesson_alone_group"
-                          : ownGroupSize === 1
-                            ? "summary_lesson_max_solo"
-                            : "summary_lesson_max_group",
+                          : series.maxGroupSizeIsOpenEnded && maxGroupSize === 4
+                            ? ownGroupSize === 1
+                              ? "summary_lesson_more_solo"
+                              : "summary_lesson_more_group"
+                            : ownGroupSize === 1
+                              ? "summary_lesson_max_solo"
+                              : "summary_lesson_max_group",
                         { max: maxGroupSize, b: highlight }
                       )}
                   </p>
@@ -1445,6 +1449,7 @@ export default function EnrollPage() {
                         own={ownGroupSize}
                         max={maxGroupSizeLimit}
                         invalid={togetherError}
+                        openEnded={series.maxGroupSizeIsOpenEnded}
                       />
                       {togetherError && (
                         <p role="alert" className="mt-1.5 text-xs text-red-500">

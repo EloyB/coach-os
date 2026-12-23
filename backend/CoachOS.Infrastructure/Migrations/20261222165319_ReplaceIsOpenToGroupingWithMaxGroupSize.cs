@@ -19,12 +19,16 @@ namespace CoachOS.Infrastructure.Migrations
                 defaultValue: 1);
 
             // 2. Bestaande inschrijvingen krijgen het maximum van de reeks: het grootste weekslot, hoogstens 4 (zonder
-            //    weekslots 4), maar nooit lager dan de eigen groep. De oude vlag "open voor groepering" speelt dus geen
-            //    rol meer. Voor een groep krijgen alle leden dezelfde waarde. Actief = Pending (1), Confirmed (2) of
+            //    weekslots 4), maar nooit lager dan de eigen groep. Een reeks met een slot groter dan 4 geeft dus 4, wat
+            //    "4 of meer" betekent (zonder persoonlijke limiet). Solo's en open groepen krijgen dat reeksmaximum.
+            //    Uitzondering: een groep die NIET open stond voor groepering houdt haar afscherming en krijgt de eigen
+            //    groepsgrootte. Bij een groep telt de vlag van de LEIDER, want leden kregen bij een publieke inschrijving
+            //    altijd false. Voor een groep krijgen alle leden dezelfde waarde. Actief = Pending (1), Confirmed (2) of
             //    PendingPayment (5); geannuleerde leden tellen niet mee voor de groepsgrootte.
             migrationBuilder.Sql(@"
 UPDATE ""Enrollments"" AS e
-SET ""MaxGroupSize"" = LEAST(4, GREATEST(sz.own_size, sz.series_max))
+SET ""MaxGroupSize"" = CASE WHEN sz.closed_group THEN LEAST(4, sz.own_size)
+                          ELSE LEAST(4, GREATEST(sz.own_size, sz.series_max)) END
 FROM (
     SELECT
         e2.""Id"" AS id,
@@ -32,6 +36,9 @@ FROM (
              ELSE GREATEST(1, (SELECT COUNT(*) FROM ""Enrollments"" m
                                WHERE m.""EnrollmentGroupId"" = e2.""EnrollmentGroupId"" AND m.""Status"" IN (1, 2, 5)))
         END AS own_size,
+        COALESCE((SELECT NOT l.""IsOpenToGrouping""
+                  FROM ""EnrollmentGroups"" g JOIN ""Enrollments"" l ON l.""Id"" = g.""LeaderEnrollmentId""
+                  WHERE g.""Id"" = e2.""EnrollmentGroupId""), FALSE) AS closed_group,
         COALESCE((SELECT CASE WHEN MAX(w.""MaxStudents"") < 1 THEN 4 ELSE LEAST(4, MAX(w.""MaxStudents"")) END
                   FROM ""WeeklyTemplateEntries"" w WHERE w.""LessonSerieId"" = e2.""LessonSerieId""), 4) AS series_max
     FROM ""Enrollments"" e2

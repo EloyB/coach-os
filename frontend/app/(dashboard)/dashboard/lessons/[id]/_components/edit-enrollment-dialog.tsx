@@ -22,17 +22,20 @@ import { MaxGroupSizeField } from "@/components/forms/max-group-size-field";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { getLessonSeriePrices } from "@/lib/api/lessonSeriePrices";
 
-const basicEnrollmentSchema = z.object({
-  studentName: z.string().min(1, "Naam is verplicht"),
-  contactEmail: z.string().email("Ongeldig e-mailadres"),
-  studentEmail: z.string().email("Ongeldig e-mailadres").or(z.literal("")),
-  studentPhone: z.string(),
-  dateOfBirth: z.string().min(1, "Geboortedatum is verplicht"),
-  maxGroupSize: z.number().int().min(1).max(4),
-  selectedPriceOptionId: z.string().optional(),
-});
+type Translate = (key: string) => string;
 
-type BasicEnrollmentFormValues = z.infer<typeof basicEnrollmentSchema>;
+const createBasicEnrollmentSchema = (t: Translate) =>
+  z.object({
+    studentName: z.string().min(1, t("editNameRequired")),
+    contactEmail: z.string().email(t("editEmailInvalid")),
+    studentEmail: z.string().email(t("editEmailInvalid")).or(z.literal("")),
+    studentPhone: z.string(),
+    dateOfBirth: z.string().min(1, t("editBirthDateRequired")),
+    maxGroupSize: z.number().int().min(1).max(4),
+    selectedPriceOptionId: z.string().optional(),
+  });
+
+type BasicEnrollmentFormValues = z.infer<ReturnType<typeof createBasicEnrollmentSchema>>;
 
 export function EditEnrollmentDialog({
   enrollment,
@@ -86,10 +89,11 @@ export function EditEnrollmentDialog({
         ).length,
       )
     : 1;
-  const maxGroupSizeLimit = Math.max(series?.maxGroupSize ?? 4, ownSize, enrollment.maxGroupSize);
+  // Zolang de reeks laadt, tonen we enkel wat al gekozen is (geen keuzes die daarna kunnen krimpen).
+  const maxGroupSizeLimit = Math.max(series?.maxGroupSize ?? enrollment.maxGroupSize, ownSize, enrollment.maxGroupSize);
 
   const form = useForm<BasicEnrollmentFormValues>({
-    resolver: zodResolver(basicEnrollmentSchema),
+    resolver: zodResolver(createBasicEnrollmentSchema(t)),
     values: {
       studentName: enrollment.studentName,
       contactEmail: enrollment.contactEmail,
@@ -133,13 +137,13 @@ export function EditEnrollmentDialog({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>Inschrijving aanpassen</DialogTitle>
+          <DialogTitle>{t("editTitle")}</DialogTitle>
           <DialogDescription>
-            Wijzig enkel basisgegevens. Betaling en planning blijven ongewijzigd.
+            {t("editDescription")}
           </DialogDescription>
         </DialogHeader>
         <p className="text-xs text-gray-500">
-          Ingeschreven op {new Date(enrollment.enrolledAt).toLocaleDateString("nl-BE")}
+          {t("editEnrolledOn", { date: new Date(enrollment.enrolledAt).toLocaleDateString("nl-BE") })}
         </p>
         <form
           onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
@@ -150,33 +154,33 @@ export function EditEnrollmentDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-medium text-gray-600">
-                Naam deelnemer
+                {t("editName")}
               </label>
               <input className={inputClass} {...form.register("studentName")} />
               <FieldError message={form.formState.errors.studentName?.message} />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600">
-                Contact e-mail
+                {t("editContactEmail")}
               </label>
               <input type="email" className={inputClass} {...form.register("contactEmail")} />
               <FieldError message={form.formState.errors.contactEmail?.message} />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600">
-                Eigen e-mail deelnemer
+                {t("editStudentEmail")}
               </label>
               <input type="email" className={inputClass} {...form.register("studentEmail")} />
               <FieldError message={form.formState.errors.studentEmail?.message} />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-gray-600">Telefoon</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">{t("editPhone")}</label>
               <input className={inputClass} {...form.register("studentPhone")} />
               <FieldError message={form.formState.errors.studentPhone?.message} />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600">
-                Geboortedatum
+                {t("editBirthDate")}
               </label>
               <input type="date" className={inputClass + " appearance-none min-w-0"} {...form.register("dateOfBirth")} />
               <FieldError message={form.formState.errors.dateOfBirth?.message} />
@@ -227,6 +231,7 @@ export function EditEnrollmentDialog({
               onChange={(value) => form.setValue("maxGroupSize", value, { shouldDirty: true })}
               min={ownSize}
               max={maxGroupSizeLimit}
+              openEnded={series?.maxGroupSizeIsOpenEnded}
             />
             <p className="mt-1 text-xs text-gray-400">
               {inGroup ? `${t("maxGroupSizeGroupHint")} ` : ""}
@@ -234,7 +239,7 @@ export function EditEnrollmentDialog({
             </p>
           </div>
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
-            Deze wijziging past geen betaalstatus, betalingsbedrag of planningstoewijzing aan.
+            {t("editNote")}
           </p>
           </DialogBody>
           <div className="flex justify-end gap-2 pt-2">
@@ -243,14 +248,14 @@ export function EditEnrollmentDialog({
               onClick={() => onOpenChange(false)}
               className={btnSecondary}
             >
-              Annuleren
+              {t("editCancel")}
             </button>
             <button
               type="submit"
               disabled={mutation.isPending}
               className={btnPrimary}
             >
-              {mutation.isPending ? "Opslaan…" : "Opslaan"}
+              {mutation.isPending ? t("editSaving") : t("editSave")}
             </button>
           </div>
         </form>

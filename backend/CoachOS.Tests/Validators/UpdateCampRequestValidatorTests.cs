@@ -71,4 +71,13 @@ public class UpdateCampRequestValidatorTests
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.ErrorMessage == "Eindtijd van een shift moet na de starttijd liggen");
     }
+
+    [Test]
+    public void Validate_NoPaymentMethod_Fails()
+    {
+        UpdateCampRequest request = WithShifts(new CreateCampDayTrainerRequest(Guid.NewGuid(), "09:00", "11:00"))
+            with { AcceptOnlinePayment = false, AcceptManualPayment = false };
+
+        _validator.Validate(request).Errors.Should().ContainSingle(e => e.ErrorMessage == "Kies minstens één betaalmethode");
+    }
 }

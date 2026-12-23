@@ -201,8 +201,8 @@ public class AssignmentServiceTests
         var enrollment = PlanningServiceTests.BuildEnrollment("Alice", OrgId, SeriesId);
         enrollment.EnrollmentGroupId = Guid.NewGuid();
 
-        _enrollmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Enrollment> { enrollment });
+        _enrollmentRepo.Setup(r => r.GetByIdAsync(enrollment.Id, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(enrollment);
 
         var result = await _service.CreateGroupAsync(
             SeriesId, new CreateGroupRequest { EnrollmentIds = [enrollment.Id] }, OrgId);

@@ -39,4 +39,20 @@ public class GroupSizeRulesTests
         error!.Code.Should().Be(ErrorCodes.Validation);
         error.Message.Should().Contain(messagePart);
     }
+
+    [TestCase(1, 1)]
+    [TestCase(3, 3)]
+    public void Effective_BelowTheHighestChoice_IsTheChoiceItself(int max, int expected)
+        => GroupSizeRules.Effective(max).Should().Be(expected);
+
+    [Test]
+    public void Effective_TheHighestChoice_MeansFourOrMore()
+        => GroupSizeRules.Effective(GroupSizeRules.AbsoluteMax).Should().Be(int.MaxValue);
+
+    [TestCase(new[] { 20, 120 }, true)]
+    [TestCase(new[] { 5 }, true)]
+    [TestCase(new[] { 4, 2 }, false)]
+    [TestCase(new int[0], false)]
+    public void HasLargeSlots_IsTrueWhenASlotIsBiggerThanFour(int[] capacities, bool expected)
+        => GroupSizeRules.HasLargeSlots(capacities).Should().Be(expected);
 }

@@ -12,6 +12,20 @@ public static class GroupSizeRules
     public const int AbsoluteMax = 4;
 
     /// <summary>
+    /// Het maximum zoals de planner het leest. De hoogste keuze (<see cref="AbsoluteMax"/>) betekent "4 of meer":
+    /// zonder persoonlijke limiet, zodat een slot groter dan 4 (bv. een groepsles voor 20) toch gevuld kan worden.
+    /// Bij een reeks waar geen slot groter is dan 4 maakt dat geen verschil, want de capaciteit van het slot begrenst
+    /// dan al. Let op: dit wordt niet apart opgeslagen. Dezelfde waarde 4 leest als "harde 4" zolang alle slots
+    /// hoogstens 4 groot zijn, en als "4 of meer" zodra de reeks een groter slot krijgt (en omgekeerd).
+    /// </summary>
+    public static int Effective(int maxGroupSize)
+        => maxGroupSize >= AbsoluteMax ? int.MaxValue : maxGroupSize;
+
+    /// <summary>True als de reeks een slot heeft dat groter is dan <see cref="AbsoluteMax"/>: daar betekent de hoogste keuze "4 of meer".</summary>
+    public static bool HasLargeSlots(IEnumerable<int> slotCapacities)
+        => slotCapacities.DefaultIfEmpty(0).Max() > AbsoluteMax;
+
+    /// <summary>
     /// Hoogste keuze voor een reeks: de grootste capaciteit van een weekslot, begrensd tot <see cref="AbsoluteMax"/>.
     /// Zonder weekslots (nog) of zonder bruikbare capaciteit is dat <see cref="AbsoluteMax"/>.
     /// </summary>

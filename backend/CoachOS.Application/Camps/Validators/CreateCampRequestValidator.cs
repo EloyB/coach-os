@@ -42,6 +42,11 @@ public class CreateCampRequestValidator : AbstractValidator<CreateCampRequest>
             .WithMessage("Einddatum moet op of na de startdatum liggen")
             .When(x => BeValidDate(x.StartDate) && BeValidDate(x.EndDate));
 
+        RuleFor(x => x)
+            .Must(x => x.AcceptOnlinePayment != false || x.AcceptManualPayment != false)
+            .WithMessage("Kies minstens één betaalmethode")
+            .OverridePropertyName(nameof(CreateCampRequest.AcceptManualPayment));
+
         RuleFor(x => x.Days)
             .NotEmpty().WithMessage("Een kamp heeft minstens één dag nodig");
 

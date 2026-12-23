@@ -264,7 +264,8 @@ public static class ConfigurationExtensions
 
                 options.AddFixedWindowLimiter("public", limiter =>
                 {
-                    limiter.PermitLimit = 30;
+                    // Instelbaar voor de teststack: de live E2E-suite deelt dit ene venster.
+                    limiter.PermitLimit = configuration.GetValue("RateLimiting:PublicPermitLimit", 30);
                     limiter.Window = TimeSpan.FromMinutes(1);
                     limiter.QueueLimit = 0;
                 });
@@ -282,7 +283,7 @@ public static class ConfigurationExtensions
                             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                             _ => new FixedWindowRateLimiterOptions
                             {
-                                PermitLimit = 300,
+                                PermitLimit = configuration.GetValue("RateLimiting:PermitLimitPerIp", 300),
                                 Window = TimeSpan.FromMinutes(1),
                             })),
                     PartitionedRateLimiter.Create<HttpContext, string>(WebsiteRateLimits.BackstopPartition));

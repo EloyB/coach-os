@@ -227,7 +227,8 @@ public class SuperAdminSubscriptionServiceTests
         dto.Status.Should().Be("Active");
         dto.Plan.Should().Be("Match");
         dto.PaymentMethod.Should().Be("BankTransfer");
-        dto.PriceInclVat.Should().Be(1076.90m);
+        dto.PriceInclVat.Should().Be(1076.90m, "de verlengprijs");
+        dto.Payments.Single().AmountInclVat.Should().Be(968m);
         dto.Profile!.Name.Should().Be("TC Brederode vzw");
         dto.Payments.Should().ContainSingle().Which.Status.Should().Be("Open");
     }

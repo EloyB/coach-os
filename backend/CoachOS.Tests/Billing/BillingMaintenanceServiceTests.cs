@@ -60,7 +60,7 @@ public class BillingMaintenanceServiceTests
                 r.PaymentId == payment.Id
                 && !r.IsPaid
                 && r.DueDate == BillingTestContext.Today.AddDays(30)
-                && r.AmountExclVat == 890m
+                && r.AmountExclVat == 800m
                 && r.VatRate == 0.21m
                 && r.PeriodStart == new DateOnly(2026, 11, 5)
                 && r.Customer.Name == "TC Brederode vzw"

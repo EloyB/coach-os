@@ -114,11 +114,11 @@ public class EnrollmentMaxGroupSizeTests
         return (leader, all[1]);
     }
 
-    private void PlaceInSlot(Enrollment enrollment, Guid slotId, ScheduleAssignmentStatus status = ScheduleAssignmentStatus.Proposed)
+    private void PlaceInSlot(Enrollment enrollment, Guid slotId, ScheduleAssignmentStatus status = ScheduleAssignmentStatus.Confirmed, bool isLocked = false)
         => _assignments.Add(new ScheduleAssignment
         {
             Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId, WeeklyTemplateEntryId = slotId,
-            EnrollmentId = enrollment.Id, Enrollment = enrollment, Status = status,
+            EnrollmentId = enrollment.Id, Enrollment = enrollment, Status = status, IsLocked = isLocked,
         });
 
     // ── Bewerken ─────────────────────────────────────────────────────────────
@@ -173,6 +173,26 @@ public class EnrollmentMaxGroupSizeTests
 
         result.Errors[0].Message.Should().Contain("hoger dan wat deze reeks toelaat (2)");
         anna.MaxGroupSize.Should().Be(1);
+    }
+
+    [Test]
+    public async Task Edit_UnlockedProposalDoesNotBlockLowering_ButLockedProposalDoes()
+    {
+        // Een niet-vergrendeld voorstel wordt bij de volgende planning toch vervangen.
+        Enrollment anna = Person("Anna", 4);
+        ArrangeEnrollment(anna);
+        PlaceInSlot(anna, SlotA, ScheduleAssignmentStatus.Proposed);
+        PlaceInSlot(Person("Bram", 4), SlotA, ScheduleAssignmentStatus.Proposed);
+        PlaceInSlot(Person("Carl", 4), SlotA, ScheduleAssignmentStatus.Proposed);
+
+        (await _service.UpdateBasicEnrollmentAsync(SeriesId, anna.Id, OrgId, Edit(anna, 1))).IsSuccess.Should().BeTrue();
+
+        Enrollment dina = Person("Dina", 4);
+        ArrangeEnrollment(dina);
+        PlaceInSlot(dina, SlotB, ScheduleAssignmentStatus.Proposed, isLocked: true);
+        PlaceInSlot(Person("Eva", 4), SlotB, ScheduleAssignmentStatus.Proposed, isLocked: true);
+
+        (await _service.UpdateBasicEnrollmentAsync(SeriesId, dina.Id, OrgId, Edit(dina, 1))).IsSuccess.Should().BeFalse();
     }
 
     [Test]
@@ -238,7 +258,7 @@ public class EnrollmentMaxGroupSizeTests
         _assignments.Add(new ScheduleAssignment
         {
             Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId, WeeklyTemplateEntryId = SlotA,
-            EnrollmentGroupId = leader.EnrollmentGroupId, EnrollmentGroup = leader.EnrollmentGroup, Status = ScheduleAssignmentStatus.Proposed,
+            EnrollmentGroupId = leader.EnrollmentGroupId, EnrollmentGroup = leader.EnrollmentGroup, Status = ScheduleAssignmentStatus.Confirmed,
         });
         PlaceInSlot(Person("Bram", 4), SlotA);
 
@@ -284,6 +304,55 @@ public class EnrollmentMaxGroupSizeTests
         added!.MaxGroupSize.Should().Be(3);
         leader.MaxGroupSize.Should().Be(3);
         mate.MaxGroupSize.Should().Be(3);
+    }
+
+    [Test]
+    public async Task AddMember_FifthMember_IsRefusedAndTheGroupStaysEditable()
+    {
+        (Enrollment leader, Enrollment mate) = ArrangeGroup(max: 4, members: 4);
+        Enrollment? added = null;
+        _enrollmentRepo.Setup(r => r.AddAsync(It.IsAny<Enrollment>(), It.IsAny<CancellationToken>()))
+            .Callback<Enrollment, CancellationToken>((e, _) => added = e).Returns(Task.CompletedTask);
+
+        Result<Guid> result = await _service.AddGroupMemberAsync(SeriesId, leader.EnrollmentGroupId!.Value, MemberRequest("Vijfde"), OrgId);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors[0].Code.Should().Be(ErrorCodes.Validation);
+        result.Errors[0].Message.Should().Contain("hoogstens 4");
+        added.Should().BeNull();
+        leader.MaxGroupSize.Should().Be(4, "het maximum mag nooit boven de absolute grens komen");
+        mate.MaxGroupSize.Should().Be(4);
+    }
+
+    [Test]
+    public async Task Edit_RaisingToTheHighestChoice_IsNeverBlockedByTheSizeOfALargeSlot()
+    {
+        // Een groepsles voor 20: de slotgrootte (6) is groter dan 4, maar "4 of meer" heeft geen limiet.
+        _series.WeeklyTemplate.First().MaxStudents = 20;
+        Enrollment anna = Person("Anna", 3);
+        ArrangeEnrollment(anna);
+        PlaceInSlot(anna, SlotA);
+        foreach (string name in new[] { "Bram", "Carl", "Dora", "Eef", "Fien" })
+            PlaceInSlot(Person(name, 4), SlotA);
+
+        (await _service.UpdateBasicEnrollmentAsync(SeriesId, anna.Id, OrgId, Edit(anna, 4))).IsSuccess.Should().BeTrue();
+        anna.MaxGroupSize.Should().Be(4);
+    }
+
+    [Test]
+    public async Task Edit_LoweringBelowTheSizeOfALargeSlot_IsStillBlocked()
+    {
+        _series.WeeklyTemplate.First().MaxStudents = 20;
+        Enrollment anna = Person("Anna", 4);
+        ArrangeEnrollment(anna);
+        PlaceInSlot(anna, SlotA);
+        foreach (string name in new[] { "Bram", "Carl", "Dora", "Eef", "Fien" })
+            PlaceInSlot(Person(name, 4), SlotA);
+
+        Result<LessonSerieEnrollmentDto> result = await _service.UpdateBasicEnrollmentAsync(SeriesId, anna.Id, OrgId, Edit(anna, 3));
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors[0].Message.Should().Contain("6 personen");
     }
 
     // ── Handmatige inschrijving ──────────────────────────────────────────────

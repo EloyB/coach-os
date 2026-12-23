@@ -1,5 +1,7 @@
 # Group Scheduling / Planning System
 
+> **Let op (bijgewerkt met #387):** de vlag `IsOpenToGrouping` is vervangen door `Enrollment.MaxGroupSize` (1 tot 4 personen per tijdslot). Een slot is dus niet meer vast op 4 personen: de capaciteit komt van het weekslot. De hoogste keuze (4) betekent "4 of meer" zodra de reeks een slot groter dan 4 heeft. Zie `GroupSizeRules`. De tekst hieronder beschrijft het oorspronkelijke ontwerp.
+
 ## Context
 
 After enrollment closes for a lesson series, the admin needs to assign enrollees to recurring weekly time slots. Enrollees can enroll as pre-formed groups (parent signs up 3 kids) or solo (optionally open to grouping). Each slot holds max 4 people. The system should auto-propose assignments based on availability preferences, then let the admin fine-tune before confirming.
