@@ -3,7 +3,7 @@ import { formatAgeLimits, slotAgeGroup, type SlotAgeGroup, type SlotAgeLimits } 
 import { SLOT_STATUS_STYLE, type SlotStatus } from "./slot-status";
 
 /** Kleuren per leeftijdsgroep. Bewust niet amber of blauw: die horen bij de status van een slot. */
-const AGE_GROUP_TONE: Record<SlotAgeGroup, string> = {
+export const AGE_GROUP_TONE: Record<SlotAgeGroup, string> = {
   kids: "bg-emerald-100 text-emerald-800",
   teens: "bg-pink-100 text-pink-800",
   adults: "bg-indigo-100 text-indigo-800",

@@ -52,6 +52,7 @@ import { getLessonSeriesById, deleteWeekSlot } from "@/lib/api/lessonSeries";
 import { getTrainers } from "@/lib/api/trainers";
 import { slotFitsAll } from "@/lib/slot-age";
 import { SlotCard, SlotCardContent } from "./_components/slot-card";
+import { SlotLegend } from "./_components/slot-legend";
 import { getSlotStatus } from "./_components/slot-status";
 import { slotAgeFrameClass } from "./_components/slot-age-band";
 import { slotFrameClass } from "./_components/slot-assign-mode";
@@ -1045,22 +1046,7 @@ export default function PlanningPage({
 
       {/* Legende + stats — onderrij van de header-card */}
       <div className="border-t border-gray-100 px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500">
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="w-4 h-3 rounded border border-amber-400 bg-amber-50" />
-          {t("legendConcept")}
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="w-4 h-3 rounded border border-blue-400 bg-blue-50" />
-          {t("legendOffered")}
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="w-4 h-3 rounded border border-tennis-green bg-green-50" />
-          {t("legendConfirmed")}
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <Lock size={11} className="text-tennis-green" />
-          {t("legendLocked")}
-        </div>
+        <SlotLegend slots={planning.timeSlots} />
         <div className="w-full sm:w-auto sm:ml-auto text-xs text-gray-400">
           {t("enrollmentsCount", { count: totalEnrollments })} ·{" "}
           {t("timeSlotsCount", { count: totalSlots })} ·{" "}
