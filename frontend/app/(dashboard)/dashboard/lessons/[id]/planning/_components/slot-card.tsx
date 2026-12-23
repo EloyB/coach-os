@@ -9,8 +9,11 @@ import { slotFrameClass, type SlotAssignMode } from "./slot-assign-mode";
 import { SlotCapacity } from "./slot-capacity";
 import { SLOT_STATUS_STYLE, type SlotStatus } from "./slot-status";
 
-/** Zoveel personen tonen we met naam in een slot; de rest wordt "+N meer" (de volledige lijst staat in de dialog en de hover). */
-export const MAX_VISIBLE_PEOPLE = 4;
+/**
+ * Zoveel pillen passen er in een slot. Bij meer personen is de laatste pil "+N meer", dus dan staan er
+ * MAX_PILLS - 1 namen (de volledige lijst staat in de dialog en de hover).
+ */
+export const MAX_PILLS = 4;
 
 export interface SlotCardPerson {
   name: string;
@@ -53,6 +56,9 @@ export function SlotCardContent({
 }: SlotCardContentProps) {
   const t = useTranslations("planning");
 
+  const hasOverflow = people.length > MAX_PILLS;
+  const visiblePeople = hasOverflow ? people.slice(0, MAX_PILLS - 1) : people;
+
   const courtAndTrainer = assignMode?.declined ? (
     <span className="inline-flex items-center gap-1 text-amber-700">
       <Ban size={11} /> {t("declinedBadge")}
@@ -80,7 +86,7 @@ export function SlotCardContent({
 
         {people.length > 0 ? (
           <div className="flex shrink-0 flex-wrap gap-1.5">
-            {people.slice(0, MAX_VISIBLE_PEOPLE).map((person) => {
+            {visiblePeople.map((person) => {
               const color = getAvatarColor(person.name);
               return (
                 <button
@@ -102,12 +108,12 @@ export function SlotCardContent({
                 </button>
               );
             })}
-            {people.length > MAX_VISIBLE_PEOPLE && (
+            {hasOverflow && (
               <span
                 data-testid="slot-more-people"
                 className="flex items-center rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-gray-600"
               >
-                {t("morePeople", { count: people.length - MAX_VISIBLE_PEOPLE })}
+                {t("morePeople", { count: people.length - visiblePeople.length })}
               </span>
             )}
           </div>
