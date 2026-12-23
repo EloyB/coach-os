@@ -87,14 +87,18 @@ export function getTrainerColor(trainerId: string | null) {
 
 // ─── Layout algorithm ────────────────────────────────────────────────────────
 
-export function getSlotPosition(slot: CalendarSlot, startHour: number = START_HOUR) {
+export function getSlotPosition(
+  slot: CalendarSlot,
+  startHour: number = START_HOUR,
+  rowHeight: number = ROW_HEIGHT
+) {
   const startMin = parseTime(slot.startTime);
   const endMin = parseTime(slot.endTime);
   const gridStartMin = startHour * 60;
 
   return {
-    top: ((startMin - gridStartMin) / 60) * ROW_HEIGHT,
-    height: Math.max(((endMin - startMin) / 60) * ROW_HEIGHT - SLOT_GAP, 20),
+    top: ((startMin - gridStartMin) / 60) * rowHeight,
+    height: Math.max(((endMin - startMin) / 60) * rowHeight - SLOT_GAP, 20),
   };
 }
 
@@ -178,6 +182,8 @@ interface CalendarGridProps {
   onSlotMouseDown?: (slot: CalendarSlot, e: React.MouseEvent) => void;
   onSlotClick?: (slot: CalendarSlot, e: React.MouseEvent) => void;
   onSlotRemove?: (id: string, e: React.MouseEvent) => void;
+  /** Pixels per hour; defaults to ROW_HEIGHT. Pass the same value to getSlotPosition for overlays. */
+  rowHeight?: number;
   /** Additional class on the outer container */
   className?: string;
 }
@@ -195,11 +201,12 @@ export function CalendarGrid({
   onSlotMouseDown,
   onSlotClick,
   onSlotRemove,
+  rowHeight = ROW_HEIGHT,
   className,
 }: CalendarGridProps) {
   const effectiveStartHour = startHourProp ?? START_HOUR;
   const effectiveEndHour = endHourProp ?? END_HOUR;
-  const totalHeight = (effectiveEndHour - effectiveStartHour) * ROW_HEIGHT;
+  const totalHeight = (effectiveEndHour - effectiveStartHour) * rowHeight;
   const gridColumns = `60px repeat(7, 1fr)`;
   const visibleHours = Array.from(
     { length: effectiveEndHour - Math.ceil(effectiveStartHour) },
@@ -247,7 +254,7 @@ export function CalendarGrid({
               <div
                 key={hour}
                 className="absolute left-0 right-0 flex items-start justify-end px-2"
-                style={{ top: (hour - effectiveStartHour) * ROW_HEIGHT }}
+                style={{ top: (hour - effectiveStartHour) * rowHeight }}
               >
                 <span className="relative -top-2 text-[9.5px] text-ink-3 font-mono">
                   {String(hour).padStart(2, "0")}
@@ -274,14 +281,14 @@ export function CalendarGrid({
                   <div
                     key="leading-half"
                     className={`absolute left-0 right-0 border-b border-rule ${!readOnly ? "hover:bg-tennis-green/5 transition-colors" : ""}`}
-                    style={{ top: 0, height: (Math.ceil(effectiveStartHour) - effectiveStartHour) * ROW_HEIGHT }}
+                    style={{ top: 0, height: (Math.ceil(effectiveStartHour) - effectiveStartHour) * rowHeight }}
                   />
                 )}
 
                 {/* Gridlines */}
                 {visibleHours.flatMap((hour) => {
-                  const baseTop = (hour - effectiveStartHour) * ROW_HEIGHT;
-                  const halfHeight = ROW_HEIGHT / 2;
+                  const baseTop = (hour - effectiveStartHour) * rowHeight;
+                  const halfHeight = rowHeight / 2;
                   return [
                     <div
                       key={`${hour}-0`}
@@ -301,7 +308,7 @@ export function CalendarGrid({
 
                 {/* Slot blocks */}
                 {daySlots.map((slot) => {
-                  const pos = getSlotPosition(slot, effectiveStartHour);
+                  const pos = getSlotPosition(slot, effectiveStartHour, rowHeight);
                   const color = getTrainerColor(slot.trainerId);
                   const col = layout.get(slot.id) ?? {
                     colIndex: 0,

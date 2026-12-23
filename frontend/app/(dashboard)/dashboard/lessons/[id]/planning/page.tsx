@@ -51,9 +51,8 @@ import type {
 import { getLessonSeriesById, deleteWeekSlot } from "@/lib/api/lessonSeries";
 import { getTrainers } from "@/lib/api/trainers";
 import { slotFitsAll } from "@/lib/slot-age";
-import { SlotCard } from "./_components/slot-card";
+import { SlotCard, SlotCardContent } from "./_components/slot-card";
 import { getSlotStatus } from "./_components/slot-status";
-import { SlotTileContent } from "./_components/slot-tile";
 import { slotFrameClass } from "./_components/slot-assign-mode";
 import {
   getLessonSeriesEnrollments,
@@ -91,6 +90,9 @@ import {
 import { useAuthUser } from "@/lib/hooks/use-auth-user";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
+
+/** Pixels per uur in de planningskalender: ruimer dan het standaardraster, zodat een slot er niet op elkaar geplakt uitziet. */
+const PLANNING_ROW_HEIGHT = 140;
 
 const DAY_NAMES_SHORT = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 const DAY_NAMES_FULL = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"];
@@ -1127,6 +1129,7 @@ export default function PlanningPage({
             readOnly
             startHour={calStartHour}
             endHour={calEndHour}
+            rowHeight={PLANNING_ROW_HEIGHT}
             renderDayOverlay={(dayIndex) => {
               const daySlots = planning.timeSlots.filter(
                 (s) => s.dayOfWeek === dayIndex
@@ -1152,7 +1155,8 @@ export default function PlanningPage({
                         endTime: slot.endTime,
                         trainerId: null,
                       },
-                      calStartHour
+                      calStartHour,
+                      PLANNING_ROW_HEIGHT
                     );
                     const col = layout.get(slot.id) ?? {
                       colIndex: 0,
@@ -1230,16 +1234,17 @@ export default function PlanningPage({
                         }
                         onClick={handleTileClick}
                       >
-                        <SlotTileContent
+                        <SlotCardContent
                           slot={slot}
                           status={slotStatus}
                           count={currentCount}
-                          peopleNames={getSlotPeople(slot.id).map((p) => p.name)}
+                          people={getSlotPeople(slot.id)}
                           isLocked={slotAssignments.some((a) => a.isLocked)}
                           isAutoMerged={slotAssignments.some((a) => a.isAutoMerged)}
                           assignMode={assignMode}
-                          height={pos.height}
+                          showTime={false}
                           isNarrow={col.totalCols > 1}
+                          onPersonClick={openPersonDetail}
                         />
                       </div>
                         </HoverCardTrigger>

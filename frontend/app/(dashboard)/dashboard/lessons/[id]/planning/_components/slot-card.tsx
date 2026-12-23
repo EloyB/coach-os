@@ -14,7 +14,7 @@ export interface SlotCardPerson {
   enrollmentId: string;
 }
 
-interface SlotCardProps {
+interface SlotCardContentProps {
   slot: SlotAgeLimits & {
     startTime: string;
     endTime: string;
@@ -29,15 +29,19 @@ interface SlotCardProps {
   isAutoMerged: boolean;
   /** Null buiten toewijs-modus. */
   assignMode: SlotAssignMode | null;
-  onClick: () => void;
+  /** Toon het tijdstip. Uit in de weekkalender, waar de tijd al op de as staat. */
+  showTime: boolean;
+  /** Smalle tegel: de band toont enkel de statusstip, zonder woord. */
+  isNarrow?: boolean;
   onPersonClick: (enrollmentId: string) => void;
 }
 
 /**
- * Slot als kaart (mobiele planning). De leeftijdsband bovenaan zegt voor wie het slot is, de status staat als
- * stip met woord rechts in die band, en de kaart zelf blijft wit: elke betekenis heeft één plek en één kleur.
+ * Inhoud van een slot: leeftijdsband bovenaan (voor wie het is, met de status als stip en woord), daaronder
+ * tijd en capaciteit als bolletjes, de baan en trainer, en de ingeplande personen. Zonder tijd komen baan en
+ * trainer op de plek van het tijdstip. De omlijsting (rand, klik, positie) zit op de aanroeper.
  */
-export function SlotCard({
+export function SlotCardContent({
   slot,
   status,
   count,
@@ -45,44 +49,43 @@ export function SlotCard({
   isLocked,
   isAutoMerged,
   assignMode,
-  onClick,
+  showTime,
+  isNarrow = false,
   onPersonClick,
-}: SlotCardProps) {
+}: SlotCardContentProps) {
   const t = useTranslations("planning");
-  const statusStyle = SLOT_STATUS_STYLE[status];
+
+  const courtAndTrainer = assignMode?.declined ? (
+    <span className="inline-flex items-center gap-1 text-amber-700">
+      <Ban size={11} /> {t("declinedBadge")}
+    </span>
+  ) : (
+    <>
+      {[slot.courtName, slot.trainerName].filter(Boolean).join(" · ") || t("noCourtTrainer")}
+      {isAutoMerged && <span className="ml-1 italic text-gray-400">auto</span>}
+    </>
+  );
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onClick}
-      className={`overflow-hidden rounded-xl border transition-shadow ${slotFrameClass(assignMode)}`}
-    >
-      <SlotAgeBand slot={slot} status={status} size="md" />
+    <div className="flex h-full flex-col">
+      <SlotAgeBand slot={slot} status={status} showStatusLabel={!isNarrow} />
 
-      <div className="flex flex-col gap-1.5 px-3 pb-3 pt-2.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3 pt-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-semibold tabular-nums text-gray-900">
-            {slot.startTime} – {slot.endTime}
-          </span>
-          <span className="flex items-center gap-1.5">
+          {showTime ? (
+            <span className="text-sm font-semibold tabular-nums text-gray-900">
+              {slot.startTime} – {slot.endTime}
+            </span>
+          ) : (
+            <span className="truncate text-sm font-semibold text-gray-900">{courtAndTrainer}</span>
+          )}
+          <span className="flex shrink-0 items-center gap-1.5">
             {isLocked && <Lock size={11} className="text-tennis-green" />}
-            <SlotCapacityPips count={count} max={slot.maxCapacity} className={statusStyle.text} />
+            <SlotCapacityPips count={count} max={slot.maxCapacity} className={SLOT_STATUS_STYLE[status].text} />
           </span>
         </div>
 
-        <p className="truncate text-xs text-gray-500">
-          {assignMode?.declined ? (
-            <span className="inline-flex items-center gap-1 text-amber-700">
-              <Ban size={11} /> {t("declinedBadge")}
-            </span>
-          ) : (
-            <>
-              {[slot.courtName, slot.trainerName].filter(Boolean).join(" · ") || t("noCourtTrainer")}
-              {isAutoMerged && <span className="ml-1 italic text-gray-400">auto</span>}
-            </>
-          )}
-        </p>
+        {showTime && <p className="truncate text-xs text-gray-500">{courtAndTrainer}</p>}
 
         {people.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
@@ -112,6 +115,23 @@ export function SlotCard({
           <p className="text-[11px] text-gray-400">{t("noOneAssigned")}</p>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Slot als kaart in de mobiele planning: omlijsting rond de gedeelde inhoud, met het tijdstip erbij. */
+export function SlotCard({
+  onClick,
+  ...content
+}: Omit<SlotCardContentProps, "showTime" | "isNarrow"> & { onClick: () => void }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      className={`overflow-hidden rounded-xl border transition-shadow ${slotFrameClass(content.assignMode)}`}
+    >
+      <SlotCardContent {...content} showTime />
     </div>
   );
 }

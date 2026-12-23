@@ -10,11 +10,6 @@ const AGE_GROUP_TONE: Record<SlotAgeGroup, string> = {
   open: "bg-gray-100 text-gray-600",
 };
 
-const SIZE_CLASS = {
-  md: "px-3 py-1.5 text-[11.5px]",
-  sm: "px-2 py-0.5 text-[10px]",
-} as const;
-
 /**
  * Band bovenaan een slot: links voor wie het slot is (de leeftijdsgrenzen), rechts de status als stip met woord.
  * Gedeeld door de slotkaart (mobiel) en de kalendertegel (desktop).
@@ -22,12 +17,10 @@ const SIZE_CLASS = {
 export function SlotAgeBand({
   slot,
   status,
-  size,
   showStatusLabel = true,
 }: {
   slot: SlotAgeLimits;
   status: SlotStatus;
-  size: keyof typeof SIZE_CLASS;
   /** Verberg het woord in een smalle tegel; de stip blijft. */
   showStatusLabel?: boolean;
 }) {
@@ -39,7 +32,7 @@ export function SlotAgeBand({
   return (
     <div
       data-testid="slot-age-band"
-      className={`flex items-center justify-between gap-2 font-semibold leading-tight ${SIZE_CLASS[size]} ${AGE_GROUP_TONE[slotAgeGroup(slot)]}`}
+      className={`flex items-center justify-between gap-2 font-semibold leading-tight px-3 py-1.5 text-[11.5px] ${AGE_GROUP_TONE[slotAgeGroup(slot)]}`}
     >
       <span className="truncate">{formatAgeLimits(slot) ?? tAge("everyone")}</span>
       <span className="inline-flex shrink-0 items-center gap-1.5" title={statusLabel}>
