@@ -210,20 +210,23 @@ public class StudentConfirmationService(
         if (targetSlot is null)
             return Result<ConfirmResultDto>.Fail(new Error(ErrorCodes.NotFound, "Tijdslot niet gevonden."));
 
+        var participants = ResolveParticipants(oldAssignment, token.Enrollment);
         var groupSize = oldAssignment.EnrollmentGroupId.HasValue && oldAssignment.EnrollmentGroup is not null
             ? oldAssignment.EnrollmentGroup.Members.Count
             : 1;
 
-        // Capacity check
+        // Capacity check + maximum aantal personen (#387) van de keuzer en van wie er al zit.
         var existing = await assignmentRepo.GetBySeriesAsync(oldAssignment.LessonSerieId, token.OrganizationId, ct);
-        var currentCount = existing
-            .Where(a => a.WeeklyTemplateEntryId == targetSlot.Id
-                && a.Status != ScheduleAssignmentStatus.Declined)
-            .Sum(a => a.EnrollmentGroup?.Members.Count ?? 1);
-        if (currentCount + groupSize > targetSlot.MaxStudents)
+        var occupancy = BuildSlotOccupancy(existing);
+        var occupant = occupancy.GetValueOrDefault(targetSlot.Id, SlotOccupancy.Empty);
+        if (occupant.Count + groupSize > targetSlot.MaxStudents)
             return Result<ConfirmResultDto>.Fail(
                 new Error(ErrorCodes.Validation,
-                    $"Tijdslot heeft geen plaats meer ({currentCount}/{targetSlot.MaxStudents})."));
+                    $"Tijdslot heeft geen plaats meer ({occupant.Count}/{targetSlot.MaxStudents})."));
+        if (!FitsMaxGroupSize(occupant, groupSize, OwnMaxGroupSize(participants, groupSize)))
+            return Result<ConfirmResultDto>.Fail(
+                new Error(ErrorCodes.Validation,
+                    "Dit tijdslot past niet bij het maximum aantal personen waarmee jij of iemand in het slot wil spelen."));
 
         // Idem als ConfirmAsync: prijs bepalen vóór de claim.
         IReadOnlyDictionary<Guid, decimal>? cashPerMember = null;
@@ -715,10 +718,8 @@ public class StudentConfirmationService(
             : 1;
 
         var existing = await assignmentRepo.GetBySeriesAsync(assignment.LessonSerieId, token.OrganizationId, ct);
-        var countBySlot = existing
-            .Where(a => a.Status != ScheduleAssignmentStatus.Declined)
-            .GroupBy(a => a.WeeklyTemplateEntryId)
-            .ToDictionary(g => g.Key, g => g.Sum(a => a.EnrollmentGroup?.Members.Count ?? 1));
+        var occupancy = BuildSlotOccupancy(existing);
+        var ownMax = OwnMaxGroupSize(ResolveParticipants(assignment, token.Enrollment), groupSize);
 
         return series.WeeklyTemplate
             // Het huidige (geweigerde) slot niet als alternatief aanbieden: de bestaande
@@ -727,10 +728,10 @@ public class StudentConfirmationService(
             .Where(s => s.Id != assignment.WeeklyTemplateEntryId)
             .Select(s =>
             {
-                var used = countBySlot.GetValueOrDefault(s.Id, 0);
-                return new { Slot = s, Remaining = s.MaxStudents - used };
+                var occupant = occupancy.GetValueOrDefault(s.Id, SlotOccupancy.Empty);
+                return new { Slot = s, Occupant = occupant, Remaining = s.MaxStudents - occupant.Count };
             })
-            .Where(x => x.Remaining >= groupSize)
+            .Where(x => x.Remaining >= groupSize && FitsMaxGroupSize(x.Occupant, groupSize, ownMax))
             .OrderBy(x => x.Slot.DayOfWeek)
             .ThenBy(x => x.Slot.StartTime)
             .Select(x => new AvailableSlotDto
@@ -741,8 +742,43 @@ public class StudentConfirmationService(
                 EndTime = x.Slot.EndTime.ToString("HH:mm"),
                 CourtName = x.Slot.CourtName,
                 RemainingCapacity = x.Remaining,
+                CurrentCount = x.Occupant.Count,
             })
             .ToList();
+    }
+
+    /// <summary>Bezetting van een slot: aantal personen en het strengste maximum (#387) van wie er zit.</summary>
+    private sealed record SlotOccupancy(int Count, int StrictestMax)
+    {
+        public static readonly SlotOccupancy Empty = new(0, int.MaxValue);
+    }
+
+    private static Dictionary<Guid, SlotOccupancy> BuildSlotOccupancy(IEnumerable<ScheduleAssignment> existing)
+        => existing
+            .Where(a => a.Status != ScheduleAssignmentStatus.Declined)
+            .GroupBy(a => a.WeeklyTemplateEntryId)
+            .ToDictionary(
+                g => g.Key,
+                g => new SlotOccupancy(
+                    g.Sum(a => a.EnrollmentGroup?.Members.Count ?? 1),
+                    g.Min(a =>
+                    {
+                        IReadOnlyCollection<Enrollment> members = a.EnrollmentGroup?.Members.Count > 0
+                            ? a.EnrollmentGroup.Members.ToList()
+                            : a.Enrollment is not null ? [a.Enrollment] : [];
+                        return members.Count == 0
+                            ? int.MaxValue
+                            : OwnMaxGroupSize(members, a.EnrollmentGroup?.Members.Count ?? 1);
+                    })));
+
+    /// <summary>Strengste maximum van de deelnemers, nooit lager dan de eigen groepsgrootte.</summary>
+    private static int OwnMaxGroupSize(IEnumerable<Enrollment> participants, int groupSize)
+        => Math.Max(participants.Min(e => GroupSizeRules.Effective(e.MaxGroupSize)), groupSize);
+
+    private static bool FitsMaxGroupSize(SlotOccupancy occupant, int groupSize, int ownMax)
+    {
+        int total = occupant.Count + groupSize;
+        return total <= occupant.StrictestMax && total <= ownMax;
     }
 
     private async Task TryFinalizeSeriesAsync(

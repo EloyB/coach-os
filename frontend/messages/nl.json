@@ -761,6 +761,7 @@
     "pickSlot": "Tijdslot kiezen",
     "picking": "Kiezen...",
     "spotsLeft": "plaatsen vrij",
+    "playersInSlot": "{count, plural, =0 {Nog niemand ingeschreven} one {1 speler ingeschreven} other {# spelers ingeschreven}}",
     "groupConfirmNote": "Je bevestigt voor {name} + {count} leden ({members}). Totaal: €{total}.",
     "expiresAt": "Verloopt op {date} om {time}",
     "perPerson": "per persoon",
