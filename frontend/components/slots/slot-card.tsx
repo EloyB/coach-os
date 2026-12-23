@@ -8,14 +8,9 @@ import type { SlotAgeLimits } from "@/lib/slot-age";
 import { SlotAgeBand, slotAgeFrameClass } from "./slot-age-band";
 import { slotFrameClass, type SlotAssignMode } from "./slot-assign-mode";
 import { SlotCapacity } from "./slot-capacity";
+import { pillCapacity, shortName, splitPeople } from "./slot-people";
 import { SLOT_STATUS_STYLE, type SlotStatus } from "./slot-status";
 import { SlotStatusIndicator } from "./slot-status-indicator";
-
-/**
- * Zoveel pillen passen er in een slot. Bij meer personen is de laatste pil "+N meer", dus dan staan er
- * MAX_PILLS - 1 namen (de volledige lijst staat in de dialog en de hover).
- */
-export const MAX_PILLS = 4;
 
 /** Pixels per uur in een kalender met slots die personen tonen (planning), zodat de tegel niet afgekapt wordt. */
 export const SLOT_ROW_HEIGHT_WITH_PEOPLE = 170;
@@ -48,6 +43,8 @@ export interface SlotCardContentProps {
   assignMode?: SlotAssignMode | null;
   /** Smalle tegel: de band toont enkel de statusstip, zonder woord. */
   isNarrow?: boolean;
+  /** Hoogte van de tegel in px (kalender). Zonder hoogte groeit de kaart mee. Bepaalt hoeveel namen er passen. */
+  height?: number;
   /** Extra regel onder baan en trainer (bv. het niveau in de wizard). */
   extra?: ReactNode;
   onPersonClick?: (enrollmentId: string) => void;
@@ -67,13 +64,21 @@ export function SlotCardContent({
   isCancelled = false,
   assignMode = null,
   isNarrow = false,
+  height,
   extra,
   onPersonClick,
 }: SlotCardContentProps) {
   const t = useTranslations("planning");
 
-  const hasOverflow = people !== undefined && people.length > MAX_PILLS;
-  const visiblePeople = people === undefined ? [] : hasOverflow ? people.slice(0, MAX_PILLS - 1) : people;
+  // In een tegel met vaste hoogte tonen we korte namen, zodat ze passen; de volledige naam staat in de tooltip.
+  const isFixedHeight = height !== undefined;
+  // In een brede tegel passen er altijd twee pillen naast elkaar (elk hoogstens een halve rij, de naam kort af);
+  // in een smalle tegel één per rij. Zo klopt pillCapacity en valt er nooit een pil buiten de tegel.
+  const pillWidthClass = !isFixedHeight ? "max-w-full" : isNarrow ? "max-w-full" : "max-w-[calc(50%-3px)]";
+  const { visible: visiblePeople, hidden: hiddenPeople } = splitPeople(
+    people ?? [],
+    pillCapacity(height, isNarrow),
+  );
 
   const courtAndTrainer = assignMode?.declined ? (
     <span className="inline-flex items-center gap-1 text-amber-700">
@@ -132,23 +137,24 @@ export function SlotCardContent({
                       e.stopPropagation();
                       onPersonClick?.(person.enrollmentId);
                     }}
-                    className="flex items-center gap-1 rounded-full bg-white/80 py-0.5 pl-0.5 pr-2 hover:bg-white"
+                    title={person.name}
+                    className={`flex min-w-0 items-center gap-1 rounded-full bg-white/80 py-0.5 pl-0.5 pr-2 hover:bg-white ${pillWidthClass}`}
                   >
                     <span
-                      className={`flex h-5 w-5 items-center justify-center rounded-full ${color.bg} ${color.text} text-[8px] font-bold`}
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${color.bg} ${color.text} text-[8px] font-bold`}
                     >
                       {getInitials(person.name)}
                     </span>
-                    <span className="text-[11px] text-gray-700">{person.name}</span>
+                    <span className="truncate text-[11px] text-gray-700">{isFixedHeight ? shortName(person.name) : person.name}</span>
                   </button>
                 );
               })}
-              {hasOverflow && (
+              {hiddenPeople > 0 && (
                 <span
                   data-testid="slot-more-people"
                   className="flex items-center rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-gray-600"
                 >
-                  {t("morePeople", { count: people.length - visiblePeople.length })}
+                  {t("morePeople", { count: hiddenPeople })}
                 </span>
               )}
             </div>

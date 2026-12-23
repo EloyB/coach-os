@@ -1220,6 +1220,7 @@ export default function PlanningPage({
                           isAutoMerged={slotAssignments.some((a) => a.isAutoMerged)}
                           assignMode={assignMode}
                           isNarrow={col.totalCols > 1}
+                          height={pos.height}
                           onPersonClick={openPersonDetail}
                         />
                       </div>
