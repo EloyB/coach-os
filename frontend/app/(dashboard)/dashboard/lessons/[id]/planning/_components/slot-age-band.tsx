@@ -10,6 +10,18 @@ const AGE_GROUP_TONE: Record<SlotAgeGroup, string> = {
   open: "bg-gray-100 text-gray-600",
 };
 
+/** Lichte tint van de hele slotkaart in dezelfde groepskleur als de band: rand en achtergrond. */
+const AGE_GROUP_FRAME: Record<SlotAgeGroup, string> = {
+  kids: "border-emerald-200 bg-emerald-50",
+  teens: "border-pink-200 bg-pink-50",
+  adults: "border-indigo-200 bg-indigo-50",
+  open: "border-gray-200 bg-gray-50",
+};
+
+export function slotAgeFrameClass(slot: SlotAgeLimits): string {
+  return AGE_GROUP_FRAME[slotAgeGroup(slot)];
+}
+
 /**
  * Band bovenaan een slot: links voor wie het slot is (de leeftijdsgrenzen), rechts de status als stip met woord.
  * Gedeeld door de slotkaart (mobiel) en de kalendertegel (desktop).

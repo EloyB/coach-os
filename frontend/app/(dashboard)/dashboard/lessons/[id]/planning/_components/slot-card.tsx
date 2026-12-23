@@ -4,7 +4,7 @@ import { Ban } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getAvatarColor, getInitials } from "@/lib/planning-avatars";
 import type { SlotAgeLimits } from "@/lib/slot-age";
-import { SlotAgeBand } from "./slot-age-band";
+import { SlotAgeBand, slotAgeFrameClass } from "./slot-age-band";
 import { slotFrameClass, type SlotAssignMode } from "./slot-assign-mode";
 import { SlotCapacity } from "./slot-capacity";
 import { SLOT_STATUS_STYLE, type SlotStatus } from "./slot-status";
@@ -65,18 +65,18 @@ export function SlotCardContent({
     <div className="flex h-full flex-col">
       <SlotAgeBand slot={slot} status={status} showStatusLabel={!isNarrow} />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3 pt-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-semibold tabular-nums text-gray-900">
-            {slot.startTime} – {slot.endTime}
+      <div className={`flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3 pt-2.5 ${isNarrow ? "px-2" : "px-3"}`}>
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          <span className={`whitespace-nowrap font-semibold tabular-nums text-gray-900 ${isNarrow ? "text-[13px]" : "text-sm"}`}>
+            {slot.startTime}{isNarrow ? "–" : " – "}{slot.endTime}
           </span>
           <SlotCapacity count={count} max={slot.maxCapacity} className={SLOT_STATUS_STYLE[status].text} />
         </div>
 
-        <p className="truncate text-xs text-gray-500">{courtAndTrainer}</p>
+        <p className="shrink-0 truncate text-xs text-gray-500">{courtAndTrainer}</p>
 
         {people.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex shrink-0 flex-wrap gap-1.5">
             {people.map((person) => {
               const color = getAvatarColor(person.name);
               return (
@@ -87,7 +87,7 @@ export function SlotCardContent({
                     e.stopPropagation();
                     onPersonClick(person.enrollmentId);
                   }}
-                  className="flex items-center gap-1 rounded-full bg-gray-50 py-0.5 pl-0.5 pr-2 hover:bg-gray-100"
+                  className="flex items-center gap-1 rounded-full bg-white/80 py-0.5 pl-0.5 pr-2 hover:bg-white"
                 >
                   <span
                     className={`flex h-5 w-5 items-center justify-center rounded-full ${color.bg} ${color.text} text-[8px] font-bold`}
@@ -100,7 +100,7 @@ export function SlotCardContent({
             })}
           </div>
         ) : (
-          <p className="text-[11px] text-gray-400">{t("noOneAssigned")}</p>
+          <p className="shrink-0 text-[11px] text-gray-400">{t("noOneAssigned")}</p>
         )}
       </div>
     </div>
@@ -117,7 +117,7 @@ export function SlotCard({
       role="button"
       tabIndex={0}
       onClick={onClick}
-      className={`overflow-hidden rounded-xl border transition-shadow ${slotFrameClass(content.assignMode)}`}
+      className={`overflow-hidden rounded-xl border transition-shadow ${slotFrameClass(content.assignMode, slotAgeFrameClass(content.slot))}`}
     >
       <SlotCardContent {...content} />
     </div>

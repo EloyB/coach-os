@@ -7,9 +7,12 @@ export interface SlotAssignMode {
   declined: boolean;
 }
 
-/** Rand, achtergrond en cursor van een slot. De kaart is wit; alleen toewijs-modus kleurt hem naar de voorkeur. */
-export function slotFrameClass(assignMode: SlotAssignMode | null): string {
-  if (!assignMode) return "cursor-pointer border-gray-200 bg-white hover:shadow-md";
+/**
+ * Rand, achtergrond en cursor van een slot. Normaal de tint van de leeftijdsgroep (`ageFrame`);
+ * in toewijs-modus kleurt de voorkeur van de geselecteerde eenheid het slot.
+ */
+export function slotFrameClass(assignMode: SlotAssignMode | null, ageFrame: string): string {
+  if (!assignMode) return `cursor-pointer hover:shadow-md ${ageFrame}`;
   if (!assignMode.fits) return "cursor-not-allowed border-gray-200 bg-gray-50 opacity-60";
   const tone =
     assignMode.preference === "Preferred"

@@ -53,6 +53,7 @@ import { getTrainers } from "@/lib/api/trainers";
 import { slotFitsAll } from "@/lib/slot-age";
 import { SlotCard, SlotCardContent } from "./_components/slot-card";
 import { getSlotStatus } from "./_components/slot-status";
+import { slotAgeFrameClass } from "./_components/slot-age-band";
 import { slotFrameClass } from "./_components/slot-assign-mode";
 import {
   getLessonSeriesEnrollments,
@@ -92,7 +93,7 @@ import { useAuthUser } from "@/lib/hooks/use-auth-user";
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 /** Pixels per uur in de planningskalender: ruimer dan het standaardraster, zodat een slot er niet op elkaar geplakt uitziet. */
-const PLANNING_ROW_HEIGHT = 140;
+const PLANNING_ROW_HEIGHT = 170;
 
 const DAY_NAMES_SHORT = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 const DAY_NAMES_FULL = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"];
@@ -1217,7 +1218,7 @@ export default function PlanningPage({
                       <HoverCard key={slot.id} openDelay={120} closeDelay={80}>
                         <HoverCardTrigger asChild>
                       <div
-                        className={`absolute z-10 overflow-hidden rounded-lg border shadow-sm transition-shadow ${slotFrameClass(assignMode)}`}
+                        className={`absolute z-10 overflow-hidden rounded-lg border shadow-sm transition-shadow ${slotFrameClass(assignMode, slotAgeFrameClass(slot))}`}
                         style={{
                           top: pos.top,
                           height: pos.height,
