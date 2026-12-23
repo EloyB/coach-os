@@ -4,21 +4,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
 import { getTrainers, isAssignableTrainer } from "@/lib/api/trainers";
 import { getTrainerAvailabilities } from "@/lib/api/trainerAvailabilities";
-import { inputClass } from "@/lib/styles";
 import type { WizardSlot } from "../_types";
 import { findSlotConflicts } from "../_lib/slot-conflicts";
 import { CalendarWeekView, type SlotDefaults } from "./calendar-week-view";
-import { SlotAgeFields } from "@/components/forms/slot-age-fields";
+import { SlotDefaultsPanel } from "./slot-defaults-panel";
 import { SlotSuggestionsPanel } from "./slot-suggestions-panel";
 
 const DAY_NAMES_SHORT = ["ma", "di", "wo", "do", "vr", "za", "zo"];
@@ -40,7 +31,6 @@ export function Step2Planning({
   onBack,
 }: Step2Props) {
   const t = useTranslations("lessonWizard");
-  const tAge = useTranslations("slotAge");
   const [slots, setSlots] = useState<WizardSlot[]>(initialSlots);
 
   const { data: trainers = [] } = useQuery({
@@ -74,28 +64,6 @@ export function Step2Planning({
     maxAge: null,
   });
 
-  function handleTrainerChange(trainerId: string) {
-    if (trainerId === "none") {
-      setDefaults((d) => ({ ...d, trainerId: null, trainerName: null }));
-    } else {
-      const trainer = trainers.find((tr) => tr.id === trainerId);
-      setDefaults((d) => ({
-        ...d,
-        trainerId,
-        trainerName: trainer
-          ? `${trainer.firstName} ${trainer.lastName}`
-          : null,
-      }));
-    }
-  }
-
-  function handleLevelChange(value: string) {
-    setDefaults((d) => ({
-      ...d,
-      level: value === "none" ? null : parseInt(value),
-    }));
-  }
-
   // Naamloze parallelle lessen zijn toegestaan; alleen een dubbel gebruikte expliciete baan blokkeert.
   const conflicts = findSlotConflicts(slots);
   const hasConflicts = conflicts.length > 0;
@@ -120,7 +88,7 @@ export function Step2Planning({
           />
         </div>
 
-        {/* Defaults card */}
+        {/* Zijbalk: suggesties en wat een nieuw slot meekrijgt */}
         <div className="order-1 w-full shrink-0 space-y-4 lg:order-2 lg:w-56 lg:sticky lg:top-8">
           <SlotSuggestionsPanel
             tennisClubId={tennisClubId}
@@ -128,124 +96,13 @@ export function Step2Planning({
             onApply={(newSlots) => setSlots((current) => [...current, ...newSlots])}
           />
 
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-0.5">
-                {t("defaultsTitle")}
-              </h3>
-              <p className="text-[11px] text-gray-400 leading-snug">
-                {t("defaultsDesc")}
-              </p>
-            </div>
-
-            {/* Trainer */}
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">
-                {t("trainer")}
-              </label>
-              <Select
-                onValueChange={handleTrainerChange}
-                value={defaults.trainerId ?? "none"}
-              >
-                <SelectTrigger className="border border-gray-200 rounded-lg h-8 text-xs focus:ring-2 focus:ring-tennis-green/30 focus:border-tennis-green">
-                  <SelectValue placeholder={t("trainerPlaceholder")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">
-                    <span className="text-gray-400">{t("nonePicker")}</span>
-                  </SelectItem>
-                  {sortedAssignableTrainers.map((tr) => (
-                    <SelectItem key={tr.id} value={tr.id}>
-                      <span className="inline-flex items-center gap-1.5">
-                        {clubTrainerIds.has(tr.id) && (
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-tennis-green"
-                            title={t("availableBadge")}
-                            aria-label={t("availableBadge")}
-                          />
-                        )}
-                        {tr.firstName} {tr.lastName}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Court name */}
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">
-                {t("courtName")}
-              </label>
-              <input
-                type="text"
-                value={defaults.courtName ?? ""}
-                onChange={(e) =>
-                  setDefaults((d) => ({
-                    ...d,
-                    courtName: e.target.value || null,
-                  }))
-                }
-                placeholder={t("courtNamePlaceholder")}
-                className={inputClass + " !h-8 !text-xs"}
-              />
-            </div>
-
-            {/* Max students */}
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">
-                {t("maxStudents")}
-              </label>
-              <input
-                type="number"
-                min={1}
-                value={defaults.maxStudents}
-                onChange={(e) =>
-                  setDefaults((d) => ({
-                    ...d,
-                    maxStudents: parseInt(e.target.value) || 1,
-                  }))
-                }
-                className={inputClass + " !h-8 !text-xs"}
-              />
-            </div>
-
-            {/* Leeftijd */}
-            <div>
-              <p className="block text-xs font-medium text-gray-600 mb-1">{tAge("title")}</p>
-              <SlotAgeFields
-                value={{ minAge: defaults.minAge, maxAge: defaults.maxAge }}
-                onChange={({ minAge, maxAge }) => setDefaults((d) => ({ ...d, minAge, maxAge }))}
-                series={ageRange}
-                idPrefix="default-slot-age"
-              />
-            </div>
-
-            {/* Level */}
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">
-                {t("level")}
-              </label>
-              <Select
-                onValueChange={handleLevelChange}
-                value={defaults.level !== null ? String(defaults.level) : "none"}
-              >
-                <SelectTrigger className="border border-gray-200 rounded-lg h-8 text-xs focus:ring-2 focus:ring-tennis-green/30 focus:border-tennis-green">
-                  <SelectValue placeholder={t("levelNone")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">
-                    <span className="text-gray-400">{t("levelNone")}</span>
-                  </SelectItem>
-                  {Object.entries(LESSON_LEVELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <SlotDefaultsPanel
+            defaults={defaults}
+            onChange={setDefaults}
+            trainers={sortedAssignableTrainers}
+            clubTrainerIds={clubTrainerIds}
+            ageRange={ageRange}
+          />
         </div>
       </div>
 

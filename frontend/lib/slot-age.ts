@@ -48,3 +48,11 @@ export function slotAgeGroup(slot: SlotAgeLimits): SlotAgeGroup {
   if (minAge != null && minAge >= 16) return "adults";
   return "open";
 }
+
+/** Vaste leeftijdssjablonen voor nieuwe sloten in de wizard. De groep volgt uit de grenzen (zie slotAgeGroup). */
+export const SLOT_AGE_PRESETS: readonly (SlotAgeLimits & { group: SlotAgeGroup })[] = [
+  { group: "kids", minAge: 3, maxAge: 6 },
+  { group: "teens", minAge: 13, maxAge: 17 },
+  { group: "adults", minAge: 16, maxAge: null },
+  { group: "open", minAge: null, maxAge: null },
+];
