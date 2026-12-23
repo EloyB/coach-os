@@ -447,6 +447,7 @@ export function CalendarWeekView({
         gridBodyRef={gridBodyRef}
         slotRightPadding={24}
         rowHeight={WIZARD_ROW_HEIGHT}
+        scrollMaxHeight="75vh"
         renderSlot={(calendarSlot, { isNarrow }) => {
           const slot = slots.find((s) => s.id === calendarSlot.id);
           if (!slot) return null;

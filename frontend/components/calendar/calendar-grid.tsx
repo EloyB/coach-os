@@ -182,6 +182,11 @@ interface CalendarGridProps {
   onSlotMouseDown?: (slot: CalendarSlot, e: React.MouseEvent) => void;
   onSlotClick?: (slot: CalendarSlot, e: React.MouseEvent) => void;
   onSlotRemove?: (id: string, e: React.MouseEvent) => void;
+  /**
+   * Max height (any CSS length) of the grid. When set, the grid scrolls inside itself in both directions and the
+   * day headers and the hour axis stay in view (sticky). Without it the grid grows with the page.
+   */
+  scrollMaxHeight?: string;
   /** Pixels per hour; defaults to ROW_HEIGHT. Pass the same value to getSlotPosition for overlays. */
   rowHeight?: number;
   /**
@@ -210,6 +215,7 @@ export function CalendarGrid({
   onSlotClick,
   onSlotRemove,
   rowHeight = ROW_HEIGHT,
+  scrollMaxHeight,
   renderSlot,
   className,
 }: CalendarGridProps) {
@@ -224,15 +230,17 @@ export function CalendarGrid({
 
   return (
     <div
-      className={`bg-paper rounded-xl border border-rule overflow-x-auto select-none ${className ?? ""}`}
+      data-testid={scrollMaxHeight ? "calendar-scroll-container" : undefined}
+      className={`bg-paper rounded-xl border border-rule select-none ${scrollMaxHeight ? "overflow-auto" : "overflow-x-auto"} ${className ?? ""}`}
+      style={scrollMaxHeight ? { maxHeight: scrollMaxHeight } : undefined}
     >
       <div style={{ minWidth: 1940 }}>
       {/* Day headers */}
       <div
-        className="border-b border-rule bg-[#fbfaf6]"
+        className={`border-b border-rule bg-[#fbfaf6] ${scrollMaxHeight ? "sticky top-0 z-30" : ""}`}
         style={{ display: "grid", gridTemplateColumns: gridColumns }}
       >
-        <div className="px-2 py-3" />
+        <div className={`px-2 py-3 bg-[#fbfaf6] ${scrollMaxHeight ? "sticky left-0 z-10" : ""}`} />
         {DAY_NAMES_SHORT.map((day, i) => (
           <div
             key={i}
@@ -258,7 +266,10 @@ export function CalendarGrid({
           style={{ display: "grid", gridTemplateColumns: gridColumns }}
         >
           {/* Time axis */}
-          <div className="relative" style={{ height: totalHeight }}>
+          <div
+            className={scrollMaxHeight ? "sticky left-0 z-20 bg-paper" : "relative"}
+            style={{ height: totalHeight }}
+          >
             {visibleHours.map((hour) => (
               <div
                 key={hour}
