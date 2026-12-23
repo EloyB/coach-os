@@ -18,6 +18,7 @@ import { inputClass } from "@/lib/styles";
 import type { WizardSlot } from "../_types";
 import { findSlotConflicts } from "../_lib/slot-conflicts";
 import { CalendarWeekView, type SlotDefaults } from "./calendar-week-view";
+import { SlotAgeFields } from "@/components/forms/slot-age-fields";
 import { SlotSuggestionsPanel } from "./slot-suggestions-panel";
 
 const DAY_NAMES_SHORT = ["ma", "di", "wo", "do", "vr", "za", "zo"];
@@ -25,6 +26,8 @@ const DAY_NAMES_SHORT = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 interface Step2Props {
   slots: WizardSlot[];
   tennisClubId: string;
+  /** Leeftijdsgrens van de reeks uit stap 1: een slot kan niet ruimer zijn. */
+  ageRange: { minAge: number; maxAge: number };
   onNext: (slots: WizardSlot[]) => void;
   onBack: () => void;
 }
@@ -32,10 +35,12 @@ interface Step2Props {
 export function Step2Planning({
   slots: initialSlots,
   tennisClubId,
+  ageRange,
   onNext,
   onBack,
 }: Step2Props) {
   const t = useTranslations("lessonWizard");
+  const tAge = useTranslations("slotAge");
   const [slots, setSlots] = useState<WizardSlot[]>(initialSlots);
 
   const { data: trainers = [] } = useQuery({
@@ -65,6 +70,8 @@ export function Step2Planning({
     courtName: null,
     maxStudents: 4,
     level: null,
+    minAge: null,
+    maxAge: null,
   });
 
   function handleTrainerChange(trainerId: string) {
@@ -200,6 +207,17 @@ export function Step2Planning({
                   }))
                 }
                 className={inputClass + " !h-8 !text-xs"}
+              />
+            </div>
+
+            {/* Leeftijd */}
+            <div>
+              <p className="block text-xs font-medium text-gray-600 mb-1">{tAge("title")}</p>
+              <SlotAgeFields
+                value={{ minAge: defaults.minAge, maxAge: defaults.maxAge }}
+                onChange={({ minAge, maxAge }) => setDefaults((d) => ({ ...d, minAge, maxAge }))}
+                series={ageRange}
+                idPrefix="default-slot-age"
               />
             </div>
 

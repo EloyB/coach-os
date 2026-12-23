@@ -184,6 +184,14 @@ interface CalendarGridProps {
   onSlotRemove?: (id: string, e: React.MouseEvent) => void;
   /** Pixels per hour; defaults to ROW_HEIGHT. Pass the same value to getSlotPosition for overlays. */
   rowHeight?: number;
+  /**
+   * Replace the default trainer-coloured slot block with custom content. `frameClass` styles the block (border,
+   * background); the grid keeps position, drag/click handlers and the remove button.
+   */
+  renderSlot?: (
+    slot: CalendarSlot,
+    context: { height: number; isNarrow: boolean }
+  ) => { frameClass: string; content: React.ReactNode } | null;
   /** Additional class on the outer container */
   className?: string;
 }
@@ -202,6 +210,7 @@ export function CalendarGrid({
   onSlotClick,
   onSlotRemove,
   rowHeight = ROW_HEIGHT,
+  renderSlot,
   className,
 }: CalendarGridProps) {
   const effectiveStartHour = startHourProp ?? START_HOUR;
@@ -317,12 +326,17 @@ export function CalendarGrid({
                   const cancelled = slot.isCancelled === true;
                   const slotBg = cancelled ? "rgba(156,163,175,0.15)" : color.bg;
                   const slotBorder = cancelled ? "#9CA3AF" : color.border;
+                  const custom = renderSlot?.(slot, { height: pos.height, isNarrow: col.totalCols > 1 }) ?? null;
 
                   return (
                     <div
                       key={slot.id}
                       data-slot-id={slot.id}
-                      className={`absolute border-l-[3px] rounded-r-md px-1.5 py-1 transition-all group z-10 ${
+                      className={`absolute transition-all group z-10 ${
+                        custom
+                          ? `overflow-hidden rounded-lg border shadow-sm ${custom.frameClass}`
+                          : "border-l-[3px] rounded-r-md px-1.5 py-1"
+                      } ${
                         onSlotClick ? "cursor-pointer hover:brightness-95 hover:shadow-md" : readOnly ? "cursor-default" : "cursor-grab"
                       } ${cancelled ? "opacity-60" : ""}`}
                       style={{
@@ -330,8 +344,7 @@ export function CalendarGrid({
                         height: pos.height,
                         left: `calc(${(col.colIndex / col.totalCols)} * (100% - ${slotRightPadding}px) + 1px)`,
                         width: `calc(${(1 / col.totalCols)} * (100% - ${slotRightPadding}px) - 2px)`,
-                        backgroundColor: slotBg,
-                        borderLeftColor: slotBorder,
+                        ...(custom ? {} : { backgroundColor: slotBg, borderLeftColor: slotBorder }),
                       }}
                       onMouseDown={
                         onSlotMouseDown
@@ -371,6 +384,10 @@ export function CalendarGrid({
                         </button>
                       )}
 
+                      {custom ? (
+                        custom.content
+                      ) : (
+                        <>
                       {cancelled && (
                         <div className="text-[9px] font-bold uppercase tracking-wide text-gray-500 mb-0.5">
                           Geannuleerd
@@ -400,6 +417,8 @@ export function CalendarGrid({
                             </span>
                           ) : null}
                         </div>
+                      )}
+                        </>
                       )}
                     </div>
                   );

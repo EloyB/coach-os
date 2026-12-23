@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Ban } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getAvatarColor, getInitials } from "@/lib/planning-avatars";
@@ -47,6 +48,8 @@ export interface SlotCardContentProps {
   assignMode?: SlotAssignMode | null;
   /** Smalle tegel: de band toont enkel de statusstip, zonder woord. */
   isNarrow?: boolean;
+  /** Extra regel onder baan en trainer (bv. het niveau in de wizard). */
+  extra?: ReactNode;
   onPersonClick?: (enrollmentId: string) => void;
 }
 
@@ -64,6 +67,7 @@ export function SlotCardContent({
   isCancelled = false,
   assignMode = null,
   isNarrow = false,
+  extra,
   onPersonClick,
 }: SlotCardContentProps) {
   const t = useTranslations("planning");
@@ -93,7 +97,7 @@ export function SlotCardContent({
       </SlotAgeBand>
 
       <div className={`flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3 pt-2.5 ${isNarrow ? "px-2" : "px-3"}`}>
-        <div className="flex shrink-0 items-center justify-between gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
           <span
             className={`whitespace-nowrap font-semibold tabular-nums text-gray-900 ${isNarrow ? "text-[13px]" : "text-sm"} ${isCancelled ? "line-through" : ""}`}
           >
@@ -111,6 +115,8 @@ export function SlotCardContent({
         </div>
 
         <p className="shrink-0 truncate text-xs text-gray-500">{courtAndTrainer}</p>
+
+        {extra}
 
         {people !== undefined &&
           (people.length > 0 ? (
