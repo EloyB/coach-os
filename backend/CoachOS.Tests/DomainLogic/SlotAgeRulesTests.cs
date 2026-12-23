@@ -51,7 +51,7 @@ public class SlotAgeRulesTests
     {
         SlotAgeRules.Validate(8, 5, 3, 99)!.Message.Should().Contain("niet hoger zijn dan de maximumleeftijd");
         SlotAgeRules.Validate(-1, 5, 3, 99)!.Message.Should().Contain("negatief");
-        SlotAgeRules.Validate(2, 6, 3, 99)!.Message.Should().Contain("onder de grens van de reeks");
+        SlotAgeRules.Validate(3, 6, 5, 99).Should().BeNull("de minimumleeftijd van een slot mag onder die van de reeks liggen");
         SlotAgeRules.Validate(10, 120, 3, 99)!.Message.Should().Contain("boven de grens van de reeks");
     }
 }

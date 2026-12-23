@@ -6,7 +6,7 @@ Scholen en clubs maken één lessenreeks voor jeugd en volwassenen. Een weekslot
 ## Beslissingen
 - **Aanpak:** één gedeelde regel (`SlotAgeRules`) die de planner, het handmatig inplannen en de publieke inschrijving allemaal gebruiken. Niet enkel in de planner, want dan lopen de regels uiteen.
 - **Peildatum:** de startdatum van de reeks, zoals de bestaande leeftijdsgrens van de reeks (`EnrollmentAgeRules`). De indeling blijft zo stabiel voor de hele reeks.
-- **Grenzen:** beide optioneel en inclusief. Een slot kan niet ruimer zijn dan de reeks (`MinAge`/`MaxAge` van de reeks).
+- **Grenzen:** beide optioneel en inclusief. De maximumleeftijd van een slot kan niet boven die van de reeks liggen; de minimumleeftijd mag er wel onder liggen (de reeksgrens blijft bij de inschrijving gelden).
 - **Onbekende leeftijd:** geen geboortedatum blokkeert niets, zoals bij de reeksgrens.
 - **Groepen:** het slot moet voor elk lid passen.
 - **Handmatig inplannen en verplaatsen:** harde blokkade (400). Anders dan het maximum van #387, dat een waarschuwing blijft.

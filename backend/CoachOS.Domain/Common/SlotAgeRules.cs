@@ -27,8 +27,8 @@ public static class SlotAgeRules
     };
 
     /// <summary>
-    /// Controleert de grenzen van een slot: niet negatief, minimum hoogstens maximum, en binnen de leeftijdsgrens van de reeks
-    /// (een slot kan niet ruimer zijn dan de reeks zelf).
+    /// Controleert de grenzen van een slot: niet negatief, minimum hoogstens maximum, en de maximumleeftijd niet boven die van de reeks.
+    /// De minimumleeftijd mag onder die van de reeks liggen: de reeksgrens blijft bij de inschrijving gelden.
     /// </summary>
     public static Error? Validate(int? minAge, int? maxAge, int seriesMinAge, int seriesMaxAge)
     {
@@ -37,10 +37,6 @@ public static class SlotAgeRules
 
         if (minAge is not null && maxAge is not null && minAge > maxAge)
             return new Error(ErrorCodes.Validation, "De minimumleeftijd van een tijdslot kan niet hoger zijn dan de maximumleeftijd.");
-
-        if (minAge is not null && minAge < seriesMinAge)
-            return new Error(ErrorCodes.Validation,
-                $"De minimumleeftijd van het tijdslot ({minAge}) ligt onder de grens van de reeks ({seriesMinAge}).");
 
         if (maxAge is not null && maxAge > seriesMaxAge)
             return new Error(ErrorCodes.Validation,

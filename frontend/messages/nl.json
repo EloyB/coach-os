@@ -347,7 +347,6 @@
     "max": "Tot en met (jaar)",
     "hint": "Leeg laten = open voor iedereen. De leeftijd geldt op de startdatum van de reeks.",
     "minAboveMax": "De minimumleeftijd kan niet hoger zijn dan de maximumleeftijd.",
-    "belowSeries": "Het slot kan niet ruimer zijn dan de reeks: minimaal {min} jaar.",
     "aboveSeries": "Het slot kan niet ruimer zijn dan de reeks: hoogstens {max} jaar.",
     "notForYourAge": "Niet voor jouw leeftijd",
     "notForYourAgeHint": "Dit tijdvak is voor {limits}.",

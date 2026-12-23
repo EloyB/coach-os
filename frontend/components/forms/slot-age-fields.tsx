@@ -7,15 +7,14 @@ export type SlotAgeValue = { minAge: number | null; maxAge: number | null };
 
 /**
  * Geeft de sleutel van de foutmelding terug, of null als de grenzen kloppen. Spiegelt de backend:
- * niet negatief, minimum hoogstens maximum, en binnen de leeftijdsgrens van de reeks.
+ * niet negatief, minimum hoogstens maximum, en maximum niet boven dat van de reeks.
  */
 export function slotAgeErrorKey(
   value: SlotAgeValue,
   series?: { minAge: number; maxAge: number },
-): "minAboveMax" | "belowSeries" | "aboveSeries" | null {
+): "minAboveMax" | "aboveSeries" | null {
   const { minAge, maxAge } = value;
   if (minAge !== null && maxAge !== null && minAge > maxAge) return "minAboveMax";
-  if (series && minAge !== null && minAge < series.minAge) return "belowSeries";
   if (series && maxAge !== null && maxAge > series.maxAge) return "aboveSeries";
   return null;
 }
@@ -58,8 +57,7 @@ export function SlotAgeFields({
             min={0}
             max={120}
             inputMode="numeric"
-            placeholder={series ? String(series.minAge) : undefined}
-            value={value.minAge ?? ""}
+                        value={value.minAge ?? ""}
             onChange={(e) => onChange({ ...value, minAge: parseAge(e.target.value) })}
             className={inputClass}
           />
