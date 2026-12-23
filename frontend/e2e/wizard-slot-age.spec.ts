@@ -58,7 +58,7 @@ test.describe("Wizard: leeftijd bij de standaardwaarden", () => {
       await expect(page.getByTestId(`age-preset-${preset}`)).toHaveAttribute("aria-pressed", "false");
     }
 
-    await page.getByLabel("Naam baan").fill("Centercourt");
+    await page.locator("#default-slot-court").fill("Centercourt");
     const preview = page.getByTestId("slot-defaults-preview");
     await expect(preview).toContainText("3–8 jaar");
     await expect(preview).toContainText("Centercourt");

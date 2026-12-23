@@ -119,7 +119,7 @@ test.describe("Lesson Series", () => {
         await expect(page.getByText("Dubbele les op di om")).toBeVisible();
 
         await page.locator("div[data-slot-id]").nth(1).click();
-        await page.getByLabel("Naam baan").fill("Baan 2");
+        await page.locator('input[aria-label="Naam baan"]').fill("Baan 2"); // het veld in de bewerk-popover, niet dat in de zijbalk
         await page.getByRole("button", { name: "Slot opslaan" }).click();
 
         const slots = page.locator("div[data-slot-id]");
