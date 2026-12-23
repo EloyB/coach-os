@@ -1,3 +1,4 @@
+using CoachOS.Domain.Common;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Planning.DTOs;
 using CoachOS.Domain.Entities;
@@ -32,6 +33,7 @@ public class AssignmentService(
         var existingAssignments = await scheduleAssignmentRepo.GetBySeriesAsync(seriesId, organizationId, ct);
 
         int addSize;
+        List<Participant> addedParticipants;
         Guid? enrollmentId = null;
         Guid? groupId = null;
 
@@ -57,6 +59,7 @@ public class AssignmentService(
             }
 
             groupId = group.Id;
+            addedParticipants = GetParticipants(group.Members);
             addSize = PlanningProposalBuilder.GetEffectiveAssignmentSize(new ScheduleAssignment
             {
                 EnrollmentGroup = group,
@@ -80,6 +83,7 @@ public class AssignmentService(
             }
 
             enrollmentId = enrollment.Id;
+            addedParticipants = GetParticipants([enrollment]);
             addSize = 1;
         }
 
@@ -89,6 +93,13 @@ public class AssignmentService(
             seriesId, organizationId, request.WeeklyTemplateEntryId, addSize, excludeAssignmentId: null, ct);
         if (capacityError is not null)
             return Result<Guid>.Fail(capacityError);
+
+        // Waarschuwing (geen blokkade) als het slot groter wordt dan iemands gekozen maximum.
+        var exceedsError = await WarnWhenSlotExceedsMaxGroupSizeAsync(
+            seriesId, organizationId, request.WeeklyTemplateEntryId,
+            addedParticipants, excludeAssignmentId: null, request.AcknowledgeExceedsMaxGroupSize, ct);
+        if (exceedsError is not null)
+            return Result<Guid>.Fail(exceedsError);
 
         // Heractiveer de geweigerde toewijzing (hergebruik de rij i.p.v. een duplicaat
         // te maken die de unieke index zou schenden).
@@ -140,6 +151,14 @@ public class AssignmentService(
             excludeAssignmentId: assignment.Id, ct);
         if (capacityError is not null)
             return Result<bool>.Fail(capacityError);
+
+        // Waarschuwing (geen blokkade) als het nieuwe slot groter wordt dan iemands gekozen maximum.
+        var exceedsError = await WarnWhenSlotExceedsMaxGroupSizeAsync(
+            seriesId, organizationId, request.WeeklyTemplateEntryId,
+            addedParticipants: GetParticipants(assignment),
+            excludeAssignmentId: assignment.Id, request.AcknowledgeExceedsMaxGroupSize, ct);
+        if (exceedsError is not null)
+            return Result<bool>.Fail(exceedsError);
 
         // Oud slot vastleggen vóór de wijziging (nodig voor de "verplaatst"-mail).
         var wasConfirmed = assignment.Status == ScheduleAssignmentStatus.Confirmed;
@@ -230,10 +249,17 @@ public class AssignmentService(
         if (!exists)
             return Result<Guid>.Fail(new Error(ErrorCodes.NotFound, "Lessenreeks niet gevonden."));
 
-        var enrollments = await enrollmentRepo.GetBySeriesAsync(seriesId, organizationId, ct);
-        var selected = enrollments.Where(e => request.EnrollmentIds.Contains(e.Id)).ToList();
+        // Per id laden, mét tracking: GetBySeriesAsync levert niet-gevolgde entiteiten, waardoor het koppelen aan de groep
+        // en het gelijktrekken van het maximum nooit werden opgeslagen.
+        List<Enrollment> selected = [];
+        foreach (Guid enrollmentId in request.EnrollmentIds.Distinct())
+        {
+            Enrollment? enrollment = await enrollmentRepo.GetByIdAsync(enrollmentId, organizationId, ct);
+            if (enrollment is not null && enrollment.LessonSerieId == seriesId)
+                selected.Add(enrollment);
+        }
 
-        if (selected.Count != request.EnrollmentIds.Count)
+        if (selected.Count != request.EnrollmentIds.Distinct().Count())
             return Result<Guid>.Fail(
                 new Error(ErrorCodes.Validation, "Eén of meer inschrijvingen niet gevonden."));
 
@@ -254,8 +280,15 @@ public class AssignmentService(
 
         await enrollmentGroupRepo.AddAsync(group, ct);
 
+        // Eén maximum voor de hele groep: het strengste van de leden, maar nooit lager dan de groepsgrootte.
+        // Anders zou het maximum van een lid genegeerd worden (de planner leest het maximum van de groep).
+        int groupMaxGroupSize = Math.Max(selected.Min(e => e.MaxGroupSize), selected.Count);
+
         foreach (var enrollment in selected)
+        {
             enrollment.EnrollmentGroupId = group.Id;
+            enrollment.MaxGroupSize = groupMaxGroupSize;
+        }
 
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -367,6 +400,61 @@ public class AssignmentService(
 
         await unitOfWork.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
+    }
+
+    private sealed record Participant(string Name, int MaxGroupSize);
+
+    private static List<Participant> GetParticipants(IEnumerable<Enrollment> enrollments)
+    {
+        List<Enrollment> active = enrollments
+            .Where(e => e.Status is EnrollmentStatus.Confirmed or EnrollmentStatus.Pending or EnrollmentStatus.PendingPayment)
+            .ToList();
+
+        // Het maximum is nooit lager dan de eigen groep, ook niet bij onverwachte data (zoals in de planner).
+        return active
+            .Select(e => new Participant(e.StudentName, Math.Max(GroupSizeRules.Effective(e.MaxGroupSize), active.Count)))
+            .ToList();
+    }
+
+    private static List<Participant> GetParticipants(ScheduleAssignment assignment)
+    {
+        if (assignment.Status == ScheduleAssignmentStatus.Declined)
+            return [];
+
+        if (assignment.EnrollmentGroup is not null)
+            return GetParticipants(assignment.EnrollmentGroup.Members);
+
+        return assignment.Enrollment is not null ? GetParticipants([assignment.Enrollment]) : [];
+    }
+
+    /// <summary>
+    /// Een slot mag niet groter worden dan het gekozen maximum aantal personen van wie erin zit. Anders dan bij
+    /// de capaciteit is dit een waarschuwing: de admin kan ze bewust negeren (bv. na overleg met de speler) door
+    /// <paramref name="acknowledged"/> mee te sturen. De automatische planning houdt het maximum wel altijd aan.
+    /// Geeft een <see cref="ErrorCodes.Conflict"/> (HTTP 409) terug zolang het niet bevestigd is.
+    /// </summary>
+    private async Task<Error?> WarnWhenSlotExceedsMaxGroupSizeAsync(
+        Guid seriesId, Guid organizationId, Guid slotId, List<Participant> addedParticipants,
+        Guid? excludeAssignmentId, bool acknowledged, CancellationToken ct)
+    {
+        if (acknowledged || addedParticipants.Count == 0)
+            return null;
+
+        var existing = await scheduleAssignmentRepo.GetBySeriesAsync(seriesId, organizationId, ct);
+        List<Participant> inSlot = existing
+            .Where(a => a.WeeklyTemplateEntryId == slotId && a.Id != excludeAssignmentId)
+            .SelectMany(GetParticipants)
+            .Concat(addedParticipants)
+            .ToList();
+
+        int total = inSlot.Count;
+        List<Participant> tooSmall = inSlot.Where(p => p.MaxGroupSize < total).ToList();
+        if (tooSmall.Count == 0)
+            return null;
+
+        string who = string.Join(", ", tooSmall.Select(p => $"{p.Name} (max. {p.MaxGroupSize})"));
+        return new Error(ErrorCodes.Conflict,
+            $"Dit tijdslot zou {total} personen tellen, meer dan het gekozen maximum van: {who}.");
     }
 
     private async Task<Error?> EnsureSlotCapacityAsync(

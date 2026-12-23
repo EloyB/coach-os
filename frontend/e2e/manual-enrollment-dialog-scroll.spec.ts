@@ -50,7 +50,7 @@ const ENROLLMENT: LessonSeriesEnrollmentDto = {
   id: "cccccccc-0000-0000-0000-0000000000d1", studentName: "Anna Peeters", studentEmail: "anna@example.test", studentPhone: "0470000000",
   contactEmail: "anna@example.test", hasOwnEmail: true, status: "Pending", enrolledAt: "2026-11-01T10:00:00Z", notes: null,
   dateOfBirth: "1985-01-01", category: 1, categoryLabel: "Volwassenen", enrollmentGroupId: null, isGroupLeader: false,
-  isOpenToGrouping: false, selectedPriceOptionId: null, paymentMethod: null, paymentStatus: null, paymentAmount: null, paidAt: null,
+  maxGroupSize: 1, selectedPriceOptionId: null, paymentMethod: null, paymentStatus: null, paymentAmount: null, paidAt: null,
   molliePaymentId: null, isAwaitingConfirmation: false, formResponses: [],
 };
 

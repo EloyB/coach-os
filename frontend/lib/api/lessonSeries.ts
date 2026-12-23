@@ -39,6 +39,10 @@ export interface LessonSeriesDto {
   minAge: number;
   maxAge: number;
   minimumAvailableSlots: number;
+  /** Hoogste maximum aantal personen per tijdslot dat voor deze reeks gekozen kan worden (1 tot 4). */
+  maxGroupSize: number;
+  /** De reeks heeft een slot groter dan 4: de hoogste keuze betekent dan "4 of meer" (geen persoonlijke limiet). */
+  maxGroupSizeIsOpenEnded: boolean;
   createdAt: string;
   lessons: LessonDto[];
   allowSoloEnrollment: boolean;
