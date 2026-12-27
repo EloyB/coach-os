@@ -783,6 +783,7 @@
     "alreadyHandled": "Deze bevestiging is al verwerkt.",
     "chooseAlternative": "Kies een ander tijdslot",
     "chooseAlternativeDesc": "Selecteer een beschikbaar tijdslot als alternatief.",
+    "noAlternativeSlots": "Er is geen tijdslot vrij dat bij jou past. Neem contact op met de club.",
     "pickSlot": "Tijdslot kiezen",
     "picking": "Kiezen...",
     "spotsLeft": "plaatsen vrij",
