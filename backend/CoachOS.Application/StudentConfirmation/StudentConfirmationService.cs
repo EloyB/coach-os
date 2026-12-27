@@ -4,6 +4,7 @@ using System.Text;
 using CoachOS.Application.Pricing;
 using CoachOS.Application.StudentConfirmation.DTOs;
 using CoachOS.Domain.Common;
+using CoachOS.Application.Planning;
 using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
@@ -214,6 +215,11 @@ public class StudentConfirmationService(
         var groupSize = oldAssignment.EnrollmentGroupId.HasValue && oldAssignment.EnrollmentGroup is not null
             ? oldAssignment.EnrollmentGroup.Members.Count
             : 1;
+
+        // Leeftijdsgrenzen van het slot (#418): voor een groep moet het slot voor elk lid passen.
+        Error? ageError = SlotAgeChecks.Check(targetSlot, AgePeople(participants), series.StartDate);
+        if (ageError is not null)
+            return Result<ConfirmResultDto>.Fail(ageError);
 
         // Capacity check + maximum aantal personen (#387) van de keuzer en van wie er al zit.
         var existing = await assignmentRepo.GetBySeriesAsync(oldAssignment.LessonSerieId, token.OrganizationId, ct);
@@ -719,13 +725,17 @@ public class StudentConfirmationService(
 
         var existing = await assignmentRepo.GetBySeriesAsync(assignment.LessonSerieId, token.OrganizationId, ct);
         var occupancy = BuildSlotOccupancy(existing);
-        var ownMax = OwnMaxGroupSize(ResolveParticipants(assignment, token.Enrollment), groupSize);
+        var participants = ResolveParticipants(assignment, token.Enrollment);
+        var ownMax = OwnMaxGroupSize(participants, groupSize);
+        var agePeople = AgePeople(participants).ToList();
 
         return series.WeeklyTemplate
             // Het huidige (geweigerde) slot niet als alternatief aanbieden: de bestaande
             // toewijzing bezet de unieke tuple nog, dus opnieuw kiezen zou op de DB unique
             // index stuklopen. PickAlternativeAsync weigert het slot ook expliciet.
             .Where(s => s.Id != assignment.WeeklyTemplateEntryId)
+            // Slots buiten de leeftijd van een deelnemer (#418) worden niet aangeboden.
+            .Where(s => SlotAgeChecks.Check(s, agePeople, series.StartDate) is null)
             .Select(s =>
             {
                 var occupant = occupancy.GetValueOrDefault(s.Id, SlotOccupancy.Empty);
@@ -770,6 +780,9 @@ public class StudentConfirmationService(
                             ? int.MaxValue
                             : OwnMaxGroupSize(members, a.EnrollmentGroup?.Members.Count ?? 1);
                     })));
+
+    private static IEnumerable<(string Name, DateOnly? DateOfBirth)> AgePeople(IEnumerable<Enrollment> participants)
+        => participants.Select(e => (e.StudentName, e.DateOfBirth));
 
     /// <summary>Strengste maximum van de deelnemers, nooit lager dan de eigen groepsgrootte.</summary>
     private static int OwnMaxGroupSize(IEnumerable<Enrollment> participants, int groupSize)

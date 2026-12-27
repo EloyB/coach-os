@@ -1661,4 +1661,156 @@ public class StudentConfirmationServiceTests
                 It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
+
+    // ── Alternatief slot: leeftijdsgrenzen van het slot (#418) ──────────────────────
+
+    /// <summary>Geboortedatum voor iemand die op de startdatum van de testreeks (1 mei 2026) <paramref name="age"/> jaar is.</summary>
+    private static DateOnly BornAtAge(int age) => new(2026 - age, 1, 1);
+
+    /// <summary>
+    /// Een geweigerde toewijzing op <see cref="SlotId"/>, met twee alternatieven: slot A (donderdag) met de gegeven
+    /// leeftijdsgrenzen en slot B (vrijdag) zonder grenzen. De keuzer is solo of de leider van een groep.
+    /// </summary>
+    private (string RawToken, Guid SlotAId, Guid SlotBId) ArrangeAgePick(
+        int? pickerAge, int? slotAMinAge, int? slotAMaxAge, params int?[] otherGroupMemberAges)
+    {
+        const string rawToken = "alt-age-token";
+        string hash = HashToken(rawToken);
+        Guid slotAId = Guid.NewGuid();
+        Guid slotBId = Guid.NewGuid();
+
+        LessonSerie series = PlanningServiceTests.BuildSeries(withSlots: true, SeriesId, OrgId, SlotId);
+        series.PlanningStatus = PlanningStatus.AwaitingConfirmation;
+        series.AcceptManualPayment = true;
+        series.WeeklyTemplate.First().MaxStudents = 10;
+        series.WeeklyTemplate.Add(new WeeklyTemplateEntry
+        {
+            Id = slotAId, LessonSerieId = SeriesId, DayOfWeek = 3, StartTime = new TimeOnly(18, 0), EndTime = new TimeOnly(19, 0),
+            MaxStudents = 10, MinAge = slotAMinAge, MaxAge = slotAMaxAge,
+        });
+        series.WeeklyTemplate.Add(new WeeklyTemplateEntry
+        {
+            Id = slotBId, LessonSerieId = SeriesId, DayOfWeek = 4, StartTime = new TimeOnly(18, 0), EndTime = new TimeOnly(19, 0), MaxStudents = 10,
+        });
+
+        Enrollment picker = PlanningServiceTests.BuildEnrollment("Alice", OrgId, SeriesId);
+        picker.DateOfBirth = pickerAge is int a ? BornAtAge(a) : null;
+
+        ScheduleAssignment declined = new()
+        {
+            Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,
+            WeeklyTemplateEntryId = SlotId, Status = ScheduleAssignmentStatus.Declined,
+        };
+        if (otherGroupMemberAges.Length == 0)
+        {
+            declined.EnrollmentId = picker.Id;
+            declined.Enrollment = picker;
+        }
+        else
+        {
+            List<Enrollment> members = [picker];
+            for (int i = 0; i < otherGroupMemberAges.Length; i++)
+            {
+                Enrollment member = PlanningServiceTests.BuildEnrollment($"Lid{i + 1}", OrgId, SeriesId);
+                member.DateOfBirth = otherGroupMemberAges[i] is int memberAge ? BornAtAge(memberAge) : null;
+                members.Add(member);
+            }
+            EnrollmentGroup group = new()
+            {
+                Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId, LeaderEnrollmentId = picker.Id, Members = members,
+            };
+            declined.EnrollmentGroupId = group.Id;
+            declined.EnrollmentGroup = group;
+        }
+
+        AssignmentConfirmationToken token = BuildToken(hash, declined, picker);
+        token.Response = ConfirmationResponse.Declined;
+        _tokenRepo.Setup(r => r.GetByTokenHashAsync(hash, It.IsAny<CancellationToken>())).ReturnsAsync(token);
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(series);
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ScheduleAssignment> { declined });
+        return (rawToken, slotAId, slotBId);
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_HidesSlotOutsideThePickersAge()
+    {
+        // Een volwassene van 35: het jeugdslot (3–6 jaar) wordt niet aangeboden, het open slot wel.
+        (string raw, Guid slotA, Guid slotB) = ArrangeAgePick(pickerAge: 35, slotAMinAge: 3, slotAMaxAge: 6);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        List<Guid> ids = result.Value!.Select(x => x.WeeklyTemplateEntryId).ToList();
+        ids.Should().NotContain(slotA);
+        ids.Should().Contain(slotB);
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_ShowsSlotThatFitsThePickersAge_BoundsAreInclusive()
+    {
+        (string raw, Guid slotA, _) = ArrangeAgePick(pickerAge: 6, slotAMinAge: 3, slotAMaxAge: 6);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        result.Value!.Select(x => x.WeeklyTemplateEntryId).Should().Contain(slotA, "de grenzen zijn inclusief");
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_UnknownDateOfBirth_NeverHidesASlot()
+    {
+        (string raw, Guid slotA, Guid slotB) = ArrangeAgePick(pickerAge: null, slotAMinAge: 3, slotAMaxAge: 6);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        result.Value!.Select(x => x.WeeklyTemplateEntryId).Should().Contain([slotA, slotB]);
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_Group_HidesSlotWhenOneMemberDoesNotFit()
+    {
+        // Ouder (38) en kind (5): het jeugdslot past enkel voor het kind, dus voor de groep niet.
+        (string raw, Guid slotA, Guid slotB) = ArrangeAgePick(pickerAge: 38, slotAMinAge: 3, slotAMaxAge: 6, otherGroupMemberAges: 5);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        List<Guid> ids = result.Value!.Select(x => x.WeeklyTemplateEntryId).ToList();
+        ids.Should().NotContain(slotA);
+        ids.Should().Contain(slotB);
+    }
+
+    [Test]
+    public async Task PickAlternativeAsync_SlotOutsideTheAge_IsRefusedWithAClearMessage_BeforeClaimingToken()
+    {
+        (string raw, Guid slotA, _) = ArrangeAgePick(pickerAge: 35, slotAMinAge: 3, slotAMaxAge: 6);
+
+        var result = await _sut.PickAlternativeAsync(
+            raw,
+            new PickAlternativeRequest { WeeklyTemplateEntryId = slotA, PaymentMethod = (int)PaymentMethod.Cash },
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.Code == ErrorCodes.Validation
+            && e.Message.Contains("Alice (35 jaar) past niet bij dit tijdslot")
+            && e.Message.Contains("3 tot 6 jaar"));
+        _tokenRepo.Verify(r => r.TryTransitionResponseAsync(
+                It.IsAny<Guid>(), It.IsAny<ConfirmationResponse>(), It.IsAny<ConfirmationResponse>(),
+                It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task PickAlternativeAsync_Group_NamesTheMemberWhoDoesNotFit()
+    {
+        // Het kind (5) past op 16+ niet: de hele groep wordt geweigerd, met de naam van het kind.
+        (string raw, Guid slotA, _) = ArrangeAgePick(pickerAge: 38, slotAMinAge: 16, slotAMaxAge: null, otherGroupMemberAges: 5);
+
+        var result = await _sut.PickAlternativeAsync(
+            raw,
+            new PickAlternativeRequest { WeeklyTemplateEntryId = slotA, PaymentMethod = (int)PaymentMethod.Cash },
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.Message.Contains("Lid1 (5 jaar)") && e.Message.Contains("vanaf 16 jaar"));
+    }
 }
