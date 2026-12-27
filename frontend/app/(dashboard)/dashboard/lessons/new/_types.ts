@@ -16,6 +16,9 @@ export type WizardSlot = {
   courtName: string | null;
   maxStudents: number;
   level: number | null;
+  /** Optionele leeftijdsgrenzen van het slot (#418). */
+  minAge?: number | null;
+  maxAge?: number | null;
 };
 
 export type WeekOverride = {

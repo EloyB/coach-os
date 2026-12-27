@@ -50,6 +50,12 @@ import type {
 } from "@/lib/api/planning";
 import { getLessonSeriesById, deleteWeekSlot } from "@/lib/api/lessonSeries";
 import { getTrainers } from "@/lib/api/trainers";
+import { slotFitsAll } from "@/lib/slot-age";
+import { SLOT_ROW_HEIGHT_WITH_PEOPLE, SlotCard, SlotCardContent } from "@/components/slots/slot-card";
+import { SlotLegend } from "@/components/slots/slot-legend";
+import { getSlotStatus } from "@/components/slots/slot-status";
+import { slotAgeFrameClass } from "@/components/slots/slot-age-band";
+import { slotFrameClass } from "@/components/slots/slot-assign-mode";
 import {
   getLessonSeriesEnrollments,
   updateBasicEnrollment,
@@ -58,11 +64,6 @@ import {
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { EnrollmentDetailDialog } from "../_components/enrollment-detail-dialog";
 import { EditEnrollmentDialog } from "../_components/edit-enrollment-dialog";
-import {
-  HoverCard,
-  HoverCardTrigger,
-  HoverCardContent,
-} from "@/components/ui/hover-card";
 import {
   AddWeekSlotDialog,
   type WeekSlotEditData,
@@ -87,6 +88,7 @@ import { useAuthUser } from "@/lib/hooks/use-auth-user";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
+
 const DAY_NAMES_SHORT = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 const DAY_NAMES_FULL = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"];
 
@@ -100,6 +102,7 @@ export default function PlanningPage({
   const { id } = use(params);
   const t = useTranslations("planning");
   const te = useTranslations("enrollmentsTable");
+  const tAge = useTranslations("slotAge");
   const router = useRouter();
   const queryClient = useQueryClient();
   // Hoofdtrainer = read-only: enkel de planning raadplegen, geen bewerkacties.
@@ -667,6 +670,8 @@ export default function PlanningPage({
   const shownTotalUnassigned =
     shownUnassignedSolos.length + shownUnassignedGroups.length;
 
+  const ageConflicts = (planning?.conflicts ?? []).filter((c) => c.type === "age_outside_slot");
+
   // Stats
   const totalUnassigned = unassignedSolos.length + unassignedGroups.length;
   const totalSlots = planning?.timeSlots.length ?? 0;
@@ -753,6 +758,17 @@ export default function PlanningPage({
       );
   }
 
+  // Leeftijden van wie je nu toewijst: voor een groep elk lid. Een slot met leeftijdsgrenzen is enkel
+  // kiesbaar als het voor iedereen past (de backend blokkeert het anders met een foutmelding).
+  function assignTargetAges(): (number | null)[] {
+    if (!planning || !assignTarget) return [];
+    const ids =
+      assignTarget.kind === "group"
+        ? (planning.groups.find((g) => g.id === assignTarget.groupId)?.memberEnrollmentIds ?? [])
+        : [assignTarget.enrollmentId];
+    return ids.map((id) => planning.enrollments.find((e) => e.id === id)?.age ?? null);
+  }
+
   function slotHasProposed(slotId: string): boolean {
     const assignments = assignmentsBySlot.get(slotId) ?? [];
     return assignments.some((a) => a.status === "Proposed");
@@ -817,62 +833,18 @@ export default function PlanningPage({
         {daySlots.map((slot) => {
           const slotAssignments = assignmentsBySlot.get(slot.id) ?? [];
           const currentCount = getSlotCurrentCount(slot.id);
-          const hasProposed = slotHasProposed(slot.id);
-          const hasAwaiting = slotAssignments.some(
-            (a) => a.status === "AwaitingConfirmation"
-          );
-          const hasConfirmed = slotAssignments.some((a) => a.status === "Confirmed");
-          const hasAutoMerged = slotAssignments.some((a) => a.isAutoMerged);
-          const lockedAssignment = slotAssignments.find((a) => a.isLocked);
-          const slotStatus: "concept" | "offered" | "confirmed" | "empty" =
-            hasProposed
-              ? "concept"
-              : hasAwaiting
-                ? "offered"
-                : hasConfirmed
-                  ? "confirmed"
-                  : "empty";
+          const status = getSlotStatus({
+            hasProposed: slotHasProposed(slot.id),
+            hasAwaiting: slotAssignments.some((a) => a.status === "AwaitingConfirmation"),
+            hasConfirmed: slotAssignments.some((a) => a.status === "Confirmed"),
+          });
 
-          const assignPref = assignTarget?.prefs[slot.id];
           const declinedForTarget =
             assignTarget != null && declinedSlotsForTarget.has(slot.id);
           const assignFits =
             assignTarget != null &&
-            slot.maxCapacity - currentCount >= assignTarget.size;
-          const assignable = assignTarget != null && assignFits;
-
-          const railColor = assignTarget
-            ? !assignFits
-              ? "bg-gray-300"
-              : assignPref === "Preferred"
-                ? "bg-green-500"
-                : assignPref === "Available"
-                  ? "bg-blue-500"
-                  : "bg-gray-300"
-            : slotStatus === "concept"
-              ? "bg-amber-400"
-              : slotStatus === "offered"
-                ? "bg-blue-400"
-                : slotStatus === "confirmed"
-                  ? "bg-tennis-green"
-                  : "bg-gray-300";
-          const cardBg = assignTarget
-            ? !assignFits
-              ? "bg-gray-50 border-gray-200"
-              : assignPref === "Preferred"
-                ? "bg-green-50 border-green-300"
-                : assignPref === "Available"
-                  ? "bg-blue-50 border-blue-300"
-                  : "bg-white border-gray-200"
-            : "bg-white border-gray-100";
-          const countTextColor =
-            slotStatus === "concept"
-              ? "text-amber-700"
-              : slotStatus === "offered"
-                ? "text-blue-700"
-                : slotStatus === "confirmed"
-                  ? "text-green-700"
-                  : "text-gray-400";
+            slot.maxCapacity - currentCount >= assignTarget.size &&
+            slotFitsAll(slot, assignTargetAges());
 
           const handleClick = () => {
             if (assignTarget) {
@@ -891,86 +863,26 @@ export default function PlanningPage({
             setOpenSlotId(slot.id);
           };
 
-          const people = getSlotPeople(slot.id);
-
           return (
-            <div
+            <SlotCard
               key={slot.id}
-              role="button"
-              tabIndex={0}
-              onClick={handleClick}
-              className={`flex items-stretch gap-3 rounded-xl border ${cardBg} p-3 transition-shadow ${
+              slot={slot}
+              status={status}
+              count={currentCount}
+              people={getSlotPeople(slot.id)}
+              isAutoMerged={slotAssignments.some((a) => a.isAutoMerged)}
+              assignMode={
                 assignTarget
-                  ? assignable
-                    ? "cursor-pointer ring-2 ring-offset-1 ring-tennis-green/30"
-                    : "cursor-not-allowed opacity-60"
-                  : "cursor-pointer hover:shadow-sm"
-              }`}
-            >
-              <span className={`w-1 shrink-0 rounded-full ${railColor}`} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-gray-900">
-                    {slot.startTime} – {slot.endTime}
-                  </span>
-                  <span
-                    className={`flex items-center gap-1 shrink-0 text-xs font-medium ${countTextColor}`}
-                  >
-                    {lockedAssignment && (
-                      <Lock size={11} className="text-tennis-green" />
-                    )}
-                    {currentCount}/{slot.maxCapacity}
-                  </span>
-                </div>
-                <p className="mt-0.5 truncate text-xs text-gray-500">
-                  {declinedForTarget ? (
-                    <span className="inline-flex items-center gap-1 text-amber-700">
-                      <Ban size={11} /> {t("declinedBadge")}
-                    </span>
-                  ) : (
-                    <>
-                      {[slot.courtName, slot.trainerName]
-                        .filter(Boolean)
-                        .join(" · ") || t("noCourtTrainer")}
-                      {hasAutoMerged && (
-                        <span className="ml-1 italic text-gray-400">auto</span>
-                      )}
-                    </>
-                  )}
-                </p>
-                {people.length > 0 ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {people.map((p, i) => {
-                      const c = getAvatarColor(p.name);
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openPersonDetail(p.enrollmentId);
-                          }}
-                          className="flex items-center gap-1 rounded-full bg-gray-50 py-0.5 pl-0.5 pr-2 hover:bg-gray-100"
-                        >
-                          <span
-                            className={`flex h-5 w-5 items-center justify-center rounded-full ${c.bg} ${c.text} text-[8px] font-bold`}
-                          >
-                            {getInitials(p.name)}
-                          </span>
-                          <span className="text-[11px] text-gray-700">
-                            {p.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="mt-1 text-[11px] text-gray-400">
-                    {t("noOneAssigned")}
-                  </p>
-                )}
-              </div>
-            </div>
+                  ? {
+                      fits: assignFits,
+                      preference: assignTarget.prefs[slot.id],
+                      declined: declinedForTarget,
+                    }
+                  : null
+              }
+              onClick={handleClick}
+              onPersonClick={openPersonDetail}
+            />
           );
         })}
       </div>
@@ -989,6 +901,18 @@ export default function PlanningPage({
         <ChevronLeft size={15} />
         {t("backToSeries")}
       </Link>
+
+      {/* Wie op een tijdslot staat waar de leeftijd niet (meer) bij past: niets wordt stilzwijgend aangepast. */}
+      {ageConflicts.length > 0 && (
+        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">{tAge("conflictsTitle", { count: ageConflicts.length })}</p>
+          <ul className="mt-1 list-disc pl-5 text-xs">
+            {ageConflicts.map((c) => (
+              <li key={c.enrollmentId ?? c.message}>{c.message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Header-card: titel, acties en legende */}
       <div className="bg-white rounded-xl shadow-sm shadow-gray-100 overflow-hidden">
@@ -1115,22 +1039,7 @@ export default function PlanningPage({
 
       {/* Legende + stats — onderrij van de header-card */}
       <div className="border-t border-gray-100 px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500">
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="w-4 h-3 rounded border border-amber-400 bg-amber-50" />
-          {t("legendConcept")}
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="w-4 h-3 rounded border border-blue-400 bg-blue-50" />
-          {t("legendOffered")}
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="w-4 h-3 rounded border border-tennis-green bg-green-50" />
-          {t("legendConfirmed")}
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <Lock size={11} className="text-tennis-green" />
-          {t("legendLocked")}
-        </div>
+        <SlotLegend slots={planning.timeSlots} />
         <div className="w-full sm:w-auto sm:ml-auto text-xs text-gray-400">
           {t("enrollmentsCount", { count: totalEnrollments })} ·{" "}
           {t("timeSlotsCount", { count: totalSlots })} ·{" "}
@@ -1199,6 +1108,7 @@ export default function PlanningPage({
             readOnly
             startHour={calStartHour}
             endHour={calEndHour}
+            rowHeight={SLOT_ROW_HEIGHT_WITH_PEOPLE}
             renderDayOverlay={(dayIndex) => {
               const daySlots = planning.timeSlots.filter(
                 (s) => s.dayOfWeek === dayIndex
@@ -1224,7 +1134,8 @@ export default function PlanningPage({
                         endTime: slot.endTime,
                         trainerId: null,
                       },
-                      calStartHour
+                      calStartHour,
+                      SLOT_ROW_HEIGHT_WITH_PEOPLE
                     );
                     const col = layout.get(slot.id) ?? {
                       colIndex: 0,
@@ -1240,20 +1151,11 @@ export default function PlanningPage({
                     const hasConfirmed = slotAssignments.some(
                       (a) => a.status === "Confirmed"
                     );
-                    const hasAutoMerged = slotAssignments.some((a) => a.isAutoMerged);
-                    const lockedAssignment = slotAssignments.find((a) => a.isLocked);
 
-                    // Tegelkleur volgt de bevestigings-lifecycle. Bij een gemengd slot
+                    // Status volgt de bevestigings-lifecycle. Bij een gemengd slot
                     // wint de meest urgente status (Concept > Aangeboden > Bevestigd),
                     // zodat "hier moet je nog iets doen" nooit verborgen raakt.
-                    const slotStatus: "concept" | "offered" | "confirmed" | "empty" =
-                      hasProposed
-                        ? "concept"
-                        : hasAwaiting
-                          ? "offered"
-                          : hasConfirmed
-                            ? "confirmed"
-                            : "empty";
+                    const slotStatus = getSlotStatus({ hasProposed, hasAwaiting, hasConfirmed });
 
                     // Toewijs-modus: kleur naar de voorkeur van de geselecteerde
                     // persoon/groep en bepaal of ze er nog bij passen.
@@ -1264,51 +1166,16 @@ export default function PlanningPage({
                       assignTarget != null && declinedSlotsForTarget.has(slot.id);
                     const assignFits =
                       assignTarget != null &&
-                      slot.maxCapacity - currentCount >= assignTarget.size;
+                      slot.maxCapacity - currentCount >= assignTarget.size &&
+                      slotFitsAll(slot, assignTargetAges());
 
-                    const borderColor = assignTarget
-                      ? !assignFits
-                        ? "border-gray-200"
-                        : assignPref === "Preferred"
-                          ? "border-green-500"
-                          : assignPref === "Available"
-                            ? "border-blue-500"
-                            : "border-gray-300"
-                      : slotStatus === "concept"
-                        ? "border-amber-400"
-                        : slotStatus === "offered"
-                          ? "border-blue-400"
-                          : slotStatus === "confirmed"
-                            ? "border-tennis-green"
-                            : "border-gray-200";
-                    const bgColor = assignTarget
-                      ? !assignFits
-                        ? "bg-gray-50"
-                        : assignPref === "Preferred"
-                          ? "bg-green-100"
-                          : assignPref === "Available"
-                            ? "bg-blue-100"
-                            : "bg-gray-100/60"
-                      : slotStatus === "concept"
-                        ? "bg-amber-50"
-                        : slotStatus === "offered"
-                          ? "bg-blue-50"
-                          : slotStatus === "confirmed"
-                            ? "bg-green-50"
-                            : "bg-gray-50";
-                    const countTextColor =
-                      slotStatus === "concept"
-                        ? "text-amber-700"
-                        : slotStatus === "offered"
-                          ? "text-blue-700"
-                          : slotStatus === "confirmed"
-                            ? "text-green-700"
-                            : "text-gray-400";
+                    const assignMode = assignTarget
+                      ? { fits: assignFits, preference: assignPref, declined: declinedForTarget }
+                      : null;
 
                     // In toewijs-modus is een volle tegel niet klikbaar; anders
                     // wijst een klik toe (ook een 'niet beschikbaar'-tegel, als
                     // bewuste overschrijving). Buiten toewijs-modus opent de dialog.
-                    const assignable = assignTarget != null && assignFits;
                     const handleTileClick = () => {
                       if (assignTarget) {
                         if (!assignFits) return;
@@ -1327,16 +1194,9 @@ export default function PlanningPage({
                     };
 
                     return (
-                      <HoverCard key={slot.id} openDelay={120} closeDelay={80}>
-                        <HoverCardTrigger asChild>
                       <div
-                        className={`absolute ${bgColor} border ${borderColor} rounded-lg px-2 py-1.5 shadow-sm transition-shadow z-10 hover:shadow-md ${
-                          assignTarget
-                            ? assignable
-                              ? "cursor-pointer ring-2 ring-offset-1 ring-tennis-green/30"
-                              : "cursor-not-allowed opacity-60"
-                            : "cursor-pointer"
-                        }`}
+                        key={slot.id}
+                        className={`absolute z-10 overflow-hidden rounded-lg border shadow-sm transition-shadow ${slotFrameClass(assignMode, slotAgeFrameClass(slot))}`}
                         style={{
                           top: pos.top,
                           height: pos.height,
@@ -1352,148 +1212,18 @@ export default function PlanningPage({
                         }
                         onClick={handleTileClick}
                       >
-                        {/* Header: court + status-glyphs + capacity */}
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="flex items-center gap-1 min-w-0">
-                            {/* Toewijs-modus: dit slot werd door de geselecteerde
-                                eenheid eerder geweigerd → kiesbaar mits bevestiging. */}
-                            {declinedForTarget ? (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-700">
-                                <Ban size={9} />
-                                {t("declinedBadge")}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-medium text-gray-500 truncate">
-                                {slot.courtName ?? ""}
-                              </span>
-                            )}
-                            {hasAutoMerged && !declinedForTarget && (
-                              <span className="text-[9px] text-gray-400 italic shrink-0">
-                                auto
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {lockedAssignment && (
-                              <Lock
-                                size={9}
-                                className="text-tennis-green shrink-0"
-                              />
-                            )}
-                            <span className={`text-[10px] ${countTextColor}`}>
-                              {currentCount}/{slot.maxCapacity}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Assigned people — enkel avatars (namen + klik zitten in de hover-popover) */}
-                        {pos.height >= 36 &&
-                          (() => {
-                            const people = getSlotPeople(slot.id);
-                            if (people.length === 0) return null;
-
-                            return (
-                              <div className="mt-1 flex items-center gap-0.5 flex-wrap">
-                                {people.map((person, i) => {
-                                  const color = getAvatarColor(person.name);
-                                  return (
-                                    <div
-                                      key={i}
-                                      title={person.name}
-                                      className={`w-5 h-5 rounded-full ${color.bg} ${color.text} flex items-center justify-center text-[8px] font-bold shrink-0`}
-                                    >
-                                      {getInitials(person.name)}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            );
-                          })()}
+                        <SlotCardContent
+                          slot={slot}
+                          status={slotStatus}
+                          count={currentCount}
+                          people={getSlotPeople(slot.id)}
+                          isAutoMerged={slotAssignments.some((a) => a.isAutoMerged)}
+                          assignMode={assignMode}
+                          isNarrow={col.totalCols > 1}
+                          height={pos.height}
+                          onPersonClick={openPersonDetail}
+                        />
                       </div>
-                        </HoverCardTrigger>
-                        {slotAssignments.length > 0 && (
-                          <HoverCardContent
-                            side="right"
-                            align="start"
-                            sideOffset={8}
-                            collisionPadding={12}
-                            className="w-64 p-3"
-                          >
-                            <div className="text-[11px] font-semibold text-gray-800 mb-0.5">
-                              {DAY_NAMES_SHORT[slot.dayOfWeek]} {slot.startTime}–{slot.endTime}
-                            </div>
-                            <div className="text-[10px] text-gray-400 mb-2">
-                              {[slot.courtName, slot.trainerName].filter(Boolean).join(" · ")}
-                            </div>
-                            <div className="space-y-2.5">
-                              {slotAssignments.map((assignment) => {
-                                const aPeople: { name: string; enrollmentId: string }[] = [];
-                                let gName: string | null = null;
-                                if (assignment.groupId) {
-                                  const group = groupMap.get(assignment.groupId);
-                                  if (group) {
-                                    gName = group.name;
-                                    for (const mId of group.memberEnrollmentIds) {
-                                      const e = enrollmentMap.get(mId);
-                                      if (e) aPeople.push({ name: e.studentName, enrollmentId: mId });
-                                    }
-                                  }
-                                } else if (assignment.enrollmentId) {
-                                  const e = enrollmentMap.get(assignment.enrollmentId);
-                                  if (e) aPeople.push({ name: e.studentName, enrollmentId: assignment.enrollmentId });
-                                }
-                                if (aPeople.length === 0) return null;
-                                return (
-                                  <div key={assignment.id}>
-                                    {(gName || assignment.isLocked) && (
-                                      <div className="flex items-center gap-1.5 mb-1">
-                                        {gName && (
-                                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                                            assignment.isAutoMerged ? "bg-blue-100 text-blue-700" : "bg-green-100 text-green-700"
-                                          }`}>
-                                            {gName}
-                                          </span>
-                                        )}
-                                        {assignment.isAutoMerged && <span className="text-[9px] text-blue-500 italic">auto</span>}
-                                        {assignment.isLocked && (
-                                          <span className="inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[9px] font-semibold text-green-700">
-                                            <Lock size={9} />
-                                            {t("locked")}
-                                          </span>
-                                        )}
-                                      </div>
-                                    )}
-                                    <div className={`space-y-1 ${gName ? "pl-2" : ""}`}>
-                                      {aPeople.map((person, ni) => {
-                                        const aColor = getAvatarColor(person.name);
-                                        return (
-                                          <button
-                                            key={ni}
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              openPersonDetail(person.enrollmentId);
-                                            }}
-                                            className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 -mx-1 text-left hover:bg-gray-50"
-                                          >
-                                            <div className={`w-4 h-4 rounded-full ${aColor.bg} ${aColor.text} flex items-center justify-center text-[7px] font-bold shrink-0`}>
-                                              {getInitials(person.name)}
-                                            </div>
-                                            <span className="text-[11px] text-gray-700 hover:text-tennis-green">{person.name}</span>
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                            <div className="mt-2 pt-2 border-t border-gray-100 text-[10px] text-gray-400">
-                              {t("occupied", { count: currentCount, max: slot.maxCapacity })}
-                            </div>
-                          </HoverCardContent>
-                        )}
-                      </HoverCard>
                     );
                   })}
                 </>
@@ -2147,6 +1877,8 @@ export default function PlanningPage({
             trainerId: s.trainerId,
             courtName: s.courtName,
             maxStudents: s.maxCapacity,
+            minAge: s.minAge,
+            maxAge: s.maxAge,
             plannedCount: getSlotCurrentCount(s.id),
           });
           setOpenSlotId(null);
@@ -2274,6 +2006,7 @@ export default function PlanningPage({
         <AddWeekSlotDialog
           seriesId={id}
           trainers={trainers}
+          series={series ? { minAge: series.minAge, maxAge: series.maxAge } : undefined}
           editEntry={editingSlot ?? undefined}
           onClose={() => {
             setAddingSlot(false);

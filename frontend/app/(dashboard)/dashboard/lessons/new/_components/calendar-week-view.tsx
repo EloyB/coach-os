@@ -8,20 +8,22 @@ import {
   formatTime,
   parseTime,
   getSlotPosition,
-  getTrainerColor,
   layoutDaySlots,
   START_HOUR,
   END_HOUR,
-  ROW_HEIGHT,
   DAY_NAMES_SHORT,
   type CalendarSlot,
 } from "@/components/calendar/calendar-grid";
-import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
+import { SLOT_ROW_HEIGHT_COMPACT } from "@/components/slots/slot-card";
 import type { WizardSlot } from "../_types";
 import { SlotEditPopover } from "./slot-edit-popover";
+import { WizardSlotCardContent, wizardSlotFrameClass } from "./wizard-slot-card";
 import { localId } from "@/lib/local-id";
 
 const DRAG_THRESHOLD = 5;
+
+/** Pixels per uur in de wizard-kalender: hoog genoeg voor een volledige slotkaart. */
+const WIZARD_ROW_HEIGHT = SLOT_ROW_HEIGHT_COMPACT;
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -31,6 +33,9 @@ export type SlotDefaults = {
   courtName: string | null;
   maxStudents: number;
   level: number | null;
+  /** Leeftijdsgrenzen die elk nieuw slot meekrijgt (leeg = open voor iedereen). */
+  minAge: number | null;
+  maxAge: number | null;
 };
 
 type DragState = {
@@ -127,7 +132,7 @@ export function CalendarWeekView({
       );
 
       const adjustedY = y - currentDrag.offsetY;
-      const totalMin = START_HOUR * 60 + (adjustedY / ROW_HEIGHT) * 60;
+      const totalMin = START_HOUR * 60 + (adjustedY / WIZARD_ROW_HEIGHT) * 60;
       const snappedMin = Math.floor(totalMin / 30) * 30;
       const clampedStart = Math.max(
         START_HOUR * 60,
@@ -208,9 +213,9 @@ export function CalendarWeekView({
 
     const nextStyle = {
       left: 60 + drag.previewDay * colWidth + 2,
-      top: ((drag.previewStartMin - START_HOUR * 60) / 60) * ROW_HEIGHT,
+      top: ((drag.previewStartMin - START_HOUR * 60) / 60) * WIZARD_ROW_HEIGHT,
       width: colWidth - 4,
-      height: (drag.durationMin / 60) * ROW_HEIGHT,
+      height: (drag.durationMin / 60) * WIZARD_ROW_HEIGHT,
     };
 
     frame = requestAnimationFrame(() => setGhostStyle(nextStyle));
@@ -252,6 +257,8 @@ export function CalendarWeekView({
         courtName: defaults?.courtName ?? null,
         maxStudents: defaults?.maxStudents ?? 4,
         level: defaults?.level ?? null,
+        minAge: defaults?.minAge ?? null,
+        maxAge: defaults?.maxAge ?? null,
       },
     ]);
   }
@@ -262,7 +269,7 @@ export function CalendarWeekView({
 
     const rect = e.currentTarget.getBoundingClientRect();
     const y = e.clientY - rect.top;
-    const totalMinutes = START_HOUR * 60 + (y / ROW_HEIGHT) * 60;
+    const totalMinutes = START_HOUR * 60 + (y / WIZARD_ROW_HEIGHT) * 60;
     const snappedMinutes = Math.floor(totalMinutes / 30) * 30;
 
     const clampedStart = Math.max(
@@ -283,6 +290,8 @@ export function CalendarWeekView({
         courtName: defaults?.courtName ?? null,
         maxStudents: defaults?.maxStudents ?? 4,
         level: defaults?.level ?? null,
+        minAge: defaults?.minAge ?? null,
+        maxAge: defaults?.maxAge ?? null,
       },
     ]);
   }
@@ -311,19 +320,10 @@ export function CalendarWeekView({
         courtName: defaults?.courtName ?? null,
         maxStudents: defaults?.maxStudents ?? 4,
         level: defaults?.level ?? null,
+        minAge: defaults?.minAge ?? null,
+        maxAge: defaults?.maxAge ?? null,
       },
     ]);
-  }
-
-  function slotSummary(slot: WizardSlot): string {
-    return [
-      slot.trainerName,
-      slot.courtName,
-      t("maxStudentsShort", { count: slot.maxStudents }),
-      slot.level != null ? LESSON_LEVELS[slot.level as keyof typeof LESSON_LEVELS] : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
   }
 
   function renderMobileDay() {
@@ -372,42 +372,28 @@ export function CalendarWeekView({
               {t("dayEmpty")}
             </p>
           )}
-          {daySlots.map((slot) => {
-            const color = getTrainerColor(slot.trainerId);
-            return (
-              <div
-                key={slot.id}
-                data-slot-id={slot.id}
-                onClick={(e) => handleSlotClick(slot as CalendarSlot, e)}
-                className="flex cursor-pointer items-stretch gap-3 rounded-xl border border-gray-200 bg-white p-3 hover:bg-gray-50"
+          {daySlots.map((slot) => (
+            <div
+              key={slot.id}
+              data-slot-id={slot.id}
+              onClick={(e) => handleSlotClick(slot as CalendarSlot, e)}
+              className={`group relative cursor-pointer overflow-hidden rounded-xl border ${wizardSlotFrameClass(slot)}`}
+            >
+              <WizardSlotCardContent slot={slot} />
+              <button
+                type="button"
+                aria-label={t("removeSlot")}
+                title={t("removeSlot")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSlotRemove(slot.id);
+                }}
+                className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-md text-gray-500 hover:bg-white/70 hover:text-red-600"
               >
-                <span
-                  className="w-1.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: color.border }}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-gray-900">
-                    {slot.startTime} – {slot.endTime}
-                  </div>
-                  <div className="mt-0.5 truncate text-xs text-gray-500">
-                    {slotSummary(slot)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  aria-label={t("removeSlot")}
-                  title={t("removeSlot")}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSlotRemove(slot.id);
-                  }}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center self-center rounded-md text-gray-400 hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            );
-          })}
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
 
           {/* Toevoeg-knop */}
           <button
@@ -459,6 +445,16 @@ export function CalendarWeekView({
         slots={slots}
         gridBodyRef={gridBodyRef}
         slotRightPadding={24}
+        rowHeight={WIZARD_ROW_HEIGHT}
+        scrollMaxHeight="75vh"
+        renderSlot={(calendarSlot, { isNarrow }) => {
+          const slot = slots.find((s) => s.id === calendarSlot.id);
+          if (!slot) return null;
+          return {
+            frameClass: wizardSlotFrameClass(slot),
+            content: <WizardSlotCardContent slot={slot} isNarrow={isNarrow} />,
+          };
+        }}
         className={isDragging ? "cursor-grabbing" : ""}
         onSlotMouseDown={handleSlotMouseDown}
         onSlotClick={handleSlotClick}
@@ -473,7 +469,7 @@ export function CalendarWeekView({
           // Compute clusters
           const clusters: { slots: CalendarSlot[]; top: number; height: number }[] = [];
           for (const slot of daySlots) {
-            const pos = getSlotPosition(slot);
+            const pos = getSlotPosition(slot, START_HOUR, WIZARD_ROW_HEIGHT);
             const last = clusters[clusters.length - 1];
             if (last && pos.top < last.top + last.height) {
               last.slots.push(slot);
@@ -497,7 +493,7 @@ export function CalendarWeekView({
                 daySlots
                   .filter((s) => s.id === drag?.slotId)
                   .map((slot) => {
-                    const pos = getSlotPosition(slot);
+                    const pos = getSlotPosition(slot, START_HOUR, WIZARD_ROW_HEIGHT);
                     const col = layout.get(slot.id) ?? { colIndex: 0, totalCols: 1 };
                     const colWidthPct = 100 / col.totalCols;
                     return (
@@ -541,24 +537,22 @@ export function CalendarWeekView({
           if (!ghostStyle || !drag) return null;
 
           const draggedSlot = slots.find((s) => s.id === drag.slotId);
-          const ghostColor = getTrainerColor(draggedSlot?.trainerId ?? null);
+          if (!draggedSlot) return null;
+
+          // Het spoor volgt de slotkaart, met het tijdstip waar het slot terechtkomt.
+          const ghostSlot: WizardSlot = {
+            ...draggedSlot,
+            startTime: formatTime(drag.previewStartMin),
+            endTime: formatTime(drag.previewStartMin + drag.durationMin),
+          };
 
           return (
             <div
-              className="absolute pointer-events-none rounded-r-md border-l-[3px] px-2 py-1 z-30"
-              style={{
-                ...ghostStyle,
-                backgroundColor: ghostColor.bg,
-                borderLeftColor: ghostColor.border,
-              }}
+              data-testid="slot-drag-ghost"
+              className={`absolute pointer-events-none z-30 overflow-hidden rounded-lg border opacity-90 shadow-lg ring-2 ring-tennis-green/40 ${wizardSlotFrameClass(ghostSlot)}`}
+              style={ghostStyle}
             >
-              <div
-                className="text-[11px] font-semibold"
-                style={{ color: ghostColor.text }}
-              >
-                {formatTime(drag.previewStartMin)} —{" "}
-                {formatTime(drag.previewStartMin + drag.durationMin)}
-              </div>
+              <WizardSlotCardContent slot={ghostSlot} />
             </div>
           );
         }}

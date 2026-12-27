@@ -1,4 +1,6 @@
 using CoachOS.Application.Common;
+using CoachOS.Application.Planning;
+using CoachOS.Domain.Entities;
 using CoachOS.Domain.Common;
 using CoachOS.Domain.Enums;
 using CoachOS.Domain.Models;
@@ -25,6 +27,7 @@ internal static class SubmissionRules
         new EnrollmentModeRule(),
         new PriceOptionRule(),
         new AgeLimitRule(),
+        new SlotAgeRule(),
         new MinimumAvailableSlotsRule(),
         new MaxGroupSizeRule(),
     ];
@@ -110,6 +113,41 @@ internal sealed class AgeLimitRule : ISubmissionRule
             submission.Series, submission.Participants.Select(p => (p.Name, p.DateOfBirth)));
 }
 
+/// <summary>Het hele slot is voor een bepaalde leeftijd: iedereen in de inschrijving moet erin passen (#418).</summary>
+internal static class SlotAgeEligibility
+{
+    public static bool FitsEveryone(Submission submission, WeeklyTemplateEntry slot)
+        => submission.Participants.All(p =>
+            SlotAgeChecks.Fits(slot, SlotAgeChecks.ParseDateOfBirth(p.DateOfBirth), submission.Series.StartDate));
+}
+
+/// <summary>
+/// Een tijdvak waarvoor iemand in de inschrijving te jong of te oud is, kan niet als "beschikbaar" of "voorkeur" gekozen
+/// worden. Dat blokkeert de pagina niet: die toont zulke tijdvakken grijs.
+/// </summary>
+internal sealed class SlotAgeRule : ISubmissionRule
+{
+    public Error? Check(Submission submission)
+    {
+        Dictionary<Guid, WeeklyTemplateEntry> slots = submission.Series.WeeklyTemplate.ToDictionary(s => s.Id);
+
+        foreach (var preference in submission.Request.TimeSlotPreferences ?? [])
+        {
+            bool wanted = preference.Preference == (int)SlotPreference.Available
+                          || preference.Preference == (int)SlotPreference.Preferred;
+            if (!wanted || !slots.TryGetValue(preference.WeeklyTemplateEntryId, out WeeklyTemplateEntry? slot)) continue;
+
+            Error? error = SlotAgeChecks.Check(
+                slot,
+                submission.Participants.Select(p => (p.Name, SlotAgeChecks.ParseDateOfBirth(p.DateOfBirth))),
+                submission.Series.StartDate);
+            if (error is not null) return error;
+        }
+
+        return null;
+    }
+}
+
 /// <summary>
 /// Minimum aantal tijdvakken waarop de deelnemer kan. Enkel unieke weekslots van deze reeks met voorkeur
 /// Beschikbaar of Voorkeur tellen mee. De eis is begrensd door het aantal weekslots (zonder weekslots geen eis).
@@ -123,8 +161,11 @@ internal sealed class MinimumAvailableSlotsRule : ISubmissionRule
         if (series.WeeklyTemplate.Count == 0)
             return null;
 
-        var required = Math.Min(series.MinimumAvailableSlots, series.WeeklyTemplate.Count);
-        var seriesSlotIds = series.WeeklyTemplate.Select(w => w.Id).ToHashSet();
+        // Tijdvakken waar iemand door de leeftijd niet in past tellen niet mee: de eis kan nooit hoger zijn dan wat
+        // er voor deze inschrijving te kiezen valt, anders komt iemand niet meer verder.
+        var eligibleCount = series.WeeklyTemplate.Count(s => SlotAgeEligibility.FitsEveryone(submission, s));
+        var required = Math.Min(series.MinimumAvailableSlots, eligibleCount);
+        var seriesSlotIds = series.WeeklyTemplate.Where(s => SlotAgeEligibility.FitsEveryone(submission, s)).Select(w => w.Id).ToHashSet();
         var available = (submission.Request.TimeSlotPreferences ?? [])
             .Where(p => (p.Preference == (int)SlotPreference.Available || p.Preference == (int)SlotPreference.Preferred)
                         && seriesSlotIds.Contains(p.WeeklyTemplateEntryId))

@@ -10,4 +10,6 @@ public record PlanningTimeSlotDto
     public Guid? TrainerId { get; init; }
     public string? TrainerName { get; init; }
     public int MaxCapacity { get; init; }
+    public int? MinAge { get; init; }
+    public int? MaxAge { get; init; }
 }

@@ -10,6 +10,7 @@ import { getTrainers, isAssignableTrainer } from "@/lib/api/trainers";
 import { formatDateShort } from "@/lib/date-utils";
 import { toLocalISODate, type Step1Data, type WizardSlot, type WeekOverride } from "../_types";
 import { EditWeekDialog } from "./edit-week-dialog";
+import { WizardSlotCardContent, wizardSlotFrameClass } from "./wizard-slot-card";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -177,6 +178,8 @@ export function Step3Validation({
         trainerId: s.trainerId ?? undefined,
         courtName: s.courtName ?? undefined,
         maxStudents: s.maxStudents,
+        minAge: s.minAge ?? null,
+        maxAge: s.maxAge ?? null,
       })),
       lessons: buildLessonsList(),
     });
@@ -281,17 +284,9 @@ export function Step3Validation({
                         daySlots.map((slot) => (
                           <div
                             key={slot.id}
-                            className="bg-tennis-green/5 border border-tennis-green/15 rounded p-1.5"
+                            className={`overflow-hidden rounded-lg border ${wizardSlotFrameClass(slot)}`}
                           >
-                            <p className="text-[10px] font-semibold text-gray-800">
-                              {slot.startTime}–{slot.endTime}
-                            </p>
-                            <p className="text-[10px] text-gray-500 truncate">
-                              {slot.courtName}
-                            </p>
-                            <p className="text-[10px] text-gray-400 truncate">
-                              {slot.trainerName}
-                            </p>
+                            <WizardSlotCardContent slot={slot} isNarrow />
                           </div>
                         ))}
                     </div>

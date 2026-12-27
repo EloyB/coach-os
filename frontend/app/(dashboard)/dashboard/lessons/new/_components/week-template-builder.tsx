@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
 import type { TrainerDto } from "@/lib/api/trainers";
 import { formatDateShort } from "@/lib/date-utils";
 import { localId } from "@/lib/local-id";
 import type { WizardSlot } from "../_types";
 import { SlotDialog } from "./slot-dialog";
+import { WizardSlotCardContent, wizardSlotFrameClass } from "./wizard-slot-card";
 
 const DAY_NAMES_SHORT = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 const DAY_NAMES_FULL = [
@@ -30,64 +30,17 @@ function SlotCard({
   variant: "grid" | "list";
   onRemove: () => void;
 }) {
-  if (variant === "list") {
-    return (
-      <div className="flex items-center gap-3 bg-tennis-green/5 border border-tennis-green/15 rounded-lg px-3 py-2 group">
-        <p className="text-xs font-semibold text-gray-800 shrink-0">
-          {slot.startTime}–{slot.endTime}
-        </p>
-        <span className="text-[11px] text-gray-400">·</span>
-        <p className="text-xs text-gray-600 truncate">{slot.trainerName}</p>
-        <span className="text-[11px] text-gray-400">·</span>
-        <p className="text-xs text-gray-500 truncate">{slot.courtName}</p>
-        <div className="flex items-center gap-1.5 ml-auto shrink-0">
-          <span className="bg-gray-100 text-gray-500 rounded px-1.5 py-0.5 text-[10px] leading-none">
-            {slot.maxStudents} max
-          </span>
-          {slot.level !== null && (
-            <span className="bg-tennis-lime/30 text-tennis-green rounded px-1.5 py-0.5 text-[10px] leading-none">
-              {LESSON_LEVELS[slot.level]}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={onRemove}
-            className="opacity-0 group-hover:opacity-100 w-5 h-5 flex items-center justify-center text-gray-400 hover:text-red-500 transition-all"
-          >
-            <X size={12} />
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="bg-tennis-green/5 border border-tennis-green/15 rounded-lg p-2 relative group">
+    <div className={`group relative overflow-hidden rounded-lg border ${wizardSlotFrameClass(slot)}`}>
+      <WizardSlotCardContent slot={slot} isNarrow={variant === "grid"} />
       <button
         type="button"
         onClick={onRemove}
-        className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 w-4 h-4 flex items-center justify-center text-gray-400 hover:text-red-500 transition-all"
+        aria-label="Slot verwijderen"
+        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded text-gray-500 opacity-0 transition-all hover:bg-white/70 hover:text-red-500 group-hover:opacity-100"
       >
-        <X size={11} />
+        <X size={12} />
       </button>
-
-      <p className="text-xs font-semibold text-gray-800 pr-4">
-        {slot.startTime}–{slot.endTime}
-      </p>
-      <p className="text-[11px] text-gray-500 truncate mt-0.5">
-        {slot.trainerName}
-      </p>
-      <p className="text-[11px] text-gray-400 truncate">{slot.courtName}</p>
-      <div className="flex flex-wrap gap-1 mt-1.5">
-        <span className="bg-gray-100 text-gray-500 rounded px-1 py-0.5 text-[10px] leading-none">
-          {slot.maxStudents} max
-        </span>
-        {slot.level !== null && (
-          <span className="bg-tennis-lime/30 text-tennis-green rounded px-1 py-0.5 text-[10px] leading-none">
-            {LESSON_LEVELS[slot.level]}
-          </span>
-        )}
-      </div>
     </div>
   );
 }

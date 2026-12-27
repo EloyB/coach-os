@@ -31,6 +31,20 @@ public class AddWeeklyTemplateEntryRequestValidator : AbstractValidator<AddWeekl
         RuleFor(x => x.MaxStudents)
             .GreaterThan(0).WithMessage("Maximum aantal leerlingen moet groter dan 0 zijn.");
 
+        RuleFor(x => x.MinAge)
+            .InclusiveBetween(0, 120).WithMessage("Minimumleeftijd moet tussen 0 en 120 liggen.")
+            .When(x => x.MinAge.HasValue);
+
+        RuleFor(x => x.MaxAge)
+            .InclusiveBetween(0, 120).WithMessage("Maximumleeftijd moet tussen 0 en 120 liggen.")
+            .When(x => x.MaxAge.HasValue);
+
+        RuleFor(x => x)
+            .Must(x => x.MinAge <= x.MaxAge)
+            .WithMessage("De minimumleeftijd kan niet hoger zijn dan de maximumleeftijd.")
+            .WithName("MinAge")
+            .When(x => x.MinAge.HasValue && x.MaxAge.HasValue);
+
         RuleFor(x => x.Level)
             .InclusiveBetween(1, 5).WithMessage("Niveau moet tussen 1 en 5 liggen.")
             .When(x => x.Level.HasValue);

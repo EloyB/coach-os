@@ -32,6 +32,7 @@ import type {
   FormFieldDto,
 } from "@/lib/api/enrollments";
 import { getPublicTimeSlots } from "@/lib/api/timeSlots";
+import { formatAgeLimits, slotFitsAll } from "@/lib/slot-age";
 import type { TimeSlotDto } from "@/lib/api/timeSlots";
 import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
 import { type LessonSeriePriceDto } from "@/lib/api/lessonSeriePrices";
@@ -181,6 +182,7 @@ function PrefLegend() {
 export default function EnrollPage() {
   const { seriesId } = useParams<{ seriesId: string }>();
   const t = useTranslations("enrollments");
+  const tAge = useTranslations("slotAge");
 
   const [series, setSeries] = useState<PublicLessonSeriesDto | null>(null);
   const [form, setForm] = useState<EnrollmentFormDto | null>(null);
@@ -240,13 +242,14 @@ export default function EnrollPage() {
     );
     const byKey = new Map<
       string,
-      { key: string; dayOfWeek: number; startTime: string; endTime: string; entryIds: string[] }
+      { key: string; dayOfWeek: number; startTime: string; endTime: string; entryIds: string[]; entries: TimeSlotDto[] }
     >();
     for (const slot of sorted) {
       const key = `${slot.dayOfWeek}|${slot.startTime}|${slot.endTime}`;
       const existing = byKey.get(key);
       if (existing) {
         existing.entryIds.push(slot.id);
+        existing.entries.push(slot);
       } else {
         byKey.set(key, {
           key,
@@ -254,6 +257,7 @@ export default function EnrollPage() {
           startTime: slot.startTime,
           endTime: slot.endTime,
           entryIds: [slot.id],
+          entries: [slot],
         });
       }
     }
@@ -335,11 +339,24 @@ export default function EnrollPage() {
 
   // Minimum aantal tijdvakken (uur-groepen) met "Beschikbaar" (1) of "Voorkeur" (2);
   // "Niet beschikbaar" (3) telt niet mee. Begrensd door het aantal tijdvakken.
+  // Een tijdvak kan voor een bepaalde leeftijd zijn (#418). Voor een groep moet het voor elk lid passen. Een tijdvak
+  // met parallelle banen is kiesbaar zodra minstens één baan past; de keuze gaat enkel naar de banen die passen.
+  const participantAges = series
+    ? [dateOfBirth, ...(enrollmentType === "group" ? groupMembers.map((m) => m.dateOfBirth) : [])].map(
+        (dob) => ageOn(dob, series.startDate),
+      )
+    : [];
+  const fittingEntryIds = (group: (typeof slotGroups)[number]) =>
+    group.entries.filter((entry) => slotFitsAll(entry, participantAges)).map((entry) => entry.id);
+  const eligibleGroups = slotGroups.filter((group) => fittingEntryIds(group).length > 0);
+  const isGroupEligible = (group: (typeof slotGroups)[number]) => fittingEntryIds(group).length > 0;
+
+  // De eis kan nooit hoger zijn dan wat er voor deze deelnemer te kiezen valt.
   const requiredSlots =
     slotGroups.length > 0
-      ? Math.min(series?.minimumAvailableSlots ?? 1, slotGroups.length)
+      ? Math.min(series?.minimumAvailableSlots ?? 1, eligibleGroups.length)
       : 0;
-  const availableSlotCount = slotGroups.filter((group) => {
+  const availableSlotCount = eligibleGroups.filter((group) => {
     const pref = preferences[group.key];
     return pref === 1 || pref === 2;
   }).length;
@@ -581,7 +598,7 @@ export default function EnrollPage() {
       const timeSlotPreferences = slotGroups.flatMap((group) => {
         const preference = preferences[group.key];
         if (preference == null) return [];
-        return group.entryIds.map((weeklyTemplateEntryId) => ({
+        return fittingEntryIds(group).map((weeklyTemplateEntryId) => ({
           weeklyTemplateEntryId,
           preference,
         }));
@@ -1319,6 +1336,11 @@ export default function EnrollPage() {
                           {t("min_slots_hint", { count: requiredSlots })}
                         </p>
                       )}
+                      {eligibleGroups.length === 0 && participantAges.some((age) => age !== null) && (
+                        <p role="status" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
+                          {tAge("noSlotForAge")}
+                        </p>
+                      )}
 
                       {/* Mobile legend — de bolletjes zijn ook kleurgecodeerd (zie PrefButton),
                           dus deze legende bevestigt enkel de betekenis van de kleuren. */}
@@ -1370,6 +1392,8 @@ export default function EnrollPage() {
                               {/* Uur-groepen voor deze dag */}
                               {day.groups.map((group, si) => {
                                 const slotLabel = `${DAY_NAMES[day.day]} ${group.startTime} — ${group.endTime}`;
+                                const eligible = isGroupEligible(group);
+                                const ageLimits = formatAgeLimits(group.entries[0]);
                                 return (
                                 <div
                                   key={group.key}
@@ -1377,7 +1401,23 @@ export default function EnrollPage() {
                                     si < day.groups.length - 1 ? "border-b border-gray-100" : ""
                                   }
                                 >
+                                  {!eligible && (
+                                    <div
+                                      data-testid="slot-not-for-age"
+                                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-gray-50 px-4 py-3 text-gray-400"
+                                    >
+                                      <div className="text-sm font-medium">
+                                        {group.startTime} — {group.endTime}
+                                      </div>
+                                      <div className="text-xs">
+                                        {tAge("notForYourAge")}
+                                        {ageLimits ? ` (${ageLimits})` : ""}
+                                      </div>
+                                    </div>
+                                  )}
+
                                   {/* Desktop: table row */}
+                                  {eligible && (
                                   <div className="hidden sm:grid grid-cols-[1fr_100px_100px_100px] hover:bg-gray-50/50">
                                     <div className="px-4 py-3 flex items-center">
                                       <div className="text-sm font-medium text-gray-900">
@@ -1413,7 +1453,10 @@ export default function EnrollPage() {
                                     </div>
                                   </div>
 
+                                  )}
+
                                   {/* Mobile: compact layout — just colored circles */}
+                                  {eligible && (
                                   <div className="sm:hidden px-4 py-3 flex items-center justify-between">
                                     <div>
                                       <div className="text-sm font-medium text-gray-900">
@@ -1444,6 +1487,7 @@ export default function EnrollPage() {
                                       />
                                     </div>
                                   </div>
+                                  )}
                                 </div>
                                 );
                               })}

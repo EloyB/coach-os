@@ -2239,7 +2239,13 @@ namespace CoachOS.Infrastructure.Migrations
                     b.Property<Guid>("LessonSerieId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("MaxAge")
+                        .HasColumnType("integer");
+
                     b.Property<int>("MaxStudents")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MinAge")
                         .HasColumnType("integer");
 
                     b.Property<TimeOnly>("StartTime")
