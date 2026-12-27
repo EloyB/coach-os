@@ -417,7 +417,7 @@ import {
   parseTime,
   type CalendarSlot,
 } from "@/components/calendar/calendar-grid";
-import { slotAgeFrameClass } from "@/components/slots/slot-age-band";
+import { useAgeGroups } from "@/lib/hooks/use-age-groups";
 import { slotFrameClass } from "@/components/slots/slot-assign-mode";
 import { SLOT_ROW_HEIGHT_COMPACT, SlotCardContent } from "@/components/slots/slot-card";
 import { SlotLegend } from "@/components/slots/slot-legend";
@@ -1045,6 +1045,7 @@ function LessonWeekView({
   /** Id van de ingelogde gebruiker; een trainer kan enkel zijn eigen lessen openen om aan te passen. */
   userId: string | null;
 }) {
+  const { frameClass } = useAgeGroups();
   const weeks = computeWeeks(startDate, endDate);
   const initialWeekIndex = (() => {
     if (lessons.length === 0) return 0;
@@ -1215,7 +1216,7 @@ function LessonWeekView({
                         onClick={() => openLesson(l)}
                         className={`block w-full overflow-hidden rounded-xl border text-left transition-shadow ${slotFrameClass(
                           null,
-                          slotAgeFrameClass(slot),
+                          frameClass(slot),
                           canEditLesson(l),
                         )} ${l.isCancelled ? "opacity-60" : ""}`}
                       >
@@ -1258,7 +1259,7 @@ function LessonWeekView({
                   onClick={() => openLesson(lesson)}
                   className={`absolute z-10 overflow-hidden rounded-lg border shadow-sm transition-shadow ${slotFrameClass(
                     null,
-                    slotAgeFrameClass(slot),
+                    frameClass(slot),
                     canEditLesson(lesson),
                   )} ${lesson.isCancelled ? "opacity-60" : ""}`}
                   style={{

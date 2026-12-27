@@ -10,7 +10,8 @@ import { getTrainers, isAssignableTrainer } from "@/lib/api/trainers";
 import { formatDateShort } from "@/lib/date-utils";
 import { toLocalISODate, type Step1Data, type WizardSlot, type WeekOverride } from "../_types";
 import { EditWeekDialog } from "./edit-week-dialog";
-import { WizardSlotCardContent, wizardSlotFrameClass } from "./wizard-slot-card";
+import { WizardSlotCardContent } from "./wizard-slot-card";
+import { useAgeGroups } from "@/lib/hooks/use-age-groups";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -77,6 +78,7 @@ export function Step3Validation({
   onBack,
 }: Step3Props) {
   const t = useTranslations("lessonWizard");
+  const { frameClass } = useAgeGroups();
   const router = useRouter();
   const [editingWeekIndex, setEditingWeekIndex] = useState<number | null>(null);
   const [minimumSlotsError, setMinimumSlotsError] = useState(false);
@@ -284,7 +286,7 @@ export function Step3Validation({
                         daySlots.map((slot) => (
                           <div
                             key={slot.id}
-                            className={`overflow-hidden rounded-lg border ${wizardSlotFrameClass(slot)}`}
+                            className={`overflow-hidden rounded-lg border ${frameClass(slot)}`}
                           >
                             <WizardSlotCardContent slot={slot} isNarrow />
                           </div>

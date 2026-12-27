@@ -8,7 +8,8 @@ import { formatDateShort } from "@/lib/date-utils";
 import { localId } from "@/lib/local-id";
 import type { WizardSlot } from "../_types";
 import { SlotDialog } from "./slot-dialog";
-import { WizardSlotCardContent, wizardSlotFrameClass } from "./wizard-slot-card";
+import { WizardSlotCardContent } from "./wizard-slot-card";
+import { useAgeGroups } from "@/lib/hooks/use-age-groups";
 
 const DAY_NAMES_SHORT = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 const DAY_NAMES_FULL = [
@@ -30,8 +31,9 @@ function SlotCard({
   variant: "grid" | "list";
   onRemove: () => void;
 }) {
+  const { frameClass } = useAgeGroups();
   return (
-    <div className={`group relative overflow-hidden rounded-lg border ${wizardSlotFrameClass(slot)}`}>
+    <div className={`group relative overflow-hidden rounded-lg border ${frameClass(slot)}`}>
       <WizardSlotCardContent slot={slot} isNarrow={variant === "grid"} />
       <button
         type="button"

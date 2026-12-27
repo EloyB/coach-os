@@ -11,18 +11,12 @@ import {
 import { SlotAgeFields } from "@/components/forms/slot-age-fields";
 import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
 import type { TrainerDto } from "@/lib/api/trainers";
-import { formatAgeLimits, SLOT_AGE_PRESETS } from "@/lib/slot-age";
+import { useAgeGroups } from "@/lib/hooks/use-age-groups";
+import { formatAgeLimits } from "@/lib/slot-age";
 import { inputClass } from "@/lib/styles";
 import type { WizardSlot } from "../_types";
 import type { SlotDefaults } from "./calendar-week-view";
-import { WizardSlotCardContent, wizardSlotFrameClass } from "./wizard-slot-card";
-
-const PRESET_LABEL_KEY = {
-  kids: "groupKids",
-  teens: "groupTeens",
-  adults: "groupAdults",
-  open: "groupOpen",
-} as const;
+import { WizardSlotCardContent } from "./wizard-slot-card";
 
 const selectTriggerClass =
   "w-full border border-gray-200 rounded-lg h-8 text-xs focus:ring-2 focus:ring-tennis-green/30 focus:border-tennis-green";
@@ -44,6 +38,7 @@ interface SlotDefaultsPanelProps {
 export function SlotDefaultsPanel({ defaults, onChange, trainers, clubTrainerIds, ageRange }: SlotDefaultsPanelProps) {
   const t = useTranslations("lessonWizard");
   const tAge = useTranslations("slotAge");
+  const { presets, frameClass } = useAgeGroups();
 
   function update(patch: Partial<SlotDefaults>) {
     onChange({ ...defaults, ...patch });
@@ -82,22 +77,22 @@ export function SlotDefaultsPanel({ defaults, onChange, trainers, clubTrainerIds
 
       {/* Leeftijdssjablonen: een klik wisselt de leeftijd van nieuwe sloten */}
       <div className="grid grid-cols-2 gap-1.5">
-        {SLOT_AGE_PRESETS.map((preset) => {
+        {presets.map((preset) => {
           const selected = preset.minAge === defaults.minAge && preset.maxAge === defaults.maxAge;
           return (
             <button
-              key={preset.group}
+              key={preset.key}
               type="button"
-              data-testid={`age-preset-${preset.group}`}
+              data-testid={`age-preset-${preset.key}`}
               aria-pressed={selected}
-              onClick={() => update({ minAge: preset.minAge ?? null, maxAge: preset.maxAge ?? null })}
+              onClick={() => update({ minAge: preset.minAge, maxAge: preset.maxAge })}
               className={`flex min-w-0 flex-col rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
                 selected
                   ? "border-tennis-green bg-tennis-green/5 ring-1 ring-tennis-green"
                   : "border-gray-200 bg-white hover:bg-gray-50"
               }`}
             >
-              <span className="text-xs font-semibold text-gray-800">{tAge(PRESET_LABEL_KEY[preset.group])}</span>
+              <span className="text-xs font-semibold text-gray-800">{preset.label}</span>
               <span className="truncate text-[11px] text-gray-400">
                 {formatAgeLimits(preset) ?? tAge("allAges")}
               </span>
@@ -109,7 +104,7 @@ export function SlotDefaultsPanel({ defaults, onChange, trainers, clubTrainerIds
       {/* Live voorbeeld */}
       <div className="space-y-1.5">
         <p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-400">{t("defaultsPreview")}</p>
-        <div data-testid="slot-defaults-preview" className={`overflow-hidden rounded-lg border ${wizardSlotFrameClass(previewSlot)}`}>
+        <div data-testid="slot-defaults-preview" className={`overflow-hidden rounded-lg border ${frameClass(previewSlot)}`}>
           <WizardSlotCardContent slot={previewSlot} />
         </div>
       </div>

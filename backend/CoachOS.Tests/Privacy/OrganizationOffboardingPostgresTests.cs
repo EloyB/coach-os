@@ -440,6 +440,7 @@ public class OrganizationOffboardingPostgresTests
             Content = "<p>Reglement</p>", CreatedByUserId = admin.Id
         };
         db.OrganizationTermsVersions.Add(terms);
+        db.AgeGroups.Add(new AgeGroup { Id = Guid.NewGuid(), OrganizationId = org.Id, Name = "Jeugd", MinAge = 3, MaxAge = 6, Color = AgeGroupColors.Emerald });
         await db.SaveChangesAsync();
         await db.OrganizationSettings.Where(x => x.OrganizationId == org.Id)
             .ExecuteUpdateAsync(x => x.SetProperty(s => s.ActiveTermsVersionId, terms.Id));

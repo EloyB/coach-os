@@ -28,6 +28,7 @@ import { FieldError } from "@/components/forms/field-error";
 import { inputClass } from "@/lib/styles";
 import { OrganizationSection } from "./organization-section";
 import { TermsSection } from "./terms-section";
+import { AgeGroupsSection } from "./age-groups-section";
 import { AvailabilitySection } from "@/components/trainer-availability/availability-section";
 import { getOrganizationSettings } from "@/lib/api/organizationSettings";
 import { MollieSection } from "./mollie-section";
@@ -182,6 +183,7 @@ export default function SettingsPage() {
 
       {/* Eigen algemene voorwaarden bij het inschrijven */}
       <TermsSection />
+      <AgeGroupsSection />
 
       {/* Eigen beschikbaarheid: enkel voor een beheerder die zelf lesgeeft */}
       {orgSettings?.adminsActAsTrainers && (
