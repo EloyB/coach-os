@@ -21,7 +21,7 @@ const PUBLIC_CAMP: PublicCampDto = {
   registrationDeadline: "2099-06-20T00:00:00Z",
   tennisClubName: "TC De Aces",
   maxParticipants: null,
-  participantCount: 0,
+  participantCount: 0, isFull: false,
   days: [],
   prices: [],
   isCancelled: false,
@@ -31,9 +31,10 @@ const CAMP_DETAIL: CampDetailDto = {
   ...PUBLIC_CAMP,
   tennisClubId: "33333333-3333-3333-3333-333333333333",
   isActive: true,
-  cancellationReason: null,
+  cancellationReason: null, participantCount: 0,
   acceptOnlinePayment: true,
   acceptManualPayment: true,
+  showParticipantCount: true,
 };
 
 function buildEnrollment(overrides: Partial<CampEnrollmentDto>): CampEnrollmentDto {

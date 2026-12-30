@@ -33,7 +33,7 @@ const PUBLIC_CAMP: PublicCampDto = {
   registrationDeadline: "2099-06-20T00:00:00Z",
   tennisClubName: "TC De Aces",
   maxParticipants: null,
-  participantCount: 0,
+  participantCount: 0, isFull: false,
   days: [],
   prices: [],
   isCancelled: false,
