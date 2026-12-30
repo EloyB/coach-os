@@ -245,6 +245,12 @@ export default function ConfirmationPage({
             </div>
           )}
 
+          {availableSlots.length === 0 && (
+            <div role="status" className="mb-5 px-4 py-3 rounded-lg bg-amber-50 border border-amber-100">
+              <p className="text-amber-800 text-sm">{t("noAlternativeSlots")}</p>
+            </div>
+          )}
+
           <div className="space-y-2 mb-5">
             {availableSlots.map((slot) => (
               <label
@@ -271,9 +277,14 @@ export default function ConfirmationPage({
                     <div className="text-[11px] text-ink-3">{slot.courtName}</div>
                   )}
                 </div>
-                <Mono className="text-[10.5px] text-ink-3">
-                  {slot.remainingCapacity} {t("spotsLeft")}
-                </Mono>
+                <div className="text-right">
+                  <Mono className="block text-[10.5px] text-ink-3">
+                    {t("playersInSlot", { count: slot.currentCount })}
+                  </Mono>
+                  <Mono className="block text-[10.5px] text-ink-3">
+                    {slot.remainingCapacity} {t("spotsLeft")}
+                  </Mono>
+                </div>
               </label>
             ))}
           </div>
