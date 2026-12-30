@@ -14,10 +14,13 @@ public class PublicLessonSerieDto
     public string EndDate { get; set; } = string.Empty;
     public DateTime RegistrationDeadline { get; set; }
     public string TennisClubName { get; set; } = string.Empty;
+    /// <summary>Null = geen maximum, of de club verbergt het aantal (zie <see cref="EnrollmentCount"/>).</summary>
     public int? MaxRegistrations { get; set; }
     public int MinAge { get; set; }
     public int MaxAge { get; set; }
-    public int EnrollmentCount { get; set; }
+    /// <summary>Null = de club verbergt het aantal; <see cref="IsFull"/> is dan het enige dat over de bezetting meegaat.</summary>
+    public int? EnrollmentCount { get; set; }
+    public bool IsFull { get; set; }
     /// <summary>Hoogste maximum aantal personen per tijdslot dat een deelnemer voor deze reeks kan kiezen (1 tot 4).</summary>
     public int MaxGroupSize { get; init; }
 

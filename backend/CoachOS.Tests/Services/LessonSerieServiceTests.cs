@@ -1560,6 +1560,29 @@ public class LessonSerieServiceTests
         series.MinimumAvailableSlots.Should().Be(3);
     }
 
+    // Niet meegestuurd (null) = ongewijzigd: een verborgen aantal mag niet stilletjes weer publiek worden.
+    [TestCase(null, false)]
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    public async Task UpdateAsync_ShowEnrollmentCount_ChangesOnlyWhenSent(bool? sent, bool expected)
+    {
+        var series = BuildSeries();
+        series.ShowEnrollmentCount = false;
+        SetupUpdateSeries(series);
+        UpdateLessonSerieRequest request = new()
+        {
+            Name = "Reeks",
+            TennisClubId = ClubId,
+            IsActive = true,
+            ShowEnrollmentCount = sent,
+        };
+
+        var result = await _service.UpdateAsync(series.Id, OrgId, request);
+
+        series.ShowEnrollmentCount.Should().Be(expected);
+        result.Value!.ShowEnrollmentCount.Should().Be(expected);
+    }
+
     [Test]
     public async Task UpdateAsync_ReturnsValidation_WhenMinimumExceedsTemplateCount()
     {

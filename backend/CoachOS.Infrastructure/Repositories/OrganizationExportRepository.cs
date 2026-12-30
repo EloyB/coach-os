@@ -43,7 +43,7 @@ public class OrganizationExportRepository(ApplicationDbContext db) : IOrganizati
 
     private async Task<IReadOnlyList<ExportTable>> GetLessonTablesAsync(Guid org, CancellationToken ct) =>
     [
-        await TableAsync("lesson-series", db.LessonSeries.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,Name,Description,Level,Price,StartDate,EndDate,RegistrationDeadline,IsActive,MaxRegistrations,MinAge,MaxAge,PlanningStatus,PaymentMode,AllowSoloEnrollment,AllowGroupEnrollment,AcceptOnlinePayment,AcceptManualPayment,TennisClubId", ct),
+        await TableAsync("lesson-series", db.LessonSeries.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,Name,Description,Level,Price,StartDate,EndDate,RegistrationDeadline,IsActive,MaxRegistrations,MinAge,MaxAge,PlanningStatus,PaymentMode,AllowSoloEnrollment,AllowGroupEnrollment,ShowEnrollmentCount,AcceptOnlinePayment,AcceptManualPayment,TennisClubId", ct),
         await TableAsync("lesson-prices", db.LessonSeriePrices.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,LessonSerieId,Label,Description,TotalPrice,SortOrder,ReusableKey,IsPublic", ct),
         await TableAsync("weekly-templates", db.WeeklyTemplateEntries.Where(x => x.LessonSerie.OrganizationId == org), "Id,CreatedAt,UpdatedAt,LessonSerieId,DayOfWeek,TrainerId,CourtName,StartTime,EndTime,MaxStudents", ct),
         await TableAsync("lessons", db.Lessons.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,LessonSerieId,TennisClubId,Date,Level,Notes,IsCancelled,CancellationReason,RescheduledToLessonId,WeeklyTemplateEntryId,TrainerId,CourtName,StartTime,EndTime,MaxStudents", ct),
@@ -60,7 +60,7 @@ public class OrganizationExportRepository(ApplicationDbContext db) : IOrganizati
 
     private async Task<IReadOnlyList<ExportTable>> GetCampTablesAsync(Guid org, CancellationToken ct) =>
     [
-        await TableAsync("camps", db.Camps.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,TennisClubId,Level,Name,Description,Price,AcceptOnlinePayment,AcceptManualPayment,StartDate,EndDate,RegistrationDeadline,MaxParticipants,IsActive,CancelledAt,CancellationReason", ct),
+        await TableAsync("camps", db.Camps.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,TennisClubId,Level,Name,Description,Price,AcceptOnlinePayment,AcceptManualPayment,StartDate,EndDate,RegistrationDeadline,MaxParticipants,ShowParticipantCount,IsActive,CancelledAt,CancellationReason", ct),
         await TableAsync("camp-prices", db.CampPrices.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,CampId,Label,Description,Amount,SortOrder", ct),
         await TableAsync("camp-days", db.CampDays.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,CampId,OrganizationId,Date,StartTime,EndTime", ct),
         await TableAsync("camp-trainers", db.CampDayTrainers.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,CampDayId,OrganizationId,TrainerId,StartTime,EndTime", ct),

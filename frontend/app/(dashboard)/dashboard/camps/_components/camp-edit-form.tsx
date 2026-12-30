@@ -67,6 +67,7 @@ export function CampEditForm({ camp, onCancel, onSaved }: CampEditFormProps) {
       prices: detailToPrices(camp),
       acceptOnlinePayment: camp.acceptOnlinePayment,
       acceptManualPayment: camp.acceptManualPayment,
+      showParticipantCount: camp.showParticipantCount,
     },
   });
 
@@ -87,6 +88,7 @@ export function CampEditForm({ camp, onCancel, onSaved }: CampEditFormProps) {
             prices: values.prices,
             acceptOnlinePayment: values.acceptOnlinePayment,
             acceptManualPayment: values.acceptManualPayment,
+            showParticipantCount: values.showParticipantCount,
           },
           days,
         ),

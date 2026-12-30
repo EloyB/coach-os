@@ -158,6 +158,55 @@ public class CampServiceTests
         camp.AcceptManualPayment.Should().BeTrue();
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task CreateAsync_StoresShowParticipantCount(bool show)
+    {
+        Happy();
+        Camp? added = null;
+        _camps.Setup(r => r.AddAsync(It.IsAny<Camp>(), It.IsAny<CancellationToken>()))
+            .Callback<Camp, CancellationToken>((c, _) => added = c);
+
+        await _sut.CreateAsync(_orgId, Request() with { ShowParticipantCount = show }, CancellationToken.None);
+
+        added!.ShowParticipantCount.Should().Be(show);
+    }
+
+    // Niet meegestuurd (null) = ongewijzigd: een verborgen aantal mag niet stilletjes weer publiek worden.
+    [TestCase(null, false)]
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    public async Task UpdateAsync_ShowParticipantCount_ChangesOnlyWhenSent(bool? sent, bool expected)
+    {
+        Happy();
+        var campId = Guid.NewGuid();
+        Camp camp = new() { Id = campId, OrganizationId = _orgId, ShowParticipantCount = false };
+        _camps.Setup(r => r.GetByIdWithDetailsAsync(campId, _orgId, It.IsAny<CancellationToken>())).ReturnsAsync(camp);
+        var basis = Request();
+        UpdateCampRequest request = new(basis.Name, basis.Description, basis.TennisClubId, basis.Level, basis.Price,
+            basis.StartDate, basis.EndDate, basis.RegistrationDeadline, basis.MaxParticipants, true, basis.Days,
+            ShowParticipantCount: sent);
+
+        await _sut.UpdateAsync(campId, _orgId, request, CancellationToken.None);
+
+        camp.ShowParticipantCount.Should().Be(expected);
+    }
+
+    [Test]
+    public async Task GetByIdAsync_HiddenCount_StaysVisibleForTheAdmin()
+    {
+        var campId = Guid.NewGuid();
+        Camp camp = new() { Id = campId, OrganizationId = _orgId, MaxParticipants = 20, ShowParticipantCount = false };
+        _camps.Setup(r => r.GetByIdWithDetailsAsync(campId, _orgId, It.IsAny<CancellationToken>())).ReturnsAsync(camp);
+        _enrollments.Setup(r => r.CountActiveByCampAsync(campId, It.IsAny<CancellationToken>())).ReturnsAsync(7);
+
+        var result = await _sut.GetByIdAsync(campId, _orgId, CancellationToken.None);
+
+        result.Value!.ParticipantCount.Should().Be(7);
+        result.Value.MaxParticipants.Should().Be(20);
+        result.Value.ShowParticipantCount.Should().BeFalse();
+    }
+
     [Test]
     public async Task CreateAsync_OnlinePaymentWithoutMollie_ReturnsValidationError()
     {

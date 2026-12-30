@@ -13,7 +13,7 @@ function campDetail(overrides: Partial<CampDetailDto> = {}): CampDetailDto {
     tennisClubName: "TC De Aces", level: null, price: 120, startDate: "2099-07-01", endDate: "2099-07-05",
     registrationDeadline: "2099-06-20T00:00:00Z", maxParticipants: null, participantCount: 0, isActive: true,
     days: [], prices: [], isCancelled: false, cancellationReason: null,
-    acceptOnlinePayment: true, acceptManualPayment: true,
+    acceptOnlinePayment: true, acceptManualPayment: true, showParticipantCount: true,
     ...overrides,
   };
 }

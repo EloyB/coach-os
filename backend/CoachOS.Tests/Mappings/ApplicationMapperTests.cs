@@ -139,6 +139,22 @@ public class ApplicationMapperTests
         series.MaxRegistrations.Should().BeNull();
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ToLessonSerie_MapsShowEnrollmentCount(bool show)
+    {
+        CreateLessonSerieRequest request = new()
+        {
+            Name = "Test",
+            StartDate = "2026-06-01",
+            EndDate = "2026-08-31",
+            TennisClubId = ClubId,
+            ShowEnrollmentCount = show,
+        };
+
+        _mapper.ToLessonSerie(request, OrgId).ShowEnrollmentCount.Should().Be(show);
+    }
+
     // ── ToTrainerAvailability ────────────────────────────────────────────────
 
     [Test]

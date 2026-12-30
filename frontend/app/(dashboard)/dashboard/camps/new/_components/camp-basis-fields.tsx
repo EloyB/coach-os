@@ -64,6 +64,7 @@ export const campBasisSchema = z
     prices: campPricesSchema,
     acceptOnlinePayment: z.boolean(),
     acceptManualPayment: z.boolean(),
+    showParticipantCount: z.boolean(),
   })
   .refine((d) => d.acceptOnlinePayment || d.acceptManualPayment, {
     message: "Kies minstens één betaalmethode",
@@ -323,6 +324,22 @@ export function CampBasisFields({
           </p>
           <FieldError message={errors.maxParticipants?.message} />
         </div>
+      </div>
+
+      {/* Aantal deelnemers op de publieke pagina */}
+      <div>
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            {...register("showParticipantCount")}
+            aria-describedby="showParticipantCountHint"
+            className="w-4 h-4 accent-tennis-green"
+          />
+          {t("showParticipantCount")}
+        </label>
+        <p id="showParticipantCountHint" className="text-[11px] text-gray-400 mt-1">
+          {t("showParticipantCountHint")}
+        </p>
       </div>
 
       <PaymentMethods control={control} />

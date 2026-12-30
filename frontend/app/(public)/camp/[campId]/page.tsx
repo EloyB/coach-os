@@ -462,7 +462,7 @@ export default function CampEnrollPage() {
 
   const levelKey = camp.level != null ? LEVEL_KEYS[camp.level] : undefined;
   const spotsLeft =
-    camp.maxParticipants != null
+    camp.maxParticipants != null && camp.participantCount != null
       ? Math.max(0, camp.maxParticipants - camp.participantCount)
       : null;
 
@@ -524,9 +524,12 @@ export default function CampEnrollPage() {
                     {t("publicDeadlineLabel")}: {formatDeadline(camp.registrationDeadline)}
                   </span>
                 </div>
+                {(camp.participantCount !== null || camp.isFull) && (
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <Users className="w-4 h-4 text-gray-400 shrink-0" />
-                  {camp.maxParticipants != null && spotsLeft != null ? (
+                  {camp.participantCount === null ? (
+                    <span className="text-red-600 font-medium">{t("spotsLeft", { count: 0 })}</span>
+                  ) : camp.maxParticipants != null && spotsLeft != null ? (
                     <span>
                       {t("enrolledOfMax", {
                         enrolled: camp.participantCount,
@@ -551,6 +554,7 @@ export default function CampEnrollPage() {
                     </span>
                   )}
                 </div>
+                )}
               </>
             )}
           </div>

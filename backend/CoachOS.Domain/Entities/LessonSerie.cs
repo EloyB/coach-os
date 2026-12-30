@@ -48,6 +48,12 @@ public class LessonSerie : BaseEntity
     /// <summary>Leerling mag zich als groep inschrijven op deze reeks.</summary>
     public bool AllowGroupEnrollment { get; set; } = true;
 
+    /// <summary>
+    /// False = de publieke inschrijfpagina krijgt geen aantal, maximum of vrije plekken, enkel of de reeks volzet is.
+    /// Het beheer ziet het aantal altijd.
+    /// </summary>
+    public bool ShowEnrollmentCount { get; set; } = true;
+
     /// <summary>Online betalen via Mollie toegestaan. Enkel true wanneer de org een MollieConnection heeft.</summary>
     public bool AcceptOnlinePayment { get; set; } = true;
 

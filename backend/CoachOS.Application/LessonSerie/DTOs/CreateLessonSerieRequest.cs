@@ -16,6 +16,7 @@ public record CreateLessonSerieRequest
     public Guid TennisClubId { get; init; }
     public bool AllowSoloEnrollment { get; init; } = true;
     public bool AllowGroupEnrollment { get; init; } = true;
+    public bool ShowEnrollmentCount { get; init; } = true;
     public bool AcceptOnlinePayment { get; init; } = true;
     public bool AcceptManualPayment { get; init; }
     public List<WeeklyTemplateEntryRequest> WeeklyTemplate { get; init; } = [];

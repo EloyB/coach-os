@@ -50,6 +50,7 @@ export interface LessonSeriesDto {
   lessonCount: number;
   enrolledCount: number;
   totalCapacity: number;
+  maxRegistrations: number | null;
   minAge: number;
   maxAge: number;
   minimumAvailableSlots: number;
@@ -62,6 +63,8 @@ export interface LessonSeriesDto {
   weeklyTemplate: WeeklyTemplateEntryDto[];
   allowSoloEnrollment: boolean;
   allowGroupEnrollment: boolean;
+  /** False = de publieke inschrijfpagina toont geen aantal, enkel "Volzet". */
+  showEnrollmentCount: boolean;
   acceptOnlinePayment: boolean;
   acceptManualPayment: boolean;
 }
@@ -78,6 +81,8 @@ export interface CreateLessonSeriesRequest {
   tennisClubId: string;
   allowSoloEnrollment: boolean;
   allowGroupEnrollment: boolean;
+  /** False = de publieke inschrijfpagina toont geen aantal, enkel "Volzet". */
+  showEnrollmentCount: boolean;
   acceptOnlinePayment: boolean;
   acceptManualPayment: boolean;
 }
@@ -89,11 +94,15 @@ export interface UpdateLessonSeriesRequest {
   isActive: boolean;
   tennisClubId: string;
   registrationDeadline?: string;
+  /** Altijd meesturen: null haalt het maximum van de reeks weg. */
+  maxRegistrations: number | null;
   minAge: number;
   maxAge: number;
   minimumAvailableSlots: number;
   allowSoloEnrollment: boolean;
   allowGroupEnrollment: boolean;
+  /** False = de publieke inschrijfpagina toont geen aantal, enkel "Volzet". */
+  showEnrollmentCount: boolean;
   acceptOnlinePayment: boolean;
   acceptManualPayment: boolean;
 }
@@ -281,6 +290,8 @@ export interface CreateLessonSeriesWizardRequest {
   lessons: LessonRequest[];
   allowSoloEnrollment: boolean;
   allowGroupEnrollment: boolean;
+  /** False = de publieke inschrijfpagina toont geen aantal, enkel "Volzet". */
+  showEnrollmentCount: boolean;
   acceptOnlinePayment: boolean;
   acceptManualPayment: boolean;
 }

@@ -59,7 +59,7 @@ public class CampService(
             DateTime.SpecifyKind(camp.RegistrationDeadline, DateTimeKind.Utc),
             camp.MaxParticipants, participants, camp.IsActive, days, MapPrices(camp),
             camp.CancelledAt is not null, camp.CancellationReason,
-            camp.AcceptOnlinePayment, camp.AcceptManualPayment));
+            camp.AcceptOnlinePayment, camp.AcceptManualPayment, camp.ShowParticipantCount));
     }
 
     public async Task<Result<Guid>> CreateAsync(Guid organizationId, CreateCampRequest request, CancellationToken ct = default)
@@ -116,6 +116,7 @@ public class CampService(
         camp.IsActive = request.IsActive;
         camp.AcceptOnlinePayment = acceptOnline;
         camp.AcceptManualPayment = acceptManual;
+        camp.ShowParticipantCount = request.ShowParticipantCount ?? camp.ShowParticipantCount;
 
         // Volledige vervanging van dagen + trainers (simpel; geen diff).
         // Restrict FK: oude dagen/trainers expliciet als Deleted markeren — geen auto-cascade.
@@ -688,6 +689,7 @@ public class CampService(
             IsActive = true,
             AcceptOnlinePayment = acceptOnline,
             AcceptManualPayment = acceptManual,
+            ShowParticipantCount = request.ShowParticipantCount,
         };
         foreach (CampDay day in BuildDays(organizationId, request.Days))
             camp.Days.Add(day);

@@ -47,7 +47,9 @@ public class CampEnrollmentService(
             camp.Id, camp.Name, camp.Description, camp.Level.HasValue ? (int)camp.Level.Value : null,
             camp.Price, camp.StartDate.ToString(DateFormat), camp.EndDate.ToString(DateFormat),
             camp.RegistrationDeadline, camp.TennisClub?.Name ?? string.Empty,
-            camp.MaxParticipants, participants, days,
+            camp.ShowParticipantCount ? camp.MaxParticipants : null,
+            camp.ShowParticipantCount ? participants : null,
+            participants >= camp.MaxParticipants, days,
             camp.Prices.OrderBy(p => p.SortOrder)
                 .Select(p => new CampPriceDto(p.Id, p.Label, p.Description, p.Amount)).ToList(),
             PublicTermsDto.From(await termsRepo.GetActiveAsync(camp.OrganizationId, ct)),

@@ -79,6 +79,7 @@ export function CampPricesCard({ camp, canEdit }: CampPricesCardProps) {
             prices,
             acceptOnlinePayment: camp.acceptOnlinePayment,
             acceptManualPayment: camp.acceptManualPayment,
+            showParticipantCount: camp.showParticipantCount,
           },
           detailToDays(camp),
         ),

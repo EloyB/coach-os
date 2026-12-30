@@ -178,6 +178,43 @@ public class EnrollmentServiceTests
         result.Value.WeeklyTemplate[0].MaxStudents.Should().Be(4);
     }
 
+    [TestCase(true, 5, 5, 20, false)]
+    [TestCase(true, 20, 20, 20, true)]
+    [TestCase(false, 5, null, null, false)]
+    [TestCase(false, 20, null, null, true)]
+    public async Task GetPublicLessonSerie_SendsCountOnlyWhenVisible_AndAlwaysWhetherFull(
+        bool visible, int enrolled, int? expectedCount, int? expectedMax, bool expectedFull)
+    {
+        var series = BuildActiveSeries();
+        series.ShowEnrollmentCount = visible;
+        _lessonSeriesRepo
+            .Setup(r => r.GetByIdPublicAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(series);
+        _enrollmentRepo
+            .Setup(r => r.CountActiveBySeriesAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(enrolled);
+
+        var result = await _service.GetPublicLessonSerieAsync(SeriesId);
+
+        result.Value!.EnrollmentCount.Should().Be(expectedCount);
+        result.Value.MaxRegistrations.Should().Be(expectedMax);
+        result.Value.IsFull.Should().Be(expectedFull);
+    }
+
+    [Test]
+    public async Task GetPublicLessonSerie_WithoutMaximum_IsNeverFull()
+    {
+        var series = BuildActiveSeries();
+        series.MaxRegistrations = null;
+        _lessonSeriesRepo
+            .Setup(r => r.GetByIdPublicAsync(SeriesId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(series);
+
+        var result = await _service.GetPublicLessonSerieAsync(SeriesId);
+
+        result.Value!.IsFull.Should().BeFalse();
+    }
+
     [Test]
     public async Task GetPublicLessonSerie_ReturnsNotFound_WhenMissing()
     {
