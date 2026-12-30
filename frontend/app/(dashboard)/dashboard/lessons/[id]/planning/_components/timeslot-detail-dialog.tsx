@@ -39,6 +39,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ZeroPriceWarning } from "./zero-price-warning";
 import { getInitials, getAvatarColor } from "@/lib/planning-avatars";
 import type {
   PlanningTimeSlotDto,
@@ -213,6 +214,8 @@ interface TimeslotDetailDialogProps {
   currentCount: number;
   onLock: (assignmentId: string, isLocked: boolean) => void;
   onOffer: (assignmentId: string) => void;
+  /** Namen van de deelnemers in deze toewijzing met een prijs van €0. */
+  zeroPriceNamesFor: (assignmentId: string | undefined) => string[];
   onUnassign: (assignmentId: string) => void;
   /** Verplaatst een bestaande toewijzing in-place naar een ander tijdslot. */
   onMove?: (assignmentId: string, slotId: string, notifyStudent: boolean) => void;
@@ -259,6 +262,7 @@ export function TimeslotDetailDialog({
   currentCount,
   onLock,
   onOffer,
+  zeroPriceNamesFor,
   onUnassign,
   onMove,
   isMovePending = false,
@@ -785,6 +789,7 @@ export function TimeslotDetailDialog({
             {t("offerConfirmBody", { name: offerTarget?.name ?? "" })}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <ZeroPriceWarning names={zeroPriceNamesFor(offerTarget?.id)} />
         <AlertDialogFooter>
           <AlertDialogCancel>{t("offerConfirmCancel")}</AlertDialogCancel>
           <AlertDialogAction

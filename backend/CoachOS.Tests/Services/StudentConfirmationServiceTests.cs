@@ -1662,6 +1662,138 @@ public class StudentConfirmationServiceTests
             Times.Never);
     }
 
+    // ── Online betalen met een totaal van €0 ────────────────────────────────────────
+
+    [Test]
+    public async Task ConfirmAsync_OnlineWithZeroTotal_IsRefused_AndLeavesTheLinkReusable()
+    {
+        const string rawToken = "zero-price-token";
+        var hash = HashToken(rawToken);
+        var series = PlanningServiceTests.BuildSeries(withSlots: true, SeriesId, OrgId, SlotId);
+        series.AcceptOnlinePayment = true;
+        var enrollment = PlanningServiceTests.BuildEnrollment("Alice", OrgId, SeriesId);
+        var statusBefore = enrollment.Status;
+        ScheduleAssignment assignment = new()
+        {
+            Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,
+            WeeklyTemplateEntryId = SlotId, EnrollmentId = enrollment.Id, Enrollment = enrollment,
+            Status = ScheduleAssignmentStatus.AwaitingConfirmation,
+        };
+        var token = BuildToken(hash, assignment, enrollment);
+        _tokenRepo.Setup(r => r.GetByTokenHashAsync(hash, It.IsAny<CancellationToken>())).ReturnsAsync(token);
+        _tokenRepo.Setup(r => r.TryClaimResponseAsync(
+                token.Id, ConfirmationResponse.Confirmed, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _tokenRepo.Setup(r => r.GetBySeriesAsNoTrackingAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(series);
+        ArrangePaymentServiceForPrice(0m);
+        ConfirmRequest request = new() { PaymentMethod = (int)PaymentMethod.Online };
+
+        var refused = await _sut.ConfirmAsync(rawToken, request, CancellationToken.None);
+
+        refused.IsSuccess.Should().BeFalse();
+        assignment.Status.Should().Be(ScheduleAssignmentStatus.AwaitingConfirmation);
+        enrollment.Status.Should().Be(statusBefore);
+        enrollment.ActiveSince.Should().BeNull();
+        _tokenRepo.Verify(r => r.TryClaimResponseAsync(
+                It.IsAny<Guid>(), It.IsAny<ConfirmationResponse>(),
+                It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        refused.Errors.Should().ContainSingle(e =>
+            e.Code == ErrorCodes.Validation && e.Message.Contains("contact op met de club"));
+
+        // De club koppelt alsnog de juiste prijs: dezelfde link werkt.
+        ArrangePaymentServiceForPrice(MatrixTotal);
+
+        var retried = await _sut.ConfirmAsync(rawToken, request, CancellationToken.None);
+
+        retried.IsSuccess.Should().BeTrue();
+        retried.Value!.CheckoutUrl.Should().NotBeNullOrEmpty();
+    }
+
+    [Test]
+    public async Task PickAlternativeAsync_OnlineWithZeroTotal_IsRefused_AndLeavesTheLinkReusable()
+    {
+        var (raw, slotA, _) = ArrangeAlternativePick(
+            pickerMax: 4, slotACapacity: 10, slotAOccupants: 0, slotAOccupantMax: 4);
+        _tokenRepo.Setup(r => r.TryTransitionResponseAsync(
+                It.IsAny<Guid>(), ConfirmationResponse.Declined, ConfirmationResponse.Confirmed,
+                It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _tokenRepo.Setup(r => r.GetBySeriesAsNoTrackingAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        ArrangePaymentServiceForPrice(0m);
+        PickAlternativeRequest request = new()
+        {
+            WeeklyTemplateEntryId = slotA, PaymentMethod = (int)PaymentMethod.Online,
+        };
+
+        var refused = await _sut.PickAlternativeAsync(raw, request, CancellationToken.None);
+
+        refused.IsSuccess.Should().BeFalse();
+        _tokenRepo.Verify(r => r.TryTransitionResponseAsync(
+                It.IsAny<Guid>(), It.IsAny<ConfirmationResponse>(), It.IsAny<ConfirmationResponse>(),
+                It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _assignmentRepo.Verify(r => r.AddRangeAsync(
+                It.IsAny<IEnumerable<ScheduleAssignment>>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        refused.Errors.Should().ContainSingle(e =>
+            e.Code == ErrorCodes.Validation && e.Message.Contains("contact op met de club"));
+
+        ArrangePaymentServiceForPrice(MatrixTotal);
+
+        var retried = await _sut.PickAlternativeAsync(raw, request, CancellationToken.None);
+
+        retried.IsSuccess.Should().BeTrue();
+        retried.Value!.CheckoutUrl.Should().NotBeNullOrEmpty();
+    }
+
+    [Test]
+    public async Task ConfirmAsync_CashWithZeroTotal_StillConfirms()
+    {
+        const string rawToken = "zero-cash-token";
+        var hash = HashToken(rawToken);
+        var series = PlanningServiceTests.BuildSeries(withSlots: true, SeriesId, OrgId, SlotId);
+        series.AcceptManualPayment = true;
+        var enrollment = PlanningServiceTests.BuildEnrollment("Alice", OrgId, SeriesId);
+        ScheduleAssignment assignment = new()
+        {
+            Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,
+            WeeklyTemplateEntryId = SlotId, EnrollmentId = enrollment.Id, Enrollment = enrollment,
+            Status = ScheduleAssignmentStatus.AwaitingConfirmation,
+        };
+        var token = BuildToken(hash, assignment, enrollment);
+        _tokenRepo.Setup(r => r.GetByTokenHashAsync(hash, It.IsAny<CancellationToken>())).ReturnsAsync(token);
+        _tokenRepo.Setup(r => r.TryClaimResponseAsync(
+                token.Id, ConfirmationResponse.Confirmed, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(series);
+        SetupPrice(0m, groupSize: 1);
+
+        var result = await _sut.ConfirmAsync(
+            rawToken, new ConfirmRequest { PaymentMethod = (int)PaymentMethod.Cash }, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        assignment.Status.Should().Be(ScheduleAssignmentStatus.Confirmed);
+    }
+
+    /// <summary>Prijs én betaalservice samen, zoals in productie: de betaalservice weigert een bedrag van 0.</summary>
+    private void ArrangePaymentServiceForPrice(decimal total)
+    {
+        SetupPrice(total, groupSize: 1);
+        _paymentService.Setup(p => p.CreatePaymentForEnrollmentAsync(
+                It.IsAny<Guid>(), OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(total > 0m
+                ? Result<CreatePaymentResultDto>.Ok(
+                    new CreatePaymentResultDto(Guid.NewGuid(), "https://mollie.test/checkout"))
+                : Result<CreatePaymentResultDto>.Fail(new Error(
+                    ErrorCodes.Validation, "Deze lesreeks heeft geen prijs ingesteld; online betaling is niet mogelijk.")));
+    }
+
     // ── Alternatief slot: leeftijdsgrenzen van het slot (#418) ──────────────────────
 
     /// <summary>Geboortedatum voor iemand die op de startdatum van de testreeks (1 mei 2026) <paramref name="age"/> jaar is.</summary>

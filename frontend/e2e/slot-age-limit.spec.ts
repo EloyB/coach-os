@@ -136,6 +136,7 @@ test.describe("Planning: leeftijdsgrenzen per tijdslot", () => {
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}`, TEST_SERIES[0]);
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/planning`, overview);
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/enrollments`, []);
+    await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/prices`, []);
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/planning/non-responders`, []);
     await mockApi(page, "GET", `/trainers`, []);
   });

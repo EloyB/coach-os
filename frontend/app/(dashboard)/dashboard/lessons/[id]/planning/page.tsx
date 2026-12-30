@@ -62,6 +62,7 @@ import {
   removeGroupMember,
 } from "@/lib/api/enrollments";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
+import { getLessonSeriePrices } from "@/lib/api/lessonSeriePrices";
 import { EnrollmentDetailDialog } from "../_components/enrollment-detail-dialog";
 import { EditEnrollmentDialog } from "../_components/edit-enrollment-dialog";
 import {
@@ -78,6 +79,7 @@ import {
 } from "@/components/calendar/calendar-grid";
 import { getInitials, getAvatarColor } from "@/lib/planning-avatars";
 import { TimeslotDetailDialog } from "./_components/timeslot-detail-dialog";
+import { ZeroPriceWarning } from "./_components/zero-price-warning";
 import { ConfirmedUnitActions } from "./_components/confirmed-unit-actions";
 import {
   isHeadTrainerViewer,
@@ -144,6 +146,13 @@ export default function PlanningPage({
   const { data: fullEnrollments = [] } = useQuery({
     queryKey: ["enrollments", id],
     queryFn: () => getLessonSeriesEnrollments(id),
+    enabled: !isHeadTrainerViewer(),
+  });
+
+  // Voor de waarschuwing bij een prijs van €0; enkel wie kan versturen heeft die nodig.
+  const { data: priceOptions } = useQuery({
+    queryKey: ["lessonSeriePrices", id],
+    queryFn: () => getLessonSeriePrices(id),
     enabled: !isHeadTrainerViewer(),
   });
 
@@ -671,6 +680,30 @@ export default function PlanningPage({
   const shownTotalUnassigned =
     shownUnassignedSolos.length + shownUnassignedGroups.length;
 
+  // Voorgestelde deelnemers met een prijs van €0, met dezelfde regels als PricingService in de backend:
+  // de gekozen optie, of de reeksprijs als er geen opties zijn of niemand van de groep er een koos.
+  function zeroPriceNames(assignments: PlanningAssignmentDto[]): string[] {
+    if (!priceOptions || !series) return [];
+    const zeroPriced = new Map<string, string>();
+    for (const a of assignments) {
+      if (a.status !== "Proposed") continue;
+      const memberIds = a.groupId
+        ? groupMap.get(a.groupId)?.memberEnrollmentIds ?? []
+        : a.enrollmentId ? [a.enrollmentId] : [];
+      const members = memberIds.flatMap((memberId) => fullEnrollmentMap.get(memberId) ?? []);
+      const usesOptions = priceOptions.length > 0 && members.some((m) => m.selectedPriceOptionId);
+      for (const m of members) {
+        const price = usesOptions
+          ? priceOptions.find((o) => o.id === m.selectedPriceOptionId)?.totalPrice
+          : series.price;
+        if (price === 0) zeroPriced.set(m.id, m.studentName);
+      }
+    }
+    return [...zeroPriced.values()];
+  }
+  const zeroPriceNamesFor = (assignmentId: string | undefined) =>
+    zeroPriceNames(planning?.assignments.filter((a) => a.id === assignmentId) ?? []);
+
   const ageConflicts = (planning?.conflicts ?? []).filter((c) => c.type === "age_outside_slot");
 
   // Stats
@@ -1023,6 +1056,7 @@ export default function PlanningPage({
                     {t("confirmDesc")}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
+                <ZeroPriceWarning names={zeroPriceNames(planning.assignments)} />
                 <AlertDialogFooter>
                   <AlertDialogCancel>Annuleren</AlertDialogCancel>
                   <AlertDialogAction
@@ -1848,6 +1882,7 @@ export default function PlanningPage({
           lockMutation.mutate({ assignmentId, isLocked })
         }
         onOffer={(assignmentId) => sendConfirmationMutation.mutate(assignmentId)}
+        zeroPriceNamesFor={zeroPriceNamesFor}
         onUnassign={(assignmentId) => unassignMutation.mutate(assignmentId)}
         onMove={(assignmentId, slotId, notifyStudent) =>
           moveMutation.mutate({ assignmentId, slotId, notifyStudent })
@@ -2034,6 +2069,7 @@ export default function PlanningPage({
               {t("offerConfirmBody", { name: offerTarget?.name ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <ZeroPriceWarning names={zeroPriceNamesFor(offerTarget?.id)} />
           <AlertDialogFooter>
             <AlertDialogCancel>{t("offerConfirmCancel")}</AlertDialogCancel>
             <AlertDialogAction

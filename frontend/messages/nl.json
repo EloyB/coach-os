@@ -778,6 +778,8 @@
     "offerConfirmBody": "{name} krijgt meteen een e-mail om de lesplaats te bevestigen en te betalen.",
     "offerConfirmButton": "Ja, aanbieden",
     "offerConfirmCancel": "Annuleren",
+    "zeroPriceTitle": "Prijs is €0 voor:",
+    "zeroPriceHint": "Met een prijs van €0 lukt online betalen niet. Koppel eerst de juiste prijsoptie, tenzij de lessen echt gratis zijn.",
     "lockedKeepsOnRegenerate": "Blijft behouden bij opnieuw genereren",
     "unassign": "Verwijder toewijzing",
     "deleteSlot": "Verwijder weekslot",
