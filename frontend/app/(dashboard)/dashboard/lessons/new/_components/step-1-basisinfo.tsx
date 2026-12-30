@@ -62,6 +62,7 @@ const schema = z
     registrationDeadline: z.string().min(1, "Inschrijfdeadline is verplicht"),
     allowSoloEnrollment: z.boolean(),
     allowGroupEnrollment: z.boolean(),
+    showEnrollmentCount: z.boolean(),
     acceptOnlinePayment: z.boolean(),
     acceptManualPayment: z.boolean(),
   })
@@ -145,6 +146,7 @@ export function Step1Basisinfo({ defaultValues, onNext }: Step1Props) {
       minimumAvailableSlots: 1,
       allowSoloEnrollment: true,
       allowGroupEnrollment: true,
+      showEnrollmentCount: true,
       acceptOnlinePayment: false,
       acceptManualPayment: true,
     },
@@ -358,6 +360,21 @@ export function Step1Basisinfo({ defaultValues, onNext }: Step1Props) {
           </label>
           <FieldError message={errors.allowGroupEnrollment?.message} />
         </fieldset>
+
+        {/* Aantal inschrijvingen op de publieke pagina */}
+        <div className="mt-6">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              {...register("showEnrollmentCount")}
+              aria-describedby="showEnrollmentCountHint"
+            />
+            <span>{t("showEnrollmentCount")}</span>
+          </label>
+          <p id="showEnrollmentCountHint" className="text-xs text-gray-400 mt-1">
+            {t("showEnrollmentCountHint")}
+          </p>
+        </div>
 
         {/* Betaalmethodes */}
         <fieldset className="mt-6">

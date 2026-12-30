@@ -97,6 +97,9 @@ const editSchema = z
     minimumAvailableSlots: z.number().int().min(1).max(50),
     allowSoloEnrollment: z.boolean(),
     allowGroupEnrollment: z.boolean(),
+    showEnrollmentCount: z.boolean(),
+    /** Geen invoerveld: gaat ongewijzigd mee, anders wist opslaan het maximum. */
+    maxRegistrations: z.number().nullable(),
     acceptOnlinePayment: z.boolean(),
     acceptManualPayment: z.boolean(),
   })
@@ -152,6 +155,8 @@ function EditSeriesForm({
         minimumAvailableSlots: data.minimumAvailableSlots,
         allowSoloEnrollment: data.allowSoloEnrollment,
         allowGroupEnrollment: data.allowGroupEnrollment,
+        showEnrollmentCount: data.showEnrollmentCount,
+        maxRegistrations: data.maxRegistrations,
         acceptOnlinePayment: data.acceptOnlinePayment,
         acceptManualPayment: data.acceptManualPayment,
       }),
@@ -345,6 +350,22 @@ function EditSeriesForm({
           </label>
           <FieldError message={errors.allowGroupEnrollment?.message} />
         </fieldset>
+
+        {/* Aantal inschrijvingen op de publieke pagina */}
+        <div>
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              {...register("showEnrollmentCount")}
+              aria-describedby="showEnrollmentCountHint"
+              className="w-4 h-4 accent-tennis-green"
+            />
+            {t("showEnrollmentCount")}
+          </label>
+          <p id="showEnrollmentCountHint" className="text-xs text-gray-400 mt-1">
+            {t("showEnrollmentCountHint")}
+          </p>
+        </div>
 
         {/* Betaalmethodes */}
         <fieldset>
@@ -2006,6 +2027,8 @@ export default function LessonSeriesDetailPage({
                   minimumAvailableSlots: series.minimumAvailableSlots ?? 1,
                   allowSoloEnrollment: series.allowSoloEnrollment,
                   allowGroupEnrollment: series.allowGroupEnrollment,
+                  showEnrollmentCount: series.showEnrollmentCount,
+                  maxRegistrations: series.maxRegistrations,
                   acceptOnlinePayment: series.acceptOnlinePayment,
                   acceptManualPayment: series.acceptManualPayment,
                 }}

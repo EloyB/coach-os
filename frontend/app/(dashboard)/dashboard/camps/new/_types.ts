@@ -15,6 +15,7 @@ export type CampStep1Data = {
   prices: CampPriceDraft[];
   acceptOnlinePayment: boolean;
   acceptManualPayment: boolean;
+  showParticipantCount: boolean;
 };
 
 /** Prijsoptie in het formulier; `amount` is NaN zolang het veld leeg is. */
@@ -131,6 +132,7 @@ export function buildCampRequest(
     maxParticipants: step1.maxParticipants,
     acceptOnlinePayment: step1.acceptOnlinePayment,
     acceptManualPayment: step1.acceptManualPayment,
+    showParticipantCount: step1.showParticipantCount,
     prices: step1.prices.map((p) => ({
       id: p.id,
       label: p.label.trim(),

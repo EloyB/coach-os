@@ -69,6 +69,8 @@ export interface CampDetailDto {
   cancellationReason: string | null;
   acceptOnlinePayment: boolean;
   acceptManualPayment: boolean;
+  /** False = de publieke inschrijfpagina toont geen aantal, enkel "Volzet". */
+  showParticipantCount: boolean;
 }
 
 export interface PublicCampDto {
@@ -83,7 +85,9 @@ export interface PublicCampDto {
   registrationDeadline: string;
   tennisClubName: string;
   maxParticipants: number | null;
-  participantCount: number;
+  /** Null = de club verbergt het aantal; maxParticipants is dan ook null. */
+  participantCount: number | null;
+  isFull: boolean;
   days: CampDayDto[];
   prices: CampPriceDto[];
   isCancelled: boolean;
@@ -119,6 +123,8 @@ export interface CreateCampRequest {
   acceptOnlinePayment: boolean;
   /** Overschrijving/cash aanbieden. Minstens één van de twee is verplicht. */
   acceptManualPayment: boolean;
+  /** False = de publieke inschrijfpagina toont geen aantal, enkel "Volzet". */
+  showParticipantCount: boolean;
 }
 
 export type UpdateCampRequest = CreateCampRequest & { isActive: boolean };

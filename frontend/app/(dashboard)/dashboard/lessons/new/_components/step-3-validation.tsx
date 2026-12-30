@@ -171,6 +171,7 @@ export function Step3Validation({
       registrationDeadline: step1Data.registrationDeadline,
       allowSoloEnrollment: step1Data.allowSoloEnrollment,
       allowGroupEnrollment: step1Data.allowGroupEnrollment,
+      showEnrollmentCount: step1Data.showEnrollmentCount,
       acceptOnlinePayment: step1Data.acceptOnlinePayment,
       acceptManualPayment: step1Data.acceptManualPayment,
       weeklyTemplate: weeklyTemplate.map((s) => ({

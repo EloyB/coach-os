@@ -15,8 +15,10 @@ export interface PublicLessonSeriesDto {
   endDate: string;
   durationMinutes: number;
   tennisClubName: string;
-  enrollmentCount: number;
+  /** Null = de club verbergt het aantal; maxRegistrations is dan ook null. */
+  enrollmentCount: number | null;
   maxRegistrations: number | null;
+  isFull: boolean;
   minAge: number;
   maxAge: number;
   minimumAvailableSlots: number;

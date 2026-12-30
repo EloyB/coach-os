@@ -40,6 +40,7 @@ export type Step1Data = {
   registrationDeadline: string;
   allowSoloEnrollment: boolean;
   allowGroupEnrollment: boolean;
+  showEnrollmentCount: boolean;
   acceptOnlinePayment: boolean;
   acceptManualPayment: boolean;
 };
