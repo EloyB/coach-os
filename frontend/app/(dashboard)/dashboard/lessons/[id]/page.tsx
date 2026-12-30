@@ -412,10 +412,16 @@ function EditSeriesForm({
 
 import {
   CalendarGrid,
+  getSlotPosition,
+  layoutDaySlots,
   parseTime,
-  getTrainerColor,
   type CalendarSlot,
 } from "@/components/calendar/calendar-grid";
+import { useAgeGroups } from "@/lib/hooks/use-age-groups";
+import { slotFrameClass } from "@/components/slots/slot-assign-mode";
+import { SLOT_ROW_HEIGHT_COMPACT, SlotCardContent } from "@/components/slots/slot-card";
+import { SlotLegend } from "@/components/slots/slot-legend";
+import { hasAgeLimits } from "@/lib/slot-age";
 import { getTrainers, isAssignableTrainer } from "@/lib/api/trainers";
 import type { TrainerDto } from "@/lib/api/trainers";
 
@@ -480,12 +486,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { updateLesson } from "@/lib/api/lessonSeries";
+import { SlotAgeFields, slotAgeErrorKey, type SlotAgeValue } from "@/components/forms/slot-age-fields";
 import { rescheduleLesson } from "@/lib/api/lessons";
-import type { UpdateLessonRequest } from "@/lib/api/lessonSeries";
+import type { UpdateLessonRequest, WeeklyTemplateEntryDto } from "@/lib/api/lessonSeries";
 
 function EditLessonDialog({
   lesson,
   seriesId,
+  weekSlot,
+  seriesAgeRange,
   trainers,
   isAdmin,
   onClose,
@@ -493,6 +502,9 @@ function EditLessonDialog({
 }: {
   lesson: LessonDto;
   seriesId: string;
+  /** Het weekslot waar de les uit komt: daar staat de leeftijd. */
+  weekSlot: WeeklyTemplateEntryDto | undefined;
+  seriesAgeRange: { minAge: number; maxAge: number } | undefined;
   trainers: TrainerDto[];
   /** Admin mag alles; een trainer past enkel zijn eigen les aan (geen trainerwissel, geen weekslot, geen verwijderen). */
   isAdmin: boolean;
@@ -500,6 +512,7 @@ function EditLessonDialog({
   onSaved: () => void;
 }) {
   const queryClient = useQueryClient();
+  const tAge = useTranslations("slotAge");
   const [date, setDate] = useState(lesson.date);
   const [trainerId, setTrainerId] = useState(lesson.trainerId ?? "");
   const [courtName, setCourtName] = useState(lesson.courtName ?? "");
@@ -507,6 +520,10 @@ function EditLessonDialog({
   const [endTime, setEndTime] = useState(lesson.endTime);
   const [maxStudents, setMaxStudents] = useState(lesson.maxStudents);
   const [notes, setNotes] = useState(lesson.notes ?? "");
+  // De leeftijd hoort bij het weekslot, niet bij één les. Enkel admins passen die aan, en enkel voor een les uit een weekslot.
+  const [age, setAge] = useState<SlotAgeValue>({ minAge: weekSlot?.minAge ?? null, maxAge: weekSlot?.maxAge ?? null });
+  const ageChanged = age.minAge !== (weekSlot?.minAge ?? null) || age.maxAge !== (weekSlot?.maxAge ?? null);
+  const ageError = slotAgeErrorKey(age, seriesAgeRange);
   // Komt de les uit een weekslot, dan vraagt "Opslaan" eerst of de wijziging voor het
   // hele weekslot geldt of enkel deze les. Datum blijft altijd per les.
   const belongsToWeekSlot = Boolean(lesson.weeklyTemplateEntryId);
@@ -537,6 +554,8 @@ function EditLessonDialog({
         maxStudents,
         notes,
         applyTo,
+        // Een andere leeftijd geldt voor het hele weekslot (zie handleSave).
+        ...(ageChanged ? { slotAge: age } : {}),
       };
 
       await updateLesson(seriesId, lesson.id, request);
@@ -553,6 +572,11 @@ function EditLessonDialog({
     // Een trainer wijzigt enkel deze les (het hele weekslot aanpassen is voorbehouden aan admins).
     if (!isAdmin) {
       void doSave("lesson");
+      return;
+    }
+    // Een andere leeftijd geldt voor het hele weekslot: dan gelden alle wijzigingen in dit venster voor het slot.
+    if (ageChanged) {
+      void doSave("slot");
       return;
     }
     // Komt de les uit een weekslot, vraag eerst de reikwijdte; anders meteen opslaan.
@@ -715,6 +739,18 @@ function EditLessonDialog({
             />
           </div>
 
+          {isAdmin && belongsToWeekSlot && weekSlot && (
+            <div>
+              <p className="mb-1 text-xs font-medium text-gray-600">{tAge("weekSlotTitle")}</p>
+              <SlotAgeFields value={age} onChange={setAge} series={seriesAgeRange} idPrefix="lesson-slot-age" />
+              {ageChanged && !ageError && (
+                <p role="status" className="mt-1 text-xs text-amber-700">
+                  {tAge("weekSlotNote")}
+                </p>
+              )}
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">
               Notities
@@ -868,7 +904,7 @@ function EditLessonDialog({
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || ageError !== null}
               className="flex-1 px-4 py-2 bg-tennis-green text-white text-sm font-semibold rounded-lg hover:bg-tennis-green/90 disabled:opacity-60"
             >
               {saving ? "Opslaan..." : "Opslaan"}
@@ -1020,6 +1056,8 @@ function EditLessonDialog({
 
 function LessonWeekView({
   lessons,
+  weeklyTemplate,
+  seriesAgeRange,
   startDate,
   endDate,
   trainers,
@@ -1028,6 +1066,10 @@ function LessonWeekView({
   userId,
 }: {
   lessons: LessonDto[];
+  /** De leeftijdsgrens van de reeks: een weekslot kan niet ruimer zijn. */
+  seriesAgeRange: { minAge: number; maxAge: number } | undefined;
+  /** De weekslots van de reeks: daaruit komen de leeftijdsgrenzen van een les. */
+  weeklyTemplate: WeeklyTemplateEntryDto[];
   startDate: string;
   endDate: string;
   trainers: TrainerDto[];
@@ -1036,6 +1078,7 @@ function LessonWeekView({
   /** Id van de ingelogde gebruiker; een trainer kan enkel zijn eigen lessen openen om aan te passen. */
   userId: string | null;
 }) {
+  const { frameClass } = useAgeGroups();
   const weeks = computeWeeks(startDate, endDate);
   const initialWeekIndex = (() => {
     if (lessons.length === 0) return 0;
@@ -1064,6 +1107,18 @@ function LessonWeekView({
     trainers.map((t) => [t.id, `${t.firstName} ${t.lastName}`]),
   );
 
+  // Een les erft de leeftijdsgrenzen van het weekslot waaruit ze komt; losse lessen hebben er geen.
+  const slotLimitsByEntry = new Map(weeklyTemplate.map((e) => [e.id, { minAge: e.minAge, maxAge: e.maxAge }]));
+  const lessonSlot = (l: LessonDto) => ({
+    startTime: l.startTime,
+    endTime: l.endTime,
+    courtName: l.courtName || null,
+    trainerName: l.trainerId ? (trainerMap.get(l.trainerId) ?? null) : null,
+    maxCapacity: l.maxStudents,
+    ...(l.weeklyTemplateEntryId ? slotLimitsByEntry.get(l.weeklyTemplateEntryId) : undefined),
+  });
+  const lessonById = new Map(lessons.map((l) => [l.id, l]));
+
   // Convert lessons for the current week into CalendarSlots
   const weekSlots: CalendarSlot[] = lessons
     .filter(
@@ -1080,12 +1135,6 @@ function LessonWeekView({
       maxStudents: l.maxStudents,
       isCancelled: l.isCancelled,
     }));
-
-  // Collect unique trainers used in lessons for the legend
-  const usedTrainerIds = new Set(
-    lessons.filter((l) => l.trainerId).map((l) => l.trainerId!),
-  );
-  const legendTrainers = trainers.filter((t) => usedTrainerIds.has(t.id));
 
   const dayDates = currentWeek.days.map(formatDateShort);
 
@@ -1192,47 +1241,19 @@ function LessonWeekView({
                 </p>
                 <div className="space-y-2">
                   {d.dayLessons.map((l) => {
-                    const color = getTrainerColor(l.trainerId ?? null);
+                    const slot = lessonSlot(l);
                     return (
                       <button
                         key={l.id}
                         type="button"
                         onClick={() => openLesson(l)}
-                        className={`flex w-full items-stretch gap-3 rounded-xl border border-gray-100 bg-white p-3 text-left transition-colors ${
-                          canEditLesson(l) ? "hover:border-gray-200" : "cursor-default"
-                        }`}
+                        className={`block w-full overflow-hidden rounded-xl border text-left transition-shadow ${slotFrameClass(
+                          null,
+                          frameClass(slot),
+                          canEditLesson(l),
+                        )} ${l.isCancelled ? "opacity-60" : ""}`}
                       >
-                        <span
-                          className="w-1 shrink-0 rounded-full"
-                          style={{ backgroundColor: color.border }}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`text-sm font-semibold ${
-                                l.isCancelled
-                                  ? "text-gray-400 line-through"
-                                  : "text-gray-900"
-                              }`}
-                            >
-                              {l.startTime} – {l.endTime}
-                            </span>
-                            <span className="shrink-0 text-[11px] text-gray-400">
-                              {l.maxStudents} max
-                            </span>
-                          </div>
-                          <p className="mt-0.5 truncate text-xs text-gray-500">
-                            {l.courtName}
-                            {l.trainerId
-                              ? ` · ${trainerMap.get(l.trainerId) ?? "—"}`
-                              : ""}
-                          </p>
-                          {l.isCancelled && (
-                            <p className="mt-0.5 text-[11px] text-red-500">
-                              Geannuleerd
-                            </p>
-                          )}
-                        </div>
+                        <SlotCardContent slot={slot} isCancelled={l.isCancelled} />
                       </button>
                     );
                   })}
@@ -1246,14 +1267,45 @@ function LessonWeekView({
       {/* Desktop: kalender-grid — klik een slot om te bewerken */}
       <div className="hidden sm:block">
         <CalendarGrid
-          slots={weekSlots}
+          slots={[]}
           readOnly
           dayDates={dayDates}
           startHour={calStartHour}
           endHour={calEndHour}
-          onSlotClick={(slot) => {
-            const lesson = lessons.find((l) => l.id === slot.id);
-            if (lesson) openLesson(lesson);
+          rowHeight={SLOT_ROW_HEIGHT_COMPACT}
+          renderDayOverlay={(dayIndex) => {
+            const daySlots = weekSlots.filter((s) => s.dayOfWeek === dayIndex);
+            const layout = layoutDaySlots(daySlots);
+
+            return daySlots.map((calendarSlot) => {
+              const lesson = lessonById.get(calendarSlot.id);
+              if (!lesson) return null;
+              const slot = lessonSlot(lesson);
+              const pos = getSlotPosition(calendarSlot, calStartHour, SLOT_ROW_HEIGHT_COMPACT);
+              const col = layout.get(calendarSlot.id) ?? { colIndex: 0, totalCols: 1 };
+
+              return (
+                <div
+                  key={lesson.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openLesson(lesson)}
+                  className={`absolute z-10 overflow-hidden rounded-lg border shadow-sm transition-shadow ${slotFrameClass(
+                    null,
+                    frameClass(slot),
+                    canEditLesson(lesson),
+                  )} ${lesson.isCancelled ? "opacity-60" : ""}`}
+                  style={{
+                    top: pos.top,
+                    height: pos.height,
+                    left: `calc(${(col.colIndex * 100) / col.totalCols}% + 1px)`,
+                    width: `calc(${100 / col.totalCols}% - 2px)`,
+                  }}
+                >
+                  <SlotCardContent slot={slot} isCancelled={lesson.isCancelled} isNarrow={col.totalCols > 1} />
+                </div>
+              );
+            });
           }}
         />
       </div>
@@ -1264,6 +1316,8 @@ function LessonWeekView({
         <EditLessonDialog
           lesson={editingLesson}
           seriesId={seriesId}
+          weekSlot={weeklyTemplate.find((w) => w.id === editingLesson.weeklyTemplateEntryId)}
+          seriesAgeRange={seriesAgeRange}
           trainers={trainers}
           isAdmin={isAdmin}
           onClose={() => setEditingLesson(null)}
@@ -1276,34 +1330,10 @@ function LessonWeekView({
         />
       )}
 
-      {/* Trainer legend */}
-      {legendTrainers.length > 0 && (
-        <div className="flex items-center gap-4 mt-3 px-1 flex-wrap">
-          {usedTrainerIds.has(undefined as unknown as string) ||
-          lessons.some((l) => !l.trainerId) ? (
-            <div className="flex items-center gap-1.5 text-xs text-gray-500">
-              <div
-                className="w-3 h-3 rounded-full"
-                style={{ backgroundColor: getTrainerColor(null).border }}
-              />
-              Geen trainer
-            </div>
-          ) : null}
-          {legendTrainers.map((t) => {
-            const color = getTrainerColor(t.id);
-            return (
-              <div
-                key={t.id}
-                className="flex items-center gap-1.5 text-xs text-gray-500"
-              >
-                <div
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: color.border }}
-                />
-                {t.firstName} {t.lastName}
-              </div>
-            );
-          })}
+      {/* Legende: de kleur van een tegel is de leeftijdsgroep van het weekslot */}
+      {weeklyTemplate.some(hasAgeLimits) && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-xs text-gray-500">
+          <SlotLegend slots={weeklyTemplate} showStatus={false} />
         </div>
       )}
     </div>
@@ -1988,6 +2018,8 @@ export default function LessonSeriesDetailPage({
           {/* ── Section 2: Lesmomenten (paginated week view) ── */}
           <LessonWeekView
             lessons={series.lessons}
+            weeklyTemplate={series.weeklyTemplate}
+            seriesAgeRange={{ minAge: series.minAge, maxAge: series.maxAge }}
             startDate={series.startDate}
             endDate={series.endDate}
             trainers={trainers}

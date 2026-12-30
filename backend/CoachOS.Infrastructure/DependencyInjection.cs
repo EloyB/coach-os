@@ -178,6 +178,7 @@ public static class DependencyInjection
         services.AddScoped<ILessonInvitationRepository, LessonInvitationRepository>();
         services.AddScoped<IOrganizationSettingsRepository, OrganizationSettingsRepository>();
         services.AddScoped<IOrganizationTermsRepository, OrganizationTermsRepository>();
+        services.AddScoped<IAgeGroupRepository, AgeGroupRepository>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddScoped<IMollieConnectionRepository, MollieConnectionRepository>();
         services.AddScoped<IOAuthStateRepository, OAuthStateRepository>();

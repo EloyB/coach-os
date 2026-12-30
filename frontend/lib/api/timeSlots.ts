@@ -7,6 +7,9 @@ export interface TimeSlotDto {
   endTime: string; // "HH:mm"
   courtName: string;
   maxStudents: number;
+  /** Optionele leeftijdsgrenzen van het slot (op de startdatum van de reeks). */
+  minAge?: number | null;
+  maxAge?: number | null;
 }
 
 export async function getPublicTimeSlots(

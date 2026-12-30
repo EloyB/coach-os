@@ -22,6 +22,47 @@ namespace CoachOS.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CoachOS.Domain.Entities.AgeGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("MaxAge")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MinAge")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "SortOrder");
+
+                    b.ToTable("AgeGroups");
+                });
+
             modelBuilder.Entity("CoachOS.Domain.Entities.AssignmentConfirmationToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2239,7 +2280,13 @@ namespace CoachOS.Infrastructure.Migrations
                     b.Property<Guid>("LessonSerieId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("MaxAge")
+                        .HasColumnType("integer");
+
                     b.Property<int>("MaxStudents")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MinAge")
                         .HasColumnType("integer");
 
                     b.Property<TimeOnly>("StartTime")
@@ -2505,6 +2552,17 @@ namespace CoachOS.Infrastructure.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("CoachOS.Domain.Entities.AgeGroup", b =>
+                {
+                    b.HasOne("CoachOS.Domain.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
                 });
 
             modelBuilder.Entity("CoachOS.Domain.Entities.AssignmentConfirmationToken", b =>

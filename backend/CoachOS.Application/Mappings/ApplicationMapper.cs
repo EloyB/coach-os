@@ -127,6 +127,8 @@ public partial class ApplicationMapper
             TrainerId = request.TrainerId,
             CourtName = request.CourtName,
             MaxStudents = request.MaxStudents,
+            MinAge = request.MinAge,
+            MaxAge = request.MaxAge,
         };
     }
 
@@ -141,6 +143,8 @@ public partial class ApplicationMapper
             TrainerId = entry.TrainerId,
             CourtName = entry.CourtName,
             MaxStudents = entry.MaxStudents,
+            MinAge = entry.MinAge,
+            MaxAge = entry.MaxAge,
         };
     }
 
@@ -154,6 +158,8 @@ public partial class ApplicationMapper
             EndTime = entry.EndTime.ToString("HH:mm"),
             CourtName = entry.CourtName,
             MaxStudents = entry.MaxStudents,
+            MinAge = entry.MinAge,
+            MaxAge = entry.MaxAge,
         };
     }
 

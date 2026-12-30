@@ -69,6 +69,7 @@ public class AssignmentServiceTests
         // Betaling hangt aan de inschrijving, niet aan het slot: een bevestigde toewijzing
         // mag de admin daarom nog naar een ander tijdslot verplaatsen.
         var newSlotId = Guid.NewGuid();
+        ArrangeSeriesWithSlots(SlotId, newSlotId);
         var assignment = new ScheduleAssignment
         {
             Id = Guid.NewGuid(),
@@ -88,10 +89,24 @@ public class AssignmentServiceTests
         assignment.WeeklyTemplateEntryId.Should().Be(newSlotId);
     }
 
+    private void ArrangeSeriesWithSlots(params Guid[] slotIds)
+    {
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LessonSerie
+            {
+                Id = SeriesId, OrganizationId = OrgId, Name = "Testreeks",
+                WeeklyTemplate = slotIds.Select(id => new WeeklyTemplateEntry
+                    { Id = id, LessonSerieId = SeriesId, DayOfWeek = 1, MaxStudents = 4 }).ToList(),
+            });
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ScheduleAssignment>());
+    }
+
     [Test]
     public async Task UpdateAssignmentAsync_ValidProposed_UpdatesSlot()
     {
         var newSlotId = Guid.NewGuid();
+        ArrangeSeriesWithSlots(SlotId, newSlotId);
         var assignment = new ScheduleAssignment
         {
             Id = Guid.NewGuid(),
@@ -166,6 +181,7 @@ public class AssignmentServiceTests
     public async Task UpdateAssignmentAsync_ConfirmedMoveWithoutNotify_DoesNotSendEmail()
     {
         var newSlotId = Guid.NewGuid();
+        ArrangeSeriesWithSlots(SlotId, newSlotId);
         var assignment = new ScheduleAssignment
         {
             Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,

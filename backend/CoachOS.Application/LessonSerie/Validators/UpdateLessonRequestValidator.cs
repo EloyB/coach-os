@@ -11,7 +11,7 @@ public class UpdateLessonRequestValidator : AbstractValidator<UpdateLessonReques
         RuleFor(x => x).Must(r =>
             r.TrainerId.HasValue || r.Date is not null || r.StartTime is not null ||
             r.EndTime is not null || r.CourtName is not null || r.MaxStudents.HasValue ||
-            r.Notes is not null || r.IsCancelled.HasValue
+            r.Notes is not null || r.IsCancelled.HasValue || r.SlotAge is not null
         ).WithMessage("Minstens één veld is vereist.");
 
         RuleFor(x => x.Date)
@@ -47,6 +47,19 @@ public class UpdateLessonRequestValidator : AbstractValidator<UpdateLessonReques
             .GreaterThan(0).WithMessage("Max. leerlingen moet groter dan 0 zijn.")
             .LessThanOrEqualTo(100).WithMessage("Max. leerlingen mag niet meer dan 100 zijn.")
             .When(x => x.MaxStudents is not null);
+
+        RuleFor(x => x.SlotAge!.MinAge)
+            .InclusiveBetween(0, 120).WithMessage("Minimumleeftijd moet tussen 0 en 120 liggen.")
+            .When(x => x.SlotAge?.MinAge is not null);
+
+        RuleFor(x => x.SlotAge!.MaxAge)
+            .InclusiveBetween(0, 120).WithMessage("Maximumleeftijd moet tussen 0 en 120 liggen.")
+            .When(x => x.SlotAge?.MaxAge is not null);
+
+        RuleFor(x => x.SlotAge)
+            .Must(a => a!.MinAge <= a.MaxAge)
+            .WithMessage("De minimumleeftijd kan niet hoger zijn dan de maximumleeftijd.")
+            .When(x => x.SlotAge?.MinAge is not null && x.SlotAge.MaxAge is not null);
 
         RuleFor(x => x.Notes)
             .MaximumLength(1000).WithMessage("Notities mogen maximaal 1000 tekens zijn.")

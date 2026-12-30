@@ -11,6 +11,8 @@ export interface PlanningTimeSlotDto {
   trainerId: string | null;
   trainerName: string | null;
   maxCapacity: number;
+  minAge?: number | null;
+  maxAge?: number | null;
 }
 
 export interface PlanningEnrollmentDto {
@@ -21,6 +23,8 @@ export interface PlanningEnrollmentDto {
   /** Maximum aantal personen waarmee deze deelnemer (of groep) in één tijdslot wil zitten. */
   maxGroupSize: number;
   groupId: string | null;
+  /** Leeftijd op de startdatum van de reeks; null zonder geboortedatum. */
+  age?: number | null;
   /** Map of timeSlotId → "Preferred" | "Available" | "Unavailable" */
   preferences: Record<string, string>;
 }
@@ -49,6 +53,15 @@ export interface PlanningOverviewDto {
   enrollments: PlanningEnrollmentDto[];
   groups: PlanningGroupDto[];
   assignments: PlanningAssignmentDto[];
+  conflicts?: PlanningConflictDto[];
+}
+
+export interface PlanningConflictDto {
+  enrollmentId?: string | null;
+  timeSlotId?: string | null;
+  /** "no_viable_slot" | "oversubscribed_slot" | "age_outside_slot" | … */
+  type: string;
+  message: string;
 }
 
 // ─── Request types ───────────────────────────────────────────────────────────

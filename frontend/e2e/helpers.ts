@@ -1,3 +1,4 @@
+import type { AgeGroupsDto } from "@/lib/api/ageGroups";
 import type { OrganizationTermsDto } from "@/lib/api/organizationTerms";
 import { Page, Route } from "@playwright/test";
 import type { AuthResponse } from "@/lib/api/auth";
@@ -105,6 +106,7 @@ export const TEST_SERIES: LessonSeriesDto[] = [
     acceptOnlinePayment: false,
     acceptManualPayment: true,
     createdAt: "2026-03-15T10:00:00Z",
+    weeklyTemplate: [],
     lessons: [
       {
         id: "77777777-7777-7777-7777-777777777777",
@@ -276,6 +278,9 @@ export async function mockAllDashboardApis(page: Page): Promise<void> {
   });
   const noTerms: OrganizationTermsDto = { organizationName: "TC De Aces", activeVersionId: null, versions: [] };
   await mockApi(page, "GET", "/organization/terms", noTerms);
+  // Geen eigen leeftijdsgroepen: de standaardgroepen gelden.
+  const noAgeGroups: AgeGroupsDto = { groups: [] };
+  await mockApi(page, "GET", "/organization/age-groups", noAgeGroups);
   await mockApi(page, "GET", "/lessonseries", TEST_SERIES);
   await mockApi(page, "GET", "/trainers", TEST_TRAINERS);
   await mockApi(page, "GET", "/tennisclubs", TEST_CLUBS);
