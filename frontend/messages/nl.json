@@ -394,6 +394,7 @@
   },
   "slotAge": {
     "title": "Leeftijd",
+    "presetsLabel": "Leeftijdsgroep",
     "min": "Vanaf (jaar)",
     "max": "Tot en met (jaar)",
     "hint": "Leeg laten = open voor iedereen. De leeftijd geldt op de startdatum van de reeks.",

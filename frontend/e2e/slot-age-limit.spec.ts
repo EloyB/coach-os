@@ -172,4 +172,34 @@ test.describe("Planning: leeftijdsgrenzen per tijdslot", () => {
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({ minAge: 9, maxAge: 12 });
   });
+
+  test("een leeftijdsgroep kiezen vult de velden in en een eigen aanpassing deselecteert ze", async ({ page }) => {
+    const bodies: Record<string, unknown>[] = [];
+    await page.route(`${API_URL}/lessonseries/${SERIES_ID}/weekly-template`, (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      bodies.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify("new-slot-id") });
+    });
+    await page.goto(`/dashboard/lessons/${SERIES_ID}/planning`);
+    await page.getByRole("button", { name: "Weekslot toevoegen" }).first().click();
+
+    const dialog = page.getByRole("dialog", { name: "Weekslot toevoegen" });
+    const blue = dialog.getByTestId("week-slot-age-preset-blue");
+    await expect(blue).toContainText("5–7 jaar");
+    await blue.click();
+    await expect(blue).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog.getByLabel("Vanaf (jaar)")).toHaveValue("5");
+    await expect(dialog.getByLabel("Tot en met (jaar)")).toHaveValue("7");
+
+    await dialog.getByLabel("Tot en met (jaar)").fill("8");
+    await expect(blue).toHaveAttribute("aria-pressed", "false");
+
+    await dialog.getByTestId("week-slot-age-preset-open").click();
+    await expect(dialog.getByLabel("Vanaf (jaar)")).toHaveValue("");
+
+    await blue.click();
+    await dialog.getByRole("button", { name: "Toevoegen" }).click();
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0]).toMatchObject({ minAge: 5, maxAge: 7 });
+  });
 });

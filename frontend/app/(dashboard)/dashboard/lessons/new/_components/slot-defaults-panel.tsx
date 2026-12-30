@@ -171,6 +171,7 @@ export function SlotDefaultsPanel({ defaults, onChange, trainers, clubTrainerIds
           onChange={({ minAge, maxAge }) => update({ minAge, maxAge })}
           series={ageRange}
           idPrefix="default-slot-age"
+          showPresets={false}
         />
 
         <details className="group">
