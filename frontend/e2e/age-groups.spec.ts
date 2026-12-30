@@ -36,17 +36,23 @@ test.describe("Instellingen: leeftijdsgroepen", () => {
 
     const section = page.getByTestId("age-groups-section");
     await expect(section.getByTestId("age-groups-defaults")).toContainText("Je gebruikt nu de standaardgroepen");
-    await expect(section).toContainText("Jeugd · 3–6 jaar");
-    await expect(section).toContainText("Tieners · 13–17 jaar");
-    await expect(section).toContainText("Volwassenen · 16+ jaar");
+    await expect(section).toContainText("Wit · 3–5 jaar");
+    await expect(section).toContainText("Blauw · 5–7 jaar");
+    await expect(section).toContainText("Rood · 7–9 jaar");
+    await expect(section).toContainText("Oranje · 9–10 jaar");
+    await expect(section).toContainText("Groen · 10–12 jaar");
+    await expect(section).toContainText("Geel · 12+ jaar");
 
     await section.getByRole("button", { name: "Eigen groepen instellen" }).click();
 
-    await expect(section.getByTestId("age-group-row")).toHaveCount(3);
+    await expect(section.getByTestId("age-group-row")).toHaveCount(6);
     expect(state.puts[0]).toEqual([
-      { name: "Jeugd", minAge: 3, maxAge: 6, color: "emerald" },
-      { name: "Tieners", minAge: 13, maxAge: 17, color: "pink" },
-      { name: "Volwassenen", minAge: 16, maxAge: null, color: "indigo" },
+      { name: "Wit", minAge: 3, maxAge: 5, color: "white" },
+      { name: "Blauw", minAge: 5, maxAge: 7, color: "blue" },
+      { name: "Rood", minAge: 7, maxAge: 9, color: "red" },
+      { name: "Oranje", minAge: 9, maxAge: 10, color: "orange" },
+      { name: "Groen", minAge: 10, maxAge: 12, color: "green" },
+      { name: "Geel", minAge: 12, maxAge: null, color: "yellow" },
     ]);
   });
 
@@ -183,16 +189,26 @@ test.describe("Leeftijdsgroepen in de tegels en de legenda", () => {
   test("zonder eigen groepen blijven de standaardkleuren gelden", async ({ page }) => {
     await loginViaStorage(page);
     await mockAllDashboardApis(page);
-    await mockApi(page, "GET", `/lessonseries/${SERIES_ID}`, series);
+    const ids = series.weeklyTemplate.map((e) => e.id);
+    await mockApi(page, "GET", `/lessonseries/${SERIES_ID}`, {
+      ...series,
+      weeklyTemplate: [
+        { ...series.weeklyTemplate[0], minAge: 5, maxAge: 7 },
+        { ...series.weeklyTemplate[1], minAge: 12, maxAge: null },
+        { ...series.weeklyTemplate[2], minAge: 7, maxAge: 9 },
+        series.weeklyTemplate[3],
+      ],
+      lessons: series.lessons.map((l, i) => ({ ...l, weeklyTemplateEntryId: ids[i] })),
+    });
     await page.setViewportSize({ width: 1500, height: 1000 });
     await page.goto(`/dashboard/lessons/${SERIES_ID}`);
 
     const bands = page.locator('[data-testid="slot-age-band"]:visible');
     await expect(bands).toHaveCount(4);
-    await expect(bands.nth(0)).toHaveClass(/bg-emerald-100/); // tot 12 = jeugd
-    await expect(bands.nth(1)).toHaveClass(/bg-indigo-100/); // vanaf 16 = volwassenen
-    await expect(bands.nth(2)).toHaveClass(/bg-emerald-100/);
-    await expect(bands.nth(3)).toHaveClass(/bg-gray-100/);
+    await expect(bands.nth(0)).toHaveClass(/bg-blue-100/); // 5–7 = blauw
+    await expect(bands.nth(1)).toHaveClass(/bg-yellow-100/); // 12+ = geel
+    await expect(bands.nth(2)).toHaveClass(/bg-red-100/); // 7–9 = rood
+    await expect(bands.nth(3)).toHaveClass(/bg-gray-100/); // geen grenzen
   });
 
   test("de wizard biedt de eigen groepen aan als sjabloon, met Iedereen als laatste", async ({ page }) => {
@@ -205,7 +221,7 @@ test.describe("Leeftijdsgroepen in de tegels en de legenda", () => {
     await expect(page.getByTestId("age-preset-Kleuters")).toContainText("4–6 jaar");
     await expect(page.getByTestId("age-preset-Volwassenen")).toContainText("18+ jaar");
     await expect(page.getByTestId("age-preset-open")).toBeVisible();
-    await expect(page.getByTestId("age-preset-kids")).toHaveCount(0);
+    await expect(page.getByTestId("age-preset-white")).toHaveCount(0);
 
     await page.getByTestId("age-preset-Kleuters").click();
     await expect(page.locator("#default-slot-age-min")).toHaveValue("4");

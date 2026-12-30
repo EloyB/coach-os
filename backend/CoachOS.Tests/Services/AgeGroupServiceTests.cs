@@ -58,9 +58,9 @@ public class AgeGroupServiceTests
     public async Task Replace_StoresGroups_SortedByMinimumAge_WithOpenEndsInPlace()
     {
         var result = await _sut.ReplaceAsync(_org, Request(
-            new AgeGroupDto("Volwassenen", 18, null, "indigo"),
+            new AgeGroupDto("Volwassenen", 18, null, "blue"),
             new AgeGroupDto("Tieners", 13, 17, "pink"),
-            new AgeGroupDto("Kleuters", 4, 6, "emerald"),
+            new AgeGroupDto("Kleuters", 4, 6, "green"),
             new AgeGroupDto("Tot 12", null, 12, "teal")));
 
         result.IsSuccess.Should().BeTrue();
@@ -71,7 +71,7 @@ public class AgeGroupServiceTests
     [Test]
     public async Task Replace_ReplacesTheWholeList_AndTrimsNames()
     {
-        await _sut.ReplaceAsync(_org, Request(new AgeGroupDto("Oud", 3, 6, "emerald"), new AgeGroupDto("Ook oud", 7, 12, "teal")));
+        await _sut.ReplaceAsync(_org, Request(new AgeGroupDto("Oud", 3, 6, "green"), new AgeGroupDto("Ook oud", 7, 12, "teal")));
         await _sut.ReplaceAsync(_org, Request(new AgeGroupDto("  Nieuw  ", 5, 9, "violet")));
 
         var groups = (await _sut.GetAsync(_org)).Value!.Groups;
@@ -82,7 +82,7 @@ public class AgeGroupServiceTests
     [Test]
     public async Task Replace_WithEmptyList_ClearsTheGroups()
     {
-        await _sut.ReplaceAsync(_org, Request(new AgeGroupDto("Jeugd", 3, 6, "emerald")));
+        await _sut.ReplaceAsync(_org, Request(new AgeGroupDto("Jeugd", 3, 6, "green")));
         await _sut.ReplaceAsync(_org, Request());
 
         (await _sut.GetAsync(_org)).Value!.Groups.Should().BeEmpty();
@@ -91,8 +91,8 @@ public class AgeGroupServiceTests
     [Test]
     public async Task Groups_AreScopedPerOrganization()
     {
-        await _sut.ReplaceAsync(_org, Request(new AgeGroupDto("Jeugd", 3, 6, "emerald")));
-        await _sut.ReplaceAsync(_otherOrg, Request(new AgeGroupDto("Senioren", 60, null, "cyan")));
+        await _sut.ReplaceAsync(_org, Request(new AgeGroupDto("Jeugd", 3, 6, "green")));
+        await _sut.ReplaceAsync(_otherOrg, Request(new AgeGroupDto("Senioren", 60, null, "teal")));
 
         (await _sut.GetAsync(_org)).Value!.Groups.Should().ContainSingle().Which.Name.Should().Be("Jeugd");
         (await _sut.GetAsync(_otherOrg)).Value!.Groups.Should().ContainSingle().Which.Name.Should().Be("Senioren");

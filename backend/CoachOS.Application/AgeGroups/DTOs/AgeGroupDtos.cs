@@ -1,6 +1,6 @@
 namespace CoachOS.Application.AgeGroups.DTOs;
 
-/// <param name="Color">Een waarde uit <c>AgeGroupColors.All</c>, bv. "emerald".</param>
+/// <param name="Color">Een waarde uit <c>AgeGroupColors.All</c>, bv. "green".</param>
 public record AgeGroupDto(string Name, int? MinAge, int? MaxAge, string Color);
 
 /// <summary>De groepen van de organisatie. Leeg = de organisatie gebruikt de standaardgroepen van CoachOS.</summary>

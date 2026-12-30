@@ -20,7 +20,7 @@ public class AgeGroup : BaseEntity
     public int? MaxAge { get; set; }
 
     /// <summary>Een waarde uit <see cref="AgeGroupColors.All"/>.</summary>
-    public string Color { get; set; } = AgeGroupColors.Emerald;
+    public string Color { get; set; } = AgeGroupColors.Green;
 
     /// <summary>Volgorde in de lijst: oplopend op minimumleeftijd, gezet bij het opslaan.</summary>
     public int SortOrder { get; set; }
@@ -28,18 +28,23 @@ public class AgeGroup : BaseEntity
     public Organization Organization { get; set; } = null!;
 }
 
-/// <summary>De kleuren die een leeftijdsgroep kan hebben. Bewust geen oranje of blauw: die horen bij de status van een slot.</summary>
+/// <summary>
+/// De kleuren die een leeftijdsgroep kan hebben: de kleuren van de tennisladder voor jeugd (wit, blauw, rood,
+/// oranje, groen, geel) en een paar extra.
+/// </summary>
 public static class AgeGroupColors
 {
-    public const string Emerald = "emerald";
-    public const string Teal = "teal";
-    public const string Lime = "lime";
+    public const string White = "white";
+    public const string Blue = "blue";
+    public const string Red = "red";
+    public const string Orange = "orange";
+    public const string Green = "green";
+    public const string Yellow = "yellow";
     public const string Pink = "pink";
-    public const string Fuchsia = "fuchsia";
     public const string Violet = "violet";
-    public const string Indigo = "indigo";
-    public const string Cyan = "cyan";
+    public const string Teal = "teal";
+    public const string Fuchsia = "fuchsia";
 
     public static readonly IReadOnlyList<string> All =
-        [Emerald, Teal, Lime, Pink, Fuchsia, Violet, Indigo, Cyan];
+        [White, Blue, Red, Orange, Green, Yellow, Pink, Violet, Teal, Fuchsia];
 }

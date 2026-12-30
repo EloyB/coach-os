@@ -14,7 +14,7 @@ import {
 import { AGE_COLOR_FRAME, AGE_COLOR_TONE, type SlotColor } from "@/lib/slot-age-colors";
 
 export interface AgeGroupOption {
-  /** Stabiele sleutel: "kids", "teens", "adults" bij de standaardgroepen, anders de naam. */
+  /** Stabiele sleutel: "white", "blue", … bij de standaardgroepen, anders de naam. */
   key: string;
   label: string;
   minAge: number | null;
@@ -71,7 +71,7 @@ export function useAgeGroups() {
         ? { key: match.name, label: match.name, color: match.color }
         : { key: "other", label: tAge("groupOther"), color: "grey" };
     }
-    const kind = DEFAULT_AGE_GROUPS.find((g) => g.color === color);
+    const kind = matchingAgeGroup(slot, DEFAULT_AGE_GROUPS);
     return kind
       ? { key: kind.key, label: tAge(kind.nameKey), color }
       : { key: "other", label: tAge("groupOther"), color: "grey" };

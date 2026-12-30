@@ -164,7 +164,7 @@ test.describe("Live UI: leeftijdsgrenzen per weekslot", () => {
     await expect(bands(page).filter({ hasText: "3–6 jaar" })).toHaveCount(1);
     await expect(bands(page).filter({ hasText: "16+ jaar" })).toHaveCount(1);
     await expect(bands(page).filter({ hasText: "Iedereen" })).toHaveCount(1);
-    for (const label of ["Jeugd", "Volwassenen", "Iedereen"]) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+    for (const label of ["Andere leeftijd", "Iedereen"]) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
     // Het kind staat op een slot met de band 3–6 of Iedereen, nooit op het volwassenenslot.
     await expect(tileOf(page, "Adult")).not.toContainText("Kleuter D.");
   });
@@ -174,11 +174,11 @@ test.describe("Live UI: leeftijdsgrenzen per weekslot", () => {
     // Week 1 heeft enkel de zondag (de reeks start op een zondag): het volwassenenslot en het open slot.
     await expect(bands(page).filter({ hasText: "16+ jaar" }).first()).toBeVisible();
     await expect(bands(page).filter({ hasText: "Iedereen" }).first()).toBeVisible();
-    await expect(page.getByText("Volwassenen", { exact: true })).toBeVisible();
+    await expect(page.getByText("Andere leeftijd", { exact: true })).toBeVisible();
     // Week 2 heeft ook de zaterdag met het jeugdslot.
     await page.locator("button:has(svg.lucide-chevron-right)").first().click();
     await expect(bands(page).filter({ hasText: "3–6 jaar" }).first()).toBeVisible();
-    await expect(page.getByText("Jeugd", { exact: true })).toBeVisible();
+    await expect(page.getByText("Andere leeftijd", { exact: true })).toBeVisible();
     // Geen planningstatus en geen spelers op een lesmoment.
     await expect(page.locator('[data-testid="slot-person"]:visible')).toHaveCount(0);
   });
@@ -370,17 +370,17 @@ test.describe("Live UI: leeftijdsgrenzen per weekslot", () => {
     await pick(inDays(20));
     await page.getByRole("button", { name: "Volgende" }).click();
 
-    // Stap 2: sjabloon Jeugd, een slot op dinsdag; sjabloon Volwassenen, een slot op woensdag.
+    // Stap 2: sjabloon Wit, een slot op dinsdag; sjabloon Geel, een slot op woensdag.
     await expect(page.getByText("Nieuwe sloten")).toBeVisible();
-    await page.getByTestId("age-preset-kids").click();
+    await page.getByTestId("age-preset-white").click();
     const grid = page.locator('[style*="60px repeat(7, 1fr)"]').last();
     await grid.locator("> div").nth(2).click({ position: { x: 50, y: 330 } });
-    await page.getByTestId("age-preset-adults").click();
+    await page.getByTestId("age-preset-yellow").click();
     await grid.locator("> div").nth(3).click({ position: { x: 50, y: 330 } });
     const slotTiles = page.locator("div[data-slot-id]");
     await expect(slotTiles).toHaveCount(2);
-    await expect(slotTiles.nth(0)).toContainText("3–6 jaar");
-    await expect(slotTiles.nth(1)).toContainText("16+ jaar");
+    await expect(slotTiles.nth(0)).toContainText("3–5 jaar");
+    await expect(slotTiles.nth(1)).toContainText("12+ jaar");
 
     // Het eerste slot aanpassen in de popover: 5 tot en met 8 jaar.
     await slotTiles.nth(0).click();
@@ -392,7 +392,7 @@ test.describe("Live UI: leeftijdsgrenzen per weekslot", () => {
     // Stap 3 toont dezelfde kaarten, en aanmaken slaat de leeftijden op.
     await page.getByRole("button", { name: "Volgende" }).click();
     await expect(bands(page).filter({ hasText: "5–8 jaar" }).first()).toBeVisible();
-    await expect(bands(page).filter({ hasText: "16+ jaar" }).first()).toBeVisible();
+    await expect(bands(page).filter({ hasText: "12+ jaar" }).first()).toBeVisible();
     await page.getByRole("button", { name: "Lesreeks aanmaken" }).click();
     await page.waitForURL(/\/dashboard\/lessons$/, { timeout: 30_000 });
 

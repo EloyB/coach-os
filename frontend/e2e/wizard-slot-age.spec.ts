@@ -36,25 +36,25 @@ test.describe("Wizard: leeftijd bij de standaardwaarden", () => {
     const preview = page.getByTestId("slot-defaults-preview");
     await expect(preview.getByTestId("slot-age-band")).toContainText("Iedereen");
 
-    await page.getByTestId("age-preset-adults").click();
-    await expect(page.getByTestId("age-preset-adults")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("#default-slot-age-min")).toHaveValue("16");
+    await page.getByTestId("age-preset-yellow").click();
+    await expect(page.getByTestId("age-preset-yellow")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#default-slot-age-min")).toHaveValue("12");
     await expect(page.locator("#default-slot-age-max")).toHaveValue("");
-    await expect(preview.getByTestId("slot-age-band")).toContainText("16+ jaar");
+    await expect(preview.getByTestId("slot-age-band")).toContainText("12+ jaar");
 
     await addSlotOnDay(page, 1);
-    await expect(page.getByTestId("slot-age-band").filter({ hasText: "16+ jaar" })).toHaveCount(2); // voorbeeld + slot
+    await expect(page.getByTestId("slot-age-band").filter({ hasText: "12+ jaar" })).toHaveCount(2); // voorbeeld + slot
 
     // Een ander sjabloon wisselt de leeftijd weer.
-    await page.getByTestId("age-preset-kids").click();
-    await expect(page.locator("#default-slot-age-max")).toHaveValue("6");
-    await expect(preview.getByTestId("slot-age-band")).toContainText("3–6 jaar");
+    await page.getByTestId("age-preset-white").click();
+    await expect(page.locator("#default-slot-age-max")).toHaveValue("5");
+    await expect(preview.getByTestId("slot-age-band")).toContainText("3–5 jaar");
   });
 
   test("eigen leeftijdsgrenzen deselecteren het sjabloon, en baan en max staan in het voorbeeld", async ({ page }) => {
-    await page.getByTestId("age-preset-kids").click();
+    await page.getByTestId("age-preset-white").click();
     await page.locator("#default-slot-age-max").fill("8");
-    for (const preset of ["kids", "teens", "adults", "open"]) {
+    for (const preset of ["white", "blue", "red", "orange", "green", "yellow", "open"]) {
       await expect(page.getByTestId(`age-preset-${preset}`)).toHaveAttribute("aria-pressed", "false");
     }
 

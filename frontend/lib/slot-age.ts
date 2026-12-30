@@ -44,25 +44,18 @@ export interface AgeGroup {
   color: AgeGroupColor;
 }
 
-/** De groepen voor een organisatie die er zelf geen instelde. Namen staan onder "slotAge" in nl.json. */
-export const DEFAULT_AGE_GROUPS = [
-  { key: "kids", nameKey: "groupKids", minAge: 3, maxAge: 6, color: "emerald" },
-  { key: "teens", nameKey: "groupTeens", minAge: 13, maxAge: 17, color: "pink" },
-  { key: "adults", nameKey: "groupAdults", minAge: 16, maxAge: null, color: "indigo" },
-] as const;
-
 /**
- * Kleur voor een organisatie zonder eigen groepen, afgeleid uit de grenzen zelf: tot en met 12 jaar jeugd,
- * tot en met 17 tieners, vanaf 16 jaar volwassenen. Zonder grenzen of met een gemengde range (bv. 8-20)
- * is het slot grijs; de exacte cijfers staan altijd in het label.
+ * De groepen voor een organisatie die er zelf geen instelde: de kleuren van de tennisladder voor jeugd.
+ * Namen staan onder "slotAge" in nl.json.
  */
-function defaultSlotColor(slot: SlotAgeLimits): SlotColor {
-  const { minAge, maxAge } = slot;
-  if (maxAge != null && maxAge <= 12) return "emerald";
-  if (maxAge != null && maxAge <= 17) return "pink";
-  if (minAge != null && minAge >= 16) return "indigo";
-  return "grey";
-}
+export const DEFAULT_AGE_GROUPS = [
+  { key: "white", nameKey: "groupWhite", minAge: 3, maxAge: 5, color: "white" },
+  { key: "blue", nameKey: "groupBlue", minAge: 5, maxAge: 7, color: "blue" },
+  { key: "red", nameKey: "groupRed", minAge: 7, maxAge: 9, color: "red" },
+  { key: "orange", nameKey: "groupOrange", minAge: 9, maxAge: 10, color: "orange" },
+  { key: "green", nameKey: "groupGreen", minAge: 10, maxAge: 12, color: "green" },
+  { key: "yellow", nameKey: "groupYellow", minAge: 12, maxAge: null, color: "yellow" },
+] as const;
 
 /**
  * De groep met precies dezelfde grenzen als het slot, of undefined. Een groep is enkel een sjabloon:
@@ -76,10 +69,11 @@ export function matchingAgeGroup<T extends { minAge: number | null; maxAge: numb
 }
 
 /**
- * Kleur van een slot. Heeft de organisatie eigen groepen, dan die van de groep met dezelfde grenzen
- * (grijs als er geen is); anders de afgeleide kleur van de standaardgroepen.
+ * Kleur van een slot: die van de groep met dezelfde grenzen, grijs als er geen is. Heeft de organisatie
+ * geen eigen groepen, dan gelden de standaardgroepen.
  */
 export function slotColor(slot: SlotAgeLimits, customGroups: readonly AgeGroup[]): SlotColor {
-  if (customGroups.length === 0) return defaultSlotColor(slot);
-  return matchingAgeGroup(slot, customGroups)?.color ?? "grey";
+  const groups: readonly { minAge: number | null; maxAge: number | null; color: SlotColor }[] =
+    customGroups.length > 0 ? customGroups : DEFAULT_AGE_GROUPS;
+  return matchingAgeGroup(slot, groups)?.color ?? "grey";
 }

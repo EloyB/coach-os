@@ -11,7 +11,7 @@ test("het sleepspoor is een slotkaart met de leeftijd en het nieuwe tijdstip", a
   await page.goto("/dashboard/lessons/new");
   await fillStep1AndAdvance(page);
 
-  await page.getByTestId("age-preset-kids").click();
+  await page.getByTestId("age-preset-white").click();
   await addSlotOnDay(page, 1);
 
   const slot = page.locator("div[data-slot-id]").first();
@@ -26,7 +26,7 @@ test("het sleepspoor is een slotkaart met de leeftijd en het nieuwe tijdstip", a
 
   const ghost = page.getByTestId("slot-drag-ghost");
   await expect(ghost).toBeVisible();
-  await expect(ghost.getByTestId("slot-age-band")).toContainText("3–6 jaar");
+  await expect(ghost.getByTestId("slot-age-band")).toContainText("3–5 jaar");
   await expect(ghost).toContainText("max 4");
 
   await page.mouse.up();

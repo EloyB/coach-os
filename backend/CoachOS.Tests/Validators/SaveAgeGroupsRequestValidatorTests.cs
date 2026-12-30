@@ -10,7 +10,7 @@ public class SaveAgeGroupsRequestValidatorTests
 {
     private readonly SaveAgeGroupsRequestValidator _sut = new();
 
-    private static AgeGroupDto Group(string name = "Jeugd", int? min = 3, int? max = 6, string color = "emerald") =>
+    private static AgeGroupDto Group(string name = "Jeugd", int? min = 3, int? max = 6, string color = "green") =>
         new(name, min, max, color);
 
     private static string? FirstError(params AgeGroupDto[] groups) =>
@@ -22,7 +22,7 @@ public class SaveAgeGroupsRequestValidatorTests
 
     [Test]
     public void ValidGroups_Pass() =>
-        _sut.Validate(new SaveAgeGroupsRequest([Group(), Group("Tieners", 13, 17, "pink"), Group("Volwassenen", 18, null, "indigo"), Group("Tot 12", null, 12, "teal")]))
+        _sut.Validate(new SaveAgeGroupsRequest([Group(), Group("Tieners", 13, 17, "pink"), Group("Volwassenen", 18, null, "blue"), Group("Tot 12", null, 12, "teal")]))
             .IsValid.Should().BeTrue();
 
     [Test]
@@ -45,7 +45,7 @@ public class SaveAgeGroupsRequestValidatorTests
     public void AgesStayBetween0And99(int? min, int? max) => FirstError(Group(min: min, max: max)).Should().Be("Kies een leeftijd tussen 0 en 99.");
 
     [Test]
-    public void ColorMustBeFromTheList() => FirstError(Group(color: "orange")).Should().Be("Kies een kleur uit de lijst.");
+    public void ColorMustBeFromTheList() => FirstError(Group(color: "brown")).Should().Be("Kies een kleur uit de lijst.");
 
     [Test]
     public void NamesMustBeUnique_IgnoringCaseAndSpaces() =>
