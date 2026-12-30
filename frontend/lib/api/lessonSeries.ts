@@ -193,6 +193,8 @@ export interface UpdateLessonRequest {
   cancellationReason?: string;
   /** "slot" past tijd/trainer/baan/capaciteit toe op het hele weekslot; "lesson" (of leeg) enkel deze les. */
   applyTo?: "lesson" | "slot";
+  /** Nieuwe leeftijdsgrenzen van het weekslot (#418). Enkel samen met applyTo "slot": een leeftijd hoort bij het slot. */
+  slotAge?: { minAge: number | null; maxAge: number | null };
 }
 
 export async function updateLesson(seriesId: string, lessonId: string, request: UpdateLessonRequest): Promise<LessonDto> {

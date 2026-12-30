@@ -395,6 +395,8 @@
   "slotAge": {
     "title": "Leeftijd",
     "presetsLabel": "Leeftijdsgroep",
+    "weekSlotTitle": "Leeftijd van het weekslot",
+    "weekSlotNote": "De leeftijd geldt voor het hele weekslot. Als je die aanpast, gelden alle wijzigingen in dit venster voor het hele weekslot.",
     "min": "Vanaf (jaar)",
     "max": "Tot en met (jaar)",
     "hint": "Leeg laten = open voor iedereen. De leeftijd geldt op de startdatum van de reeks.",

@@ -486,12 +486,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { updateLesson } from "@/lib/api/lessonSeries";
+import { SlotAgeFields, slotAgeErrorKey, type SlotAgeValue } from "@/components/forms/slot-age-fields";
 import { rescheduleLesson } from "@/lib/api/lessons";
 import type { UpdateLessonRequest, WeeklyTemplateEntryDto } from "@/lib/api/lessonSeries";
 
 function EditLessonDialog({
   lesson,
   seriesId,
+  weekSlot,
+  seriesAgeRange,
   trainers,
   isAdmin,
   onClose,
@@ -499,6 +502,9 @@ function EditLessonDialog({
 }: {
   lesson: LessonDto;
   seriesId: string;
+  /** Het weekslot waar de les uit komt: daar staat de leeftijd. */
+  weekSlot: WeeklyTemplateEntryDto | undefined;
+  seriesAgeRange: { minAge: number; maxAge: number } | undefined;
   trainers: TrainerDto[];
   /** Admin mag alles; een trainer past enkel zijn eigen les aan (geen trainerwissel, geen weekslot, geen verwijderen). */
   isAdmin: boolean;
@@ -506,6 +512,7 @@ function EditLessonDialog({
   onSaved: () => void;
 }) {
   const queryClient = useQueryClient();
+  const tAge = useTranslations("slotAge");
   const [date, setDate] = useState(lesson.date);
   const [trainerId, setTrainerId] = useState(lesson.trainerId ?? "");
   const [courtName, setCourtName] = useState(lesson.courtName ?? "");
@@ -513,6 +520,10 @@ function EditLessonDialog({
   const [endTime, setEndTime] = useState(lesson.endTime);
   const [maxStudents, setMaxStudents] = useState(lesson.maxStudents);
   const [notes, setNotes] = useState(lesson.notes ?? "");
+  // De leeftijd hoort bij het weekslot, niet bij één les. Enkel admins passen die aan, en enkel voor een les uit een weekslot.
+  const [age, setAge] = useState<SlotAgeValue>({ minAge: weekSlot?.minAge ?? null, maxAge: weekSlot?.maxAge ?? null });
+  const ageChanged = age.minAge !== (weekSlot?.minAge ?? null) || age.maxAge !== (weekSlot?.maxAge ?? null);
+  const ageError = slotAgeErrorKey(age, seriesAgeRange);
   // Komt de les uit een weekslot, dan vraagt "Opslaan" eerst of de wijziging voor het
   // hele weekslot geldt of enkel deze les. Datum blijft altijd per les.
   const belongsToWeekSlot = Boolean(lesson.weeklyTemplateEntryId);
@@ -543,6 +554,8 @@ function EditLessonDialog({
         maxStudents,
         notes,
         applyTo,
+        // Een andere leeftijd geldt voor het hele weekslot (zie handleSave).
+        ...(ageChanged ? { slotAge: age } : {}),
       };
 
       await updateLesson(seriesId, lesson.id, request);
@@ -559,6 +572,11 @@ function EditLessonDialog({
     // Een trainer wijzigt enkel deze les (het hele weekslot aanpassen is voorbehouden aan admins).
     if (!isAdmin) {
       void doSave("lesson");
+      return;
+    }
+    // Een andere leeftijd geldt voor het hele weekslot: dan gelden alle wijzigingen in dit venster voor het slot.
+    if (ageChanged) {
+      void doSave("slot");
       return;
     }
     // Komt de les uit een weekslot, vraag eerst de reikwijdte; anders meteen opslaan.
@@ -721,6 +739,18 @@ function EditLessonDialog({
             />
           </div>
 
+          {isAdmin && belongsToWeekSlot && weekSlot && (
+            <div>
+              <p className="mb-1 text-xs font-medium text-gray-600">{tAge("weekSlotTitle")}</p>
+              <SlotAgeFields value={age} onChange={setAge} series={seriesAgeRange} idPrefix="lesson-slot-age" />
+              {ageChanged && !ageError && (
+                <p role="status" className="mt-1 text-xs text-amber-700">
+                  {tAge("weekSlotNote")}
+                </p>
+              )}
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">
               Notities
@@ -874,7 +904,7 @@ function EditLessonDialog({
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || ageError !== null}
               className="flex-1 px-4 py-2 bg-tennis-green text-white text-sm font-semibold rounded-lg hover:bg-tennis-green/90 disabled:opacity-60"
             >
               {saving ? "Opslaan..." : "Opslaan"}
@@ -1027,6 +1057,7 @@ function EditLessonDialog({
 function LessonWeekView({
   lessons,
   weeklyTemplate,
+  seriesAgeRange,
   startDate,
   endDate,
   trainers,
@@ -1035,6 +1066,8 @@ function LessonWeekView({
   userId,
 }: {
   lessons: LessonDto[];
+  /** De leeftijdsgrens van de reeks: een weekslot kan niet ruimer zijn. */
+  seriesAgeRange: { minAge: number; maxAge: number } | undefined;
   /** De weekslots van de reeks: daaruit komen de leeftijdsgrenzen van een les. */
   weeklyTemplate: WeeklyTemplateEntryDto[];
   startDate: string;
@@ -1283,6 +1316,8 @@ function LessonWeekView({
         <EditLessonDialog
           lesson={editingLesson}
           seriesId={seriesId}
+          weekSlot={weeklyTemplate.find((w) => w.id === editingLesson.weeklyTemplateEntryId)}
+          seriesAgeRange={seriesAgeRange}
           trainers={trainers}
           isAdmin={isAdmin}
           onClose={() => setEditingLesson(null)}
@@ -1984,6 +2019,7 @@ export default function LessonSeriesDetailPage({
           <LessonWeekView
             lessons={series.lessons}
             weeklyTemplate={series.weeklyTemplate}
+            seriesAgeRange={{ minAge: series.minAge, maxAge: series.maxAge }}
             startDate={series.startDate}
             endDate={series.endDate}
             trainers={trainers}
