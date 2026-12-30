@@ -20,6 +20,8 @@ public class UpdateCampEnrollmentRequestValidator : AbstractValidator<UpdateCamp
             .NotEmpty().WithMessage("E-mailadres is verplicht")
             .Must(e => EmailPattern.IsMatch(e)).WithMessage("Ongeldig e-mailadres")
             .MaximumLength(320).WithMessage("E-mailadres mag maximaal 320 karakters zijn");
+        RuleFor(x => x.Days)
+            .NotEmpty().WithMessage("Kies minstens één dag");
         RuleFor(x => x.DateOfBirth)
             .Must(DateOfBirthRules.IsParseable).WithMessage("Geboortedatum moet het formaat yyyy-MM-dd hebben")
             .Must(v => DateOfBirthRules.IsNotInFuture(v, today)).WithMessage("Geboortedatum kan niet in de toekomst liggen")

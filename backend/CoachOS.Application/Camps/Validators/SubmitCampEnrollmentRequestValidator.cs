@@ -24,6 +24,8 @@ public class SubmitCampEnrollmentRequestValidator : AbstractValidator<SubmitCamp
             .Must(v => DateOfBirthRules.IsRealistic(v, today)).WithMessage("Controleer de geboortedatum");
         RuleFor(x => x.ParticipantPhone).NotEmpty().WithMessage("Telefoonnummer is verplicht");
 
+        RuleFor(x => x.Days).NotEmpty().WithMessage("Kies minstens één dag");
+
         RuleForEach(x => x.GroupMembers).ChildRules(member =>
         {
             member.RuleFor(m => m.ParticipantName).NotEmpty().WithMessage("Naam groepslid is verplicht");

@@ -24,16 +24,20 @@ import {
   submitCampEnrollment,
 } from "@/lib/api/camps";
 import type {
+  CampDaySelection,
   PublicCampDto,
   CampEnrollmentFormDto,
   CampFormFieldDto,
 } from "@/lib/api/camps";
 import { getAuthUser } from "@/lib/auth";
+import { getAxiosErrorMessages } from "@/lib/utils/api-errors";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LogoMark } from "@/components/ui/logo-mark";
 import { Spinner } from "@/components/ui/spinner";
+import { CampDayPicker } from "@/components/camps/camp-day-picker";
 import { formatDateNL, formatDateShort } from "@/lib/date-utils";
+import { formatPrice } from "@/lib/camp-day-selection";
 import { formatTodayAsIsoDate, getBirthDateError, type BirthDateError } from "@/lib/birth-date";
 import { DescriptionView } from "@/components/forms/rich-text-editor";
 
@@ -124,6 +128,10 @@ export default function CampEnrollPage() {
     phone?: string;
     dateOfBirth?: string;
   }>({});
+
+  // Gekozen dagdelen
+  const [selection, setSelection] = useState<CampDaySelection[]>([]);
+  const [selectionError, setSelectionError] = useState<string | null>(null);
 
   // Enrollment type
   const [enrollmentType, setEnrollmentType] = useState<"solo" | "group">("solo");
@@ -275,7 +283,11 @@ export default function CampEnrollPage() {
     }
     setMemberErrors(mErrors);
 
+    const noDays = selection.length === 0;
+    setSelectionError(noDays ? t("pickerNoDaySelected") : null);
+
     return (
+      !noDays &&
       !termsMissing &&
       Object.keys(errors).length === 0 &&
       Object.keys(fErrors).length === 0 &&
@@ -321,6 +333,7 @@ export default function CampEnrollPage() {
         participantPhone: phone.trim(),
         dateOfBirth,
         responses,
+        days: selection,
         enrollmentType,
         acceptedTermsVersionId: acceptedTermsId ?? undefined,
         groupMembers:
@@ -345,8 +358,10 @@ export default function CampEnrollPage() {
           `/camp-enrollment/thank-you?campEnrollmentId=${result.campEnrollmentId}`
         );
       }
-    } catch {
-      setSubmitError(t("submitError"));
+    } catch (err) {
+      // Een volzet dagdeel of ongeldige keuze komt als leesbare melding terug van de server.
+      const message = getAxiosErrorMessages(err, t("submitError"))[0];
+      setSubmitError(message ?? t("submitError"));
       // Zijn de voorwaarden intussen gewijzigd, dan moet de speler de nieuwe zien.
       getPublicCamp(campId).then(setCamp).catch(() => {});
       setSubmitting(false);
@@ -461,11 +476,6 @@ export default function CampEnrollPage() {
   }
 
   const levelKey = camp.level != null ? LEVEL_KEYS[camp.level] : undefined;
-  const spotsLeft =
-    camp.maxParticipants != null
-      ? Math.max(0, camp.maxParticipants - camp.participantCount)
-      : null;
-
   // ─── Render ─────────────────────────────────────────────────────────────
 
   return (
@@ -511,46 +521,29 @@ export default function CampEnrollPage() {
             <div className="flex items-center gap-2 text-sm text-gray-600">
               <Euro className="w-4 h-4 text-gray-400 shrink-0" />
               <span>
-                {camp.price > 0
-                  ? `€${camp.price.toFixed(2)} ${t("pricePerParticipant")}`
+                {camp.dayPrice > 0
+                  ? camp.allowHalfDays
+                    ? `${t("pricePerDay", { price: formatPrice(camp.dayPrice) })} · ${t("pricePerHalfDay", { price: formatPrice(camp.halfDayPrice) })}`
+                    : t("pricePerDay", { price: formatPrice(camp.dayPrice) })
                   : t("priceFree")}
               </span>
             </div>
             {!camp.isCancelled && (
               <>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Clock className="w-4 h-4 text-gray-400 shrink-0" />
-                  <span>
-                    {t("publicDeadlineLabel")}: {formatDeadline(camp.registrationDeadline)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Users className="w-4 h-4 text-gray-400 shrink-0" />
-                  {camp.maxParticipants != null && spotsLeft != null ? (
-                    <span>
-                      {t("enrolledOfMax", {
-                        enrolled: camp.participantCount,
-                        max: camp.maxParticipants,
-                      })}
-                      {" — "}
-                      <span
-                        className={
-                          spotsLeft === 0
-                            ? "text-red-600 font-medium"
-                            : spotsLeft <= camp.maxParticipants * 0.2
-                              ? "text-amber-600 font-medium"
-                              : "text-tennis-green font-medium"
-                        }
-                      >
-                        {t("spotsLeft", { count: spotsLeft })}
-                      </span>
-                    </span>
-                  ) : (
-                    <span>
-                      {camp.participantCount} {t("enrolledLabel")}
-                    </span>
-                  )}
-                </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Clock className="w-4 h-4 text-gray-400 shrink-0" />
+                <span>
+                  {t("publicDeadlineLabel")}: {formatDeadline(camp.registrationDeadline)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Users className="w-4 h-4 text-gray-400 shrink-0" />
+                <span>
+                  {camp.participantCount} {t("enrolledLabel")}
+                  {camp.maxParticipants != null &&
+                    ` · ${t("maxPerPart", { max: camp.maxParticipants })}`}
+                </span>
+              </div>
               </>
             )}
           </div>
@@ -570,49 +563,21 @@ export default function CampEnrollPage() {
                     <span className="font-medium text-gray-900 capitalize">
                       {formatDateShort(day.date)}
                     </span>
-                    <span className="text-gray-600">
-                      {day.startTime} - {day.endTime}
+                    <span className="text-gray-600 text-right">
+                      {day.morningStart && (
+                        <span className="block">
+                          {t("morning")} {day.morningStart} - {day.morningEnd}
+                        </span>
+                      )}
+                      {day.afternoonStart && (
+                        <span className="block">
+                          {t("afternoon")} {day.afternoonStart} - {day.afternoonEnd}
+                        </span>
+                      )}
                     </span>
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-          {/* Prijzen: enkel ter referentie, het tarief dat geldt bepaalt de organisator */}
-          {camp.prices.length > 0 && (
-            <div className="mt-5 pt-5 border-t border-gray-100">
-              <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                {t("publicPricesLabel")}
-              </h3>
-              <ul className="space-y-2">
-                <li className="flex items-start justify-between gap-3 text-sm border border-gray-100 rounded-lg px-3 py-2">
-                  <span className="font-medium text-gray-900">
-                    {t("publicPriceMain")}
-                  </span>
-                  <span className="font-semibold text-gray-900 whitespace-nowrap">
-                    {camp.price > 0 ? `€${camp.price.toFixed(2)}` : t("priceFree")}
-                  </span>
-                </li>
-                {camp.prices.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex items-start justify-between gap-3 text-sm border border-gray-100 rounded-lg px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-medium text-gray-900">{p.label}</span>
-                      {p.description && (
-                        <div className="mt-0.5">
-                          <DescriptionView text={p.description} compact />
-                        </div>
-                      )}
-                    </div>
-                    <span className="font-semibold text-gray-900 whitespace-nowrap">
-                      {p.amount > 0 ? `€${p.amount.toFixed(2)}` : t("priceFree")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-xs text-gray-400 mt-2">{t("publicPricesNote")}</p>
             </div>
           )}
         </div>
@@ -739,6 +704,25 @@ export default function CampEnrollPage() {
                   {/* Extra vragen van de club, direct onder de vaste vragen */}
                   {form?.fields?.map((field) => renderCustomField(field, leaderAnswers))}
                 </div>
+              </div>
+
+              {/* ── Dagen kiezen ── */}
+              <div>
+                <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
+                  {t("pickerDaysTitle")}
+                </h3>
+                <CampDayPicker
+                  days={camp.days}
+                  allowHalfDays={camp.allowHalfDays}
+                  dayPrice={camp.dayPrice}
+                  halfDayPrice={camp.halfDayPrice}
+                  value={selection}
+                  onChange={(next) => {
+                    setSelection(next);
+                    setSelectionError(null);
+                  }}
+                  error={selectionError}
+                />
               </div>
 
               <hr className="border-gray-100" />

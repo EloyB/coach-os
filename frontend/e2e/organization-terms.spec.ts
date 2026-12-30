@@ -97,9 +97,10 @@ test.describe("Voorwaarden bij een lessenreeks", () => {
 test.describe("Voorwaarden bij een kamp", () => {
   test("link opent apart en het akkoord is verplicht", async ({ page }) => {
     const camp: PublicCampDto = {
-      id: CAMP_ID, name: "Zomerkamp", description: null, level: null, price: 0,
+      id: CAMP_ID, name: "Zomerkamp", description: null, level: null, dayPrice: 40, halfDayPrice: 25, allowHalfDays: true,
       startDate: "2099-07-01", endDate: "2099-07-05", registrationDeadline: "2099-06-20T00:00:00Z",
-      tennisClubName: "TC De Aces", maxParticipants: null, participantCount: 0, days: [], prices: [], isCancelled: false,
+      tennisClubName: "TC De Aces", maxParticipants: null, participantCount: 0, isCancelled: false,
+      days: [{ id: "dddddddd-0000-0000-0000-000000000001", date: "2099-07-01", morningStart: "09:00", morningEnd: "12:00", afternoonStart: "13:00", afternoonEnd: "16:00", morningFull: false, afternoonFull: false }],
       terms: LINK_TERMS,
     };
     await mockApi(page, "GET", `/public/camps/${CAMP_ID}`, camp);
@@ -117,6 +118,7 @@ test.describe("Voorwaarden bij een kamp", () => {
       await page.locator("div").filter({ has: page.locator(`> label:text-is("${label} *")`) }).locator("> input").first().fill(value);
     }
     await page.getByLabel(/geboortedatum/i).first().fill("2015-03-14");
+    await page.getByLabel("Ik kom heel het kamp").check();
 
     await submit(page).click();
     await expect(page.getByText("Ga akkoord met de algemene voorwaarden om je in te schrijven.")).toBeVisible();

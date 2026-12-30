@@ -478,7 +478,7 @@ public class OrganizationOffboardingPostgresTests
         };
         Camp camp = new()
         {
-            Id = Guid.NewGuid(), OrganizationId = orgId, TennisClubId = club.Id, Name = "Paaskamp", Price = 120,
+            Id = Guid.NewGuid(), OrganizationId = orgId, TennisClubId = club.Id, Name = "Paaskamp", DayPrice = 120,
             StartDate = Today.AddDays(-220), EndDate = Today.AddDays(-216), RegistrationDeadline = DateTime.UtcNow.AddDays(-230)
         };
         CampEnrollment campEnrollment = new()

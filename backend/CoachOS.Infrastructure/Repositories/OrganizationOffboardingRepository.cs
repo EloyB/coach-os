@@ -102,6 +102,7 @@ public class OrganizationOffboardingRepository(ApplicationDbContext db) : IOrgan
         await db.EnrollmentGroups.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.CampEnrollmentGroups.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.Enrollments.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
+        await db.CampEnrollmentDays.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.CampEnrollments.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.LessonInvitations.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
     }
@@ -114,7 +115,6 @@ public class OrganizationOffboardingRepository(ApplicationDbContext db) : IOrgan
         await db.CampEnrollmentForms.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.CampDayTrainers.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.CampDays.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
-        await db.CampPrices.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.Camps.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.Lessons.IgnoreQueryFilters().Where(x => x.OrganizationId == org).ExecuteDeleteAsync(ct);
         await db.WeeklyTemplateEntries.IgnoreQueryFilters().Where(x => x.LessonSerie.OrganizationId == org).ExecuteDeleteAsync(ct);

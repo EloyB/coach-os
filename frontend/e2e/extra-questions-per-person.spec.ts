@@ -27,15 +27,22 @@ const PUBLIC_CAMP: PublicCampDto = {
   name: "Zomerkamp",
   description: null,
   level: null,
-  price: 0,
+  dayPrice: 40,
+  halfDayPrice: 25,
+  allowHalfDays: true,
   startDate: "2099-07-01",
   endDate: "2099-07-05",
   registrationDeadline: "2099-06-20T00:00:00Z",
   tennisClubName: "TC De Aces",
   maxParticipants: null,
   participantCount: 0,
-  days: [],
-  prices: [],
+  days: [
+    {
+      id: "dddddddd-0000-0000-0000-000000000001", date: "2099-07-01",
+      morningStart: "09:00", morningEnd: "12:00", afternoonStart: "13:00", afternoonEnd: "16:00",
+      morningFull: false, afternoonFull: false,
+    },
+  ],
   isCancelled: false,
 };
 
@@ -273,6 +280,7 @@ test.describe("Extra vragen per groepslid: kamp", () => {
     await below("E-mailadres").fill("lotte@example.be");
     await below("Telefoonnummer").fill("0471234567");
     await page.locator("#dateOfBirth").fill("1985-05-20");
+    await page.getByLabel("Ik kom heel het kamp").check();
 
     await page.getByText("Ik schrijf meerdere personen in").click();
     await page.getByRole("button", { name: "Lid toevoegen" }).click();

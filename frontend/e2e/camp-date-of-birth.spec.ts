@@ -15,20 +15,33 @@ const PUBLIC_CAMP: PublicCampDto = {
   name: "Zomerkamp",
   description: null,
   level: null,
-  price: 0,
+  dayPrice: 40,
+  halfDayPrice: 25,
+  allowHalfDays: true,
   startDate: "2099-07-01",
   endDate: "2099-07-05",
   registrationDeadline: "2099-06-20T00:00:00Z",
   tennisClubName: "TC De Aces",
   maxParticipants: null,
   participantCount: 0,
-  days: [],
-  prices: [],
+  days: [
+    {
+      id: "dddddddd-0000-0000-0000-000000000001", date: "2099-07-01",
+      morningStart: "09:00", morningEnd: "12:00", afternoonStart: "13:00", afternoonEnd: "16:00",
+      morningFull: false, afternoonFull: false,
+    },
+  ],
   isCancelled: false,
 };
 
 const CAMP_DETAIL: CampDetailDto = {
   ...PUBLIC_CAMP,
+  days: [
+    {
+      id: "dddddddd-0000-0000-0000-000000000001", date: "2099-07-01",
+      morningStart: "09:00", morningEnd: "12:00", afternoonStart: "13:00", afternoonEnd: "16:00", trainers: [],
+    },
+  ],
   tennisClubId: "33333333-3333-3333-3333-333333333333",
   isActive: true,
   cancellationReason: null,
@@ -54,8 +67,8 @@ function buildEnrollment(overrides: Partial<CampEnrollmentDto>): CampEnrollmentD
     paidAt: null,
     molliePaymentId: null,
     formResponses: [],
-    campPriceId: null,
-    campPriceLabel: null,
+    days: [{ campDayId: "dddddddd-0000-0000-0000-000000000001", morning: true, afternoon: true }],
+    totalAmount: 40,
     ...overrides,
   };
 }
@@ -87,6 +100,7 @@ async function fillContactFields(page: Page) {
   await inputBelowLabel(page, "Achternaam").fill("Peeters");
   await inputBelowLabel(page, "E-mailadres").fill("lotte@example.be");
   await inputBelowLabel(page, "Telefoonnummer").fill("0471234567");
+  await page.getByLabel("Ik kom heel het kamp").check();
 }
 
 test.describe("Kamp-inschrijving: geboortedatum (publiek)", () => {

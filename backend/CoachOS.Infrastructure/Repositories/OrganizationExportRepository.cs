@@ -60,11 +60,11 @@ public class OrganizationExportRepository(ApplicationDbContext db) : IOrganizati
 
     private async Task<IReadOnlyList<ExportTable>> GetCampTablesAsync(Guid org, CancellationToken ct) =>
     [
-        await TableAsync("camps", db.Camps.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,TennisClubId,Level,Name,Description,Price,AcceptOnlinePayment,AcceptManualPayment,StartDate,EndDate,RegistrationDeadline,MaxParticipants,IsActive,CancelledAt,CancellationReason", ct),
-        await TableAsync("camp-prices", db.CampPrices.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,CampId,Label,Description,Amount,SortOrder", ct),
-        await TableAsync("camp-days", db.CampDays.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,CampId,OrganizationId,Date,StartTime,EndTime", ct),
+        await TableAsync("camps", db.Camps.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,TennisClubId,Level,Name,Description,DayPrice,HalfDayPrice,AllowHalfDays,AcceptOnlinePayment,AcceptManualPayment,StartDate,EndDate,RegistrationDeadline,MaxParticipants,IsActive,CancelledAt,CancellationReason", ct),
+        await TableAsync("camp-days", db.CampDays.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,CampId,OrganizationId,Date,MorningStart,MorningEnd,AfternoonStart,AfternoonEnd", ct),
         await TableAsync("camp-trainers", db.CampDayTrainers.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,CampDayId,OrganizationId,TrainerId,StartTime,EndTime", ct),
-        await TableAsync("camp-enrollments", db.CampEnrollments.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,CampId,ParticipantName,ParticipantEmail,ParticipantPhone,DateOfBirth,Status,EnrolledAt,ActiveSince,Notes,CampEnrollmentGroupId,CampPriceId,AcceptedTermsVersionId,TermsAcceptedAt", ct),
+        await TableAsync("camp-enrollments", db.CampEnrollments.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,CampId,ParticipantName,ParticipantEmail,ParticipantPhone,DateOfBirth,Status,EnrolledAt,ActiveSince,Notes,CampEnrollmentGroupId,TotalAmount,AcceptedTermsVersionId,TermsAcceptedAt", ct),
+        await TableAsync("camp-enrollment-days", db.CampEnrollmentDays.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,CampEnrollmentId,CampDayId,Morning,Afternoon", ct),
         await TableAsync("camp-groups", db.CampEnrollmentGroups.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,CampId,Name,LeaderEnrollmentId", ct),
         await TableAsync("camp-forms", db.CampEnrollmentForms.Where(x => x.OrganizationId == org), "Id,CreatedAt,UpdatedAt,OrganizationId,CampId", ct),
         await TableAsync("camp-fields", db.CampFormFields.Where(x => x.CampEnrollmentForm.OrganizationId == org), "Id,CreatedAt,UpdatedAt,CampEnrollmentFormId,Label,Type,IsRequired,Order,Options", ct),

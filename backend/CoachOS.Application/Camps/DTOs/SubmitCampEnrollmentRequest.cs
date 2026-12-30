@@ -9,6 +9,8 @@ public record SubmitCampEnrollmentRequest
     /// <summary>Geboortedatum, formaat yyyy-MM-dd (verplicht).</summary>
     public string DateOfBirth { get; init; } = string.Empty;
     public List<CampFormResponseValueDto> Responses { get; init; } = new();
+    /// <summary>Gekozen dagdelen per kampdag; geldt voor de leider en alle groepsleden.</summary>
+    public List<CampDaySelectionDto> Days { get; init; } = new();
     public string EnrollmentType { get; init; } = "solo"; // "solo" | "group"
     public List<CampGroupMemberDto>? GroupMembers { get; init; }
 

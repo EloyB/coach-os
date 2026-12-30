@@ -10,11 +10,11 @@ public record CreateManualCampEnrollmentRequest
     public string ParticipantEmail { get; init; } = string.Empty;
     public string? ParticipantPhone { get; init; }
 
+    /// <summary>Gekozen dagdelen per kampdag.</summary>
+    public List<CampDaySelectionDto> Days { get; init; } = new();
+
     /// <summary>Geboortedatum, formaat yyyy-MM-dd (verplicht).</summary>
     public string DateOfBirth { get; init; } = string.Empty;
-
-    /// <summary>Gekozen tarief; null = hoofdprijs van het kamp.</summary>
-    public Guid? CampPriceId { get; init; }
 
     /// <summary>true = cash al ontvangen (meteen bevestigd); false = nog te betalen (PendingPayment).</summary>
     public bool Paid { get; init; }

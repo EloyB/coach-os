@@ -37,7 +37,6 @@ export function CampAddMemberDialog({
   const [phone, setPhone] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [priceId, setPriceId] = useState<string | null>(null);
 
   const { data: form } = useQuery({
     queryKey: ["campForm", campId],
@@ -52,7 +51,6 @@ export function CampAddMemberDialog({
         participantEmail: email,
         participantPhone: phone || null,
         dateOfBirth,
-        campPriceId: priceId,
         responses: Object.entries(answers)
           .filter(([, value]) => value !== "")
           .map(([campFormFieldId, value]) => ({ campFormFieldId, value })),
@@ -67,7 +65,6 @@ export function CampAddMemberDialog({
       setPhone("");
       setDateOfBirth("");
       setAnswers({});
-      setPriceId(null);
     },
     onError: (error) => {
       toast.error(getAxiosErrorMessages(error, t("addMemberError")).join(" "));
@@ -102,10 +99,8 @@ export function CampAddMemberDialog({
               setAnswers((prev) => ({ ...prev, [fieldId]: value }))
             }
             idPrefix={`member_${groupId}`}
-            campId={campId}
-            priceId={priceId}
-            onPriceChange={setPriceId}
           />
+          <p className="text-xs text-gray-500">{t("memberInheritsDays")}</p>
           <DialogFooter>
             <button
               type="button"

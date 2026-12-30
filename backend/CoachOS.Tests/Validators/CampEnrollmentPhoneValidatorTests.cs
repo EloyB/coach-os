@@ -18,6 +18,7 @@ public class CampEnrollmentPhoneValidatorTests
         var request = new SubmitCampEnrollmentRequest
         {
             ParticipantName = "Anna", ParticipantEmail = "anna@test.be", DateOfBirth = "2000-01-01", ParticipantPhone = "0470 12 34 56",
+            Days = [new CampDaySelectionDto(Guid.NewGuid(), true, true)],
         };
 
         _submit.Validate(request).IsValid.Should().BeTrue();
@@ -60,6 +61,7 @@ public class CampEnrollmentPhoneValidatorTests
         var request = new CreateManualCampEnrollmentRequest
         {
             ParticipantName = "Anna", ParticipantEmail = "anna@test.be", DateOfBirth = "2000-01-01", ParticipantPhone = "0470 12 34 56",
+            Days = [new CampDaySelectionDto(Guid.NewGuid(), true, true)],
         };
 
         _manual.Validate(request).IsValid.Should().BeTrue();
@@ -71,6 +73,7 @@ public class CampEnrollmentPhoneValidatorTests
         var request = new UpdateCampEnrollmentRequest
         {
             ParticipantName = "Anna", ParticipantEmail = "anna@test.be", DateOfBirth = "2000-01-01", ParticipantPhone = null,
+            Days = [new CampDaySelectionDto(Guid.NewGuid(), true, true)],
         };
 
         _update.Validate(request).IsValid.Should().BeTrue();

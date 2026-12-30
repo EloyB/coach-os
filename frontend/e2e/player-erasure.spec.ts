@@ -8,15 +8,16 @@ const NAME = "Synthetic Camper";
 
 const camp = {
   id: CAMP_ID, name: "Herfstkamp", description: null, tennisClubId: "55555555-5555-5555-5555-555555555555",
-  tennisClubName: "TC De Aces", level: null, price: 0, startDate: "2024-10-28", endDate: "2024-10-31",
-  registrationDeadline: "2024-10-20", maxParticipants: 20, participantCount: 1, isActive: true, days: [], prices: [],
+  tennisClubName: "TC De Aces", level: null, dayPrice: 0, halfDayPrice: 0, allowHalfDays: false, startDate: "2024-10-28", endDate: "2024-10-31",
+  registrationDeadline: "2024-10-20", maxParticipants: 20, participantCount: 1, isActive: true, days: [],
+  isCancelled: false, cancellationReason: null, acceptOnlinePayment: true, acceptManualPayment: true,
 };
 
 const enrollment = {
   id: ENROLLMENT_ID, participantName: NAME, participantEmail: "camper@example.test", participantPhone: null,
   status: "Confirmed", enrolledAt: "2024-10-01T10:00:00Z", groupName: null, enrollmentGroupId: null,
   isGroupLeader: false, paymentMethod: null, paymentStatus: null, paymentAmount: null, paidAt: null,
-  molliePaymentId: null, formResponses: [], campPriceId: null, campPriceLabel: null,
+  molliePaymentId: null, formResponses: [], days: [], totalAmount: 0,
 };
 
 function preview(overrides: Record<string, unknown> = {}) {

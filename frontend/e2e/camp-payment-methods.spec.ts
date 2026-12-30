@@ -10,9 +10,9 @@ const CAMP_ID = "77777777-7777-7777-7777-777777777777";
 function campDetail(overrides: Partial<CampDetailDto> = {}): CampDetailDto {
   return {
     id: CAMP_ID, name: "Zomerkamp", description: null, tennisClubId: "33333333-3333-3333-3333-333333333333",
-    tennisClubName: "TC De Aces", level: null, price: 120, startDate: "2099-07-01", endDate: "2099-07-05",
+    tennisClubName: "TC De Aces", level: null, dayPrice: 120, halfDayPrice: 120, allowHalfDays: false, startDate: "2099-07-01", endDate: "2099-07-05",
     registrationDeadline: "2099-06-20T00:00:00Z", maxParticipants: null, participantCount: 0, isActive: true,
-    days: [], prices: [], isCancelled: false, cancellationReason: null,
+    days: [], isCancelled: false, cancellationReason: null,
     acceptOnlinePayment: true, acceptManualPayment: true,
     ...overrides,
   };
@@ -112,20 +112,6 @@ test.describe("Kamp bewerken: betaalmethodes", () => {
 
     await expect(page.getByText("Online betalen kan pas aangezet worden").first()).toBeVisible();
     await expect(online(page)).toBeChecked();
-  });
-
-  test("de prijsopties-kaart overschrijft de gekozen betaalmethodes niet", async ({ page }) => {
-    const saved = await arrange(page, campDetail({ acceptOnlinePayment: false, acceptManualPayment: true }), true);
-    await page.goto(`/dashboard/camps/${CAMP_ID}`);
-
-    await page.getByRole("button", { name: "Prijsoptie toevoegen" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByPlaceholder("Bv. Leden").fill("Vroegboekkorting");
-    await dialog.locator('input[type="number"]').fill("99");
-    await dialog.getByRole("button", { name: "Opslaan", exact: true }).click();
-
-    await expect.poll(() => saved.body).toBeDefined();
-    expect(saved.body).toMatchObject({ acceptOnlinePayment: false, acceptManualPayment: true });
   });
 });
 
