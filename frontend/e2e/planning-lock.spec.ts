@@ -76,6 +76,7 @@ test.describe("planning assignment locking", () => {
     // Overige calls die de planningpagina eager doet leeg mocken; anders 401't
     // een niet-gemockte call en stuurt de apiClient door naar /login.
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/enrollments`, []);
+    await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/prices`, []);
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/planning/non-responders`, []);
     await mockApi(page, "GET", `/trainers`, []);
   });

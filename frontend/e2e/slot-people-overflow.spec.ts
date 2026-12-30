@@ -50,6 +50,7 @@ test.describe("Planning: veel personen op één slot", () => {
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}`, TEST_SERIES[0]);
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/planning`, overviewWithPeople(count, options));
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/enrollments`, []);
+    await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/prices`, []);
     await mockApi(page, "GET", `/lessonseries/${SERIES_ID}/planning/non-responders`, []);
     await mockApi(page, "GET", `/trainers`, []);
     await page.goto(`/dashboard/lessons/${SERIES_ID}/planning`);
