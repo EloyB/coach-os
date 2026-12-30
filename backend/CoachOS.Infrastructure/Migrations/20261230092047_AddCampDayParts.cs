@@ -111,10 +111,18 @@ namespace CoachOS.Infrastructure.Migrations
                 column: "OrganizationId");
 
             // Bestaande data behouden: elk bestaand kamp wordt "halve dagen niet toegestaan" met de oude
-            // hoofdprijs verdeeld over de dagen (enkel voor weergave; de halve-dagprijs gelijk aan de dagprijs
-            // zodat een dag met één dagdeel voor de volle dagprijs blijft verkocht worden). De oude uren worden
-            // het enige dagdeel (voormiddag), elke bestaande inschrijving krijgt dat dagdeel voor elke kampdag
-            // en behoudt exact het bedrag van het oude tarief (of de oude hoofdprijs).
+            // hoofdprijs verdeeld over de dagen (de halve-dagprijs gelijk aan de dagprijs zodat een dag met
+            // één dagdeel voor de volle dagprijs blijft verkocht worden). De oude uren worden het enige
+            // dagdeel (voormiddag), elke bestaande inschrijving krijgt dat dagdeel voor elke kampdag.
+            //
+            // Bedragen:
+            //  - Bestaande inschrijvingen behouden EXACT het bedrag van het oude tarief (of de oude hoofdprijs):
+            //    dat wordt als TotalAmount vastgelegd en daarna niet meer herrekend.
+            //  - De dagprijs is de oude hoofdprijs gedeeld door het aantal dagen, afgerond op 2 decimalen.
+            //    Is de hoofdprijs niet deelbaar (bv. 100,00 over 3 dagen = 33,33), dan kost een NIEUWE
+            //    inschrijving voor alle dagen een paar cent minder of meer (3 x 33,33 = 99,99). Dat is bewust
+            //    zo gelaten: de dagprijs blijft een bedrag met 2 decimalen, en een beheerder kan hem nadien
+            //    zelf aanpassen. Bij de controle op een kopie van productie raakte dit één kamp (verschil 0,01).
             migrationBuilder.Sql("""
                 UPDATE "Camps" c SET
                     "AllowHalfDays" = false,
