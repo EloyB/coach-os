@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import path from "node:path";
+import { completeToLastStep, goNext } from "../helpers";
 import {
   API_URL,
   apiLogin,
@@ -59,7 +60,8 @@ test("gemengde groep: eigen tarief bij inschrijven en aanpassen per lid of voor 
   await page.locator('input[type="email"]').fill("leider@example.com");
   await page.locator('input[type="tel"]').fill("0470 00 00 00");
   await page.locator("#dateOfBirth").fill("1980-01-01");
-  await page.locator('label:has(input[value="group"])').click();
+  // De extra personen staan in de stap "Mede-spelers"; het type volgt uit de personen.
+  await goNext(page);
 
   const members = [
     { name: "Test Volwassene", born: "1981-02-02", option: null },
@@ -67,7 +69,7 @@ test("gemengde groep: eigen tarief bij inschrijven en aanpassen per lid of voor 
     { name: "Test Jeugd", born: "2015-04-04", option: JEUGD },
   ];
   for (const [i, member] of members.entries()) {
-    await page.getByRole("button", { name: "Lid toevoegen" }).click();
+    await page.getByRole("button", { name: "Nog iemand inschrijven" }).click();
     await page.getByPlaceholder("Naam", { exact: true }).nth(i).fill(member.name);
     await page.getByLabel(`Geboortedatum ${i + 1}`).fill(member.born);
   }
@@ -87,6 +89,7 @@ test("gemengde groep: eigen tarief bij inschrijven en aanpassen per lid of voor 
   await expect(total).toHaveText("Totaal voor de groep: €595.00");
   await shot(groupBlock, "2-eigen-tarief-per-lid");
 
+  await completeToLastStep(page);
   await page.getByRole("button", { name: "Inschrijven", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ingeschreven!" })).toBeVisible();
   await shot(page, "3-ingeschreven");

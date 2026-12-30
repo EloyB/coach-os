@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import path from "node:path";
+import { completeToLastStep } from "../helpers";
 import type { CampEnrollmentDto } from "@/lib/api/camps";
 import {
   API_URL,
@@ -110,6 +111,8 @@ test("de beheerder stelt een tekst in", async ({ page }) => {
 test("de speler moet akkoord gaan, leest de voorwaarden en schrijft in", async ({ page, request }) => {
   await gotoPublic(page, `/enroll/${seriesId}`);
   await fillPerson(page, "Lotte", `lotte-${RUN_ID}@example.com`);
+  // De verzendknop en het vinkje staan op de laatste stap van de wizard.
+  await completeToLastStep(page);
 
   await submit(page).click();
   await expect(page.getByText("Ga akkoord met de algemene voorwaarden om je in te schrijven.")).toBeVisible();

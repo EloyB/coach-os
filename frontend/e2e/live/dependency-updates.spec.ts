@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import path from "node:path";
+import { completeToLastStep } from "../helpers";
 import {
   RUN_ID,
   SEED_ADMIN,
@@ -108,6 +109,7 @@ test("publieke inschrijving komt aan bij de beheerder", async ({ page }) => {
   await page.locator('input[type="email"]').first().fill(`demo.deelnemer.${RUN_ID}@example.com`);
   await page.locator('input[type="tel"]').first().fill("0400 00 00 00");
   await page.locator("#dateOfBirth").fill("1990-01-01");
+  await completeToLastStep(page);
   // Alleen een 429 (gedeelde publieke rate limit) wordt opnieuw geprobeerd.
   await expect
     .poll(
