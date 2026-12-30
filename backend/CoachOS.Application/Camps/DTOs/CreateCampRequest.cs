@@ -20,4 +20,6 @@ public record CreateCampRequest(
     string EndDate,
     DateTime RegistrationDeadline,
     int? MaxParticipants,
-    List<CreateCampDayRequest> Days);
+    List<CreateCampDayRequest> Days,
+    bool? AcceptOnlinePayment = null,
+    bool? AcceptManualPayment = null);

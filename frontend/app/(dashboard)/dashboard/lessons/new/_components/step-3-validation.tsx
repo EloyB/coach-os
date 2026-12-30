@@ -10,6 +10,8 @@ import { getTrainers, isAssignableTrainer } from "@/lib/api/trainers";
 import { formatDateShort } from "@/lib/date-utils";
 import { toLocalISODate, type Step1Data, type WizardSlot, type WeekOverride } from "../_types";
 import { EditWeekDialog } from "./edit-week-dialog";
+import { WizardSlotCardContent } from "./wizard-slot-card";
+import { useAgeGroups } from "@/lib/hooks/use-age-groups";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -76,8 +78,10 @@ export function Step3Validation({
   onBack,
 }: Step3Props) {
   const t = useTranslations("lessonWizard");
+  const { frameClass } = useAgeGroups();
   const router = useRouter();
   const [editingWeekIndex, setEditingWeekIndex] = useState<number | null>(null);
+  const [minimumSlotsError, setMinimumSlotsError] = useState(false);
 
   const { data: trainers = [] } = useQuery({
     queryKey: ["trainers"],
@@ -149,12 +153,18 @@ export function Step3Validation({
   }
 
   function handleSubmit() {
+    if (step1Data.minimumAvailableSlots > Math.max(1, weeklyTemplate.length)) {
+      setMinimumSlotsError(true);
+      return;
+    }
+    setMinimumSlotsError(false);
     mutation.mutate({
       name: step1Data.name,
       price: step1Data.price,
       maxRegistrations: step1Data.maxRegistrations,
       minAge: step1Data.minAge,
       maxAge: step1Data.maxAge,
+      minimumAvailableSlots: step1Data.minimumAvailableSlots,
       tennisClubId: step1Data.tennisClubId,
       startDate: step1Data.startDate,
       endDate: step1Data.endDate,
@@ -170,6 +180,8 @@ export function Step3Validation({
         trainerId: s.trainerId ?? undefined,
         courtName: s.courtName ?? undefined,
         maxStudents: s.maxStudents,
+        minAge: s.minAge ?? null,
+        maxAge: s.maxAge ?? null,
       })),
       lessons: buildLessonsList(),
     });
@@ -184,6 +196,14 @@ export function Step3Validation({
       </div>
 
       {/* Error banner */}
+      {minimumSlotsError && (
+        <div className="bg-red-50 border border-red-100 rounded-lg p-4 text-sm text-red-600">
+          {t("minimumAvailableSlotsTooHigh", {
+            minimum: step1Data.minimumAvailableSlots,
+            count: weeklyTemplate.length,
+          })}
+        </div>
+      )}
       {mutation.isError && (
         <div className="bg-red-50 border border-red-100 rounded-lg p-4 text-sm text-red-600">
           {t("errorDesc")}
@@ -266,17 +286,9 @@ export function Step3Validation({
                         daySlots.map((slot) => (
                           <div
                             key={slot.id}
-                            className="bg-tennis-green/5 border border-tennis-green/15 rounded p-1.5"
+                            className={`overflow-hidden rounded-lg border ${frameClass(slot)}`}
                           >
-                            <p className="text-[10px] font-semibold text-gray-800">
-                              {slot.startTime}–{slot.endTime}
-                            </p>
-                            <p className="text-[10px] text-gray-500 truncate">
-                              {slot.courtName}
-                            </p>
-                            <p className="text-[10px] text-gray-400 truncate">
-                              {slot.trainerName}
-                            </p>
+                            <WizardSlotCardContent slot={slot} isNarrow />
                           </div>
                         ))}
                     </div>

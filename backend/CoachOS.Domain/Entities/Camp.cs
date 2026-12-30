@@ -27,6 +27,12 @@ public class Camp : BaseEntity
     /// <summary>Mogen deelnemers ook één dagdeel per dag kiezen?</summary>
     public bool AllowHalfDays { get; set; }
 
+    /// <summary>Online betalen via Mollie wordt aangeboden. Enkel in te stellen wanneer de organisatie met Mollie verbonden is.</summary>
+    public bool AcceptOnlinePayment { get; set; } = true;
+
+    /// <summary>Overschrijving/cash wordt aangeboden; de beheerder bevestigt de betaling.</summary>
+    public bool AcceptManualPayment { get; set; } = true;
+
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
 
@@ -41,6 +47,13 @@ public class Camp : BaseEntity
 
     /// <summary>Soft delete / concept-vlag.</summary>
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// Gezet wanneer het kamp geannuleerd is (bv. te weinig inschrijvingen). Anders dan
+    /// <see cref="IsActive"/> blijft het kamp zichtbaar in het overzicht, maar sluit de inschrijving.
+    /// </summary>
+    public DateTime? CancelledAt { get; set; }
+    public string? CancellationReason { get; set; }
 
     // Navigation
     public Organization Organization { get; set; } = null!;

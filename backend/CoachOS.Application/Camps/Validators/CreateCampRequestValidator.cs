@@ -10,6 +10,10 @@ public class CreateCampRequestValidator : AbstractValidator<CreateCampRequest>
 
     public CreateCampRequestValidator()
     {
+        // Ruime grens op de ruwe invoer; de echte limiet geldt na het saneren (CampService).
+        RuleFor(x => x.Description)
+            .MaximumLength(20_000).WithMessage("De omschrijving is te lang.");
+
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Naam is verplicht")
             .MaximumLength(200).WithMessage("Naam mag maximaal 200 karakters zijn");
@@ -38,6 +42,11 @@ public class CreateCampRequestValidator : AbstractValidator<CreateCampRequest>
             .Must(x => ParseDate(x.EndDate) >= ParseDate(x.StartDate))
             .WithMessage("Einddatum moet op of na de startdatum liggen")
             .When(x => BeValidDate(x.StartDate) && BeValidDate(x.EndDate));
+
+        RuleFor(x => x)
+            .Must(x => x.AcceptOnlinePayment != false || x.AcceptManualPayment != false)
+            .WithMessage("Kies minstens één betaalmethode")
+            .OverridePropertyName(nameof(CreateCampRequest.AcceptManualPayment));
 
         RuleFor(x => x.Days)
             .NotEmpty().WithMessage("Een kamp heeft minstens één dag nodig");

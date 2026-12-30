@@ -1,3 +1,4 @@
+using CoachOS.Domain.Common;
 using CoachOS.Application.Planning.DTOs;
 using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
@@ -18,6 +19,36 @@ internal static class PlanningProposalBuilder
             .ToDictionary(
                 g => g.Key,
                 g => g.ToDictionary(p => p.WeeklyTemplateEntryId, p => p.Preference));
+
+    /// <summary>
+    /// Sloten waar iemand niet in past (leeftijdsgrenzen van het slot) worden voor die persoon Unavailable. De planner
+    /// ziet dat als elke andere onbeschikbaarheid, ook voor een groep (het slot moet voor elk lid passen).
+    /// Geeft een nieuwe lookup terug; de invoer blijft ongewijzigd.
+    /// </summary>
+    public static Dictionary<Guid, Dictionary<Guid, SlotPreference>> ApplyAgeLimits(
+        Dictionary<Guid, Dictionary<Guid, SlotPreference>> prefsByEnrollment,
+        IEnumerable<Enrollment> enrollments,
+        IReadOnlyCollection<WeeklyTemplateEntry> slots,
+        DateOnly referenceDate)
+    {
+        List<WeeklyTemplateEntry> limited = slots.Where(s => s.MinAge is not null || s.MaxAge is not null).ToList();
+        if (limited.Count == 0) return prefsByEnrollment;
+
+        Dictionary<Guid, Dictionary<Guid, SlotPreference>> result = prefsByEnrollment
+            .ToDictionary(kv => kv.Key, kv => new Dictionary<Guid, SlotPreference>(kv.Value));
+
+        foreach (Enrollment enrollment in enrollments)
+        {
+            if (!result.TryGetValue(enrollment.Id, out Dictionary<Guid, SlotPreference>? prefs)) continue;
+            foreach (WeeklyTemplateEntry slot in limited)
+            {
+                if (prefs.ContainsKey(slot.Id) && !SlotAgeChecks.Fits(slot, enrollment.DateOfBirth, referenceDate))
+                    prefs[slot.Id] = SlotPreference.Unavailable;
+            }
+        }
+
+        return result;
+    }
 
     public static (
         List<EnrollmentUnit> units,
@@ -67,7 +98,9 @@ internal static class PlanningProposalBuilder
                 EnrollmentIds: memberEnrollments.Select(e => e.Id).ToList(),
                 StudentNames: memberEnrollments.Select(e => e.StudentName).ToList(),
                 Size: memberEnrollments.Count,
-                IsOpenToGrouping: leaderEnrollment?.IsOpenToGrouping ?? false,
+                // Een groep kiest één maximum voor iedereen. Zijn er toch verschillende waarden (bv. een groep die de
+                // admin zelf vormde, of oudere data), dan telt het strengste: niemands keuze wordt genegeerd.
+                MaxGroupSize: memberEnrollments.Min(e => e.MaxGroupSize),
                 Preferences: groupPrefs));
 
             foreach (var e in memberEnrollments)
@@ -85,7 +118,7 @@ internal static class PlanningProposalBuilder
                 EnrollmentIds: [enrollment.Id],
                 StudentNames: [enrollment.StudentName],
                 Size: 1,
-                IsOpenToGrouping: enrollment.IsOpenToGrouping,
+                MaxGroupSize: enrollment.MaxGroupSize,
                 Preferences: prefs));
         }
 
@@ -96,9 +129,33 @@ internal static class PlanningProposalBuilder
         IReadOnlyList<Enrollment> activeEnrollments,
         IReadOnlyList<ScheduleAssignment> assignments,
         IReadOnlyList<WeeklyTemplateEntry> slots,
-        Dictionary<Guid, Dictionary<Guid, SlotPreference>> prefsByEnrollment)
+        Dictionary<Guid, Dictionary<Guid, SlotPreference>> prefsByEnrollment,
+        DateOnly? ageReferenceDate = null)
     {
         var conflicts = new List<PlanningConflictDto>();
+
+        // 0. Staat al op een tijdslot waarvan de leeftijdsgrenzen niet (meer) passen, bv. na het aanpassen van het slot
+        //    of de geboortedatum. Wordt niet stilzwijgend aangepast: de admin ziet het hier.
+        if (ageReferenceDate is DateOnly referenceDate)
+        {
+            Dictionary<Guid, WeeklyTemplateEntry> slotsById = slots.ToDictionary(s => s.Id);
+            foreach (ScheduleAssignment assignment in assignments.Where(a => a.Status != ScheduleAssignmentStatus.Declined))
+            {
+                if (!slotsById.TryGetValue(assignment.WeeklyTemplateEntryId, out WeeklyTemplateEntry? slot)) continue;
+                if (slot.MinAge is null && slot.MaxAge is null) continue;
+
+                foreach (Enrollment person in SlotAgeChecks.ParticipantsOf(assignment))
+                {
+                    if (SlotAgeChecks.Fits(slot, person.DateOfBirth, referenceDate)) continue;
+                    conflicts.Add(new PlanningConflictDto
+                    {
+                        EnrollmentId = person.Id,
+                        Type = "age_outside_slot",
+                        Message = $"{person.StudentName} ({SlotAgeChecks.AgeOn(person.DateOfBirth, referenceDate)} jaar) staat op een tijdslot voor {SlotAgeRules.Describe(slot.MinAge, slot.MaxAge)}.",
+                    });
+                }
+            }
+        }
 
         var assignedEnrollmentIds = assignments
             .Where(a => a.Status != ScheduleAssignmentStatus.Declined)
@@ -156,6 +213,29 @@ internal static class PlanningProposalBuilder
         return assignment.Enrollment is not null && IsActiveEnrollment(assignment.Enrollment)
             ? 1
             : 0;
+    }
+
+    /// <summary>
+    /// Het strengste maximum van wie in deze toewijzing zit (een groep telt als één: het kleinste van haar leden).
+    /// <see cref="int.MaxValue"/> als er niemand actief in zit (bv. een geweigerde toewijzing).
+    /// </summary>
+    public static int GetAssignmentMaxGroupSize(ScheduleAssignment assignment)
+    {
+        if (assignment.Status == ScheduleAssignmentStatus.Declined)
+            return int.MaxValue;
+
+        if (assignment.EnrollmentGroup is not null)
+        {
+            List<int> maxima = assignment.EnrollmentGroup.Members
+                .Where(IsActiveEnrollment)
+                .Select(m => m.MaxGroupSize)
+                .ToList();
+            return maxima.Count > 0 ? Math.Max(GroupSizeRules.Effective(maxima.Min()), maxima.Count) : int.MaxValue;
+        }
+
+        return assignment.Enrollment is not null && IsActiveEnrollment(assignment.Enrollment)
+            ? Math.Max(GroupSizeRules.Effective(assignment.Enrollment.MaxGroupSize), 1)
+            : int.MaxValue;
     }
 
     private static bool IsActiveEnrollment(Enrollment enrollment)

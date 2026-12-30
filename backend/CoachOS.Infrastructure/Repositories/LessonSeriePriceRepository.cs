@@ -1,4 +1,5 @@
 using CoachOS.Domain.Entities;
+using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
 using CoachOS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,13 @@ public class LessonSeriePriceRepository(ApplicationDbContext context) : ILessonS
             .ToListAsync(ct);
     }
 
+    public Task<bool> IsAnyInUseAsync(
+        IReadOnlyCollection<Guid> priceOptionIds, Guid organizationId, CancellationToken ct = default)
+        => context.Enrollments.AnyAsync(e => e.OrganizationId == organizationId
+            && e.Status != EnrollmentStatus.Cancelled
+            && e.SelectedPriceOptionId != null
+            && priceOptionIds.Contains(e.SelectedPriceOptionId.Value), ct);
+
     public async Task ReplaceForSeriesAsync(
         Guid lessonSerieId, Guid organizationId, IEnumerable<LessonSeriePrice> prices,
         CancellationToken ct = default)
@@ -37,7 +45,24 @@ public class LessonSeriePriceRepository(ApplicationDbContext context) : ILessonS
             .Where(p => p.LessonSerieId == lessonSerieId && p.OrganizationId == organizationId)
             .ToListAsync(ct);
 
-        context.LessonSeriePrices.RemoveRange(existing);
-        await context.LessonSeriePrices.AddRangeAsync(prices, ct);
+        var byId = existing.ToDictionary(p => p.Id);
+        foreach (var price in prices)
+        {
+            if (!byId.Remove(price.Id, out var current))
+            {
+                await context.LessonSeriePrices.AddAsync(price, ct);
+                continue;
+            }
+
+            current.Label = price.Label;
+            current.Description = price.Description;
+            current.TotalPrice = price.TotalPrice;
+            current.SortOrder = price.SortOrder;
+            current.ReusableKey = price.ReusableKey;
+            current.IsPublic = price.IsPublic;
+            current.UpdatedAt = DateTime.UtcNow;
+        }
+
+        context.LessonSeriePrices.RemoveRange(byId.Values);
     }
 }

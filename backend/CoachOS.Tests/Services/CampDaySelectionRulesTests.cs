@@ -2,7 +2,7 @@ using CoachOS.Application.Camps;
 using CoachOS.Application.Camps.DTOs;
 using CoachOS.Domain.Entities;
 using CoachOS.Domain.Models;
-using FluentAssertions;
+using AwesomeAssertions;
 using NUnit.Framework;
 
 namespace CoachOS.Tests.Services;

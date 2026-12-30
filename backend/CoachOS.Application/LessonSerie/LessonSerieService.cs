@@ -24,6 +24,7 @@ public class LessonSerieService(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
     ApplicationMapper mapper,
+    IRichTextSanitizer sanitizer,
     ILogger<LessonSerieService> logger) : ILessonSerieService
 {
     public async Task<Result<List<LessonSerieDto>>> GetAllAsync(
@@ -111,6 +112,13 @@ public class LessonSerieService(
         if (trainerError is not null)
             return Result<Guid>.Fail(trainerError);
 
+        foreach (WeeklyTemplateEntryRequest slotRequest in request.WeeklyTemplate)
+        {
+            Error? slotAgeError = SlotAgeRules.Validate(slotRequest.MinAge, slotRequest.MaxAge, request.MinAge, request.MaxAge);
+            if (slotAgeError is not null)
+                return Result<Guid>.Fail(slotAgeError);
+        }
+
         // Reject duplicate weekly template entries when a court is known.
         // Multiple unnamed parallel lessons are allowed; the club can assign courts later. The key MUST match the unique index
         // IX_WeeklyTemplateEntries_LessonSerieId_DayOfWeek_StartTime_CourtName (die GEEN EndTime bevat);
@@ -137,7 +145,12 @@ public class LessonSerieService(
                 $"Dubbele tijdsloten in weekindeling: {dupSlots}. Verwijder de duplicaten."));
         }
 
+        var description = sanitizer.CleanDescription(request.Description);
+        if (description?.Length > RichTextDescription.MaxLength)
+            return Result<Guid>.Fail(RichTextDescription.TooLong);
+
         Domain.Entities.LessonSerie series = mapper.ToLessonSerie(request, organizationId);
+        series.Description = description;
 
         foreach (WeeklyTemplateEntryRequest templateRequest in request.WeeklyTemplate)
         {
@@ -200,8 +213,17 @@ public class LessonSerieService(
         if (onlinePaymentError is not null)
             return Result<LessonSerieDto>.Fail(onlinePaymentError);
 
+        // Bovengrens: niet hoger dan het aantal weekslots (zonder weekslots blijft 1 toegestaan).
+        if (request.MinimumAvailableSlots > Math.Max(1, series.WeeklyTemplate.Count))
+            return Result<LessonSerieDto>.Fail(new Error(ErrorCodes.Validation,
+                "Het minimum aantal beschikbare tijdvakken mag niet hoger zijn dan het aantal tijdvakken van de reeks."));
+
+        var description = sanitizer.CleanDescription(request.Description);
+        if (description?.Length > RichTextDescription.MaxLength)
+            return Result<LessonSerieDto>.Fail(RichTextDescription.TooLong);
+
         series.Name = request.Name;
-        series.Description = request.Description;
+        series.Description = description;
         series.Level = request.Level.HasValue ? (LessonLevel)request.Level.Value : null;
         series.Price = request.Price;
         series.RegistrationDeadline = DateTime.SpecifyKind(request.RegistrationDeadline, DateTimeKind.Utc);
@@ -209,6 +231,7 @@ public class LessonSerieService(
         series.MaxRegistrations = request.MaxRegistrations;
         series.MinAge = request.MinAge;
         series.MaxAge = request.MaxAge;
+        series.MinimumAvailableSlots = request.MinimumAvailableSlots;
         series.TennisClubId = request.TennisClubId;
         series.AllowSoloEnrollment = request.AllowSoloEnrollment;
         series.AllowGroupEnrollment = request.AllowGroupEnrollment;
@@ -305,6 +328,10 @@ public class LessonSerieService(
                     new Error(ErrorCodes.Validation, "Deze trainer behoort niet tot deze organisatie."));
         }
 
+        Error? slotAgeError = SlotAgeRules.Validate(request.MinAge, request.MaxAge, series.MinAge, series.MaxAge);
+        if (slotAgeError is not null)
+            return Result<Guid>.Fail(slotAgeError);
+
         TimeOnly startTime = TimeOnly.ParseExact(request.StartTime, "HH:mm");
         TimeOnly endTime = TimeOnly.ParseExact(request.EndTime, "HH:mm");
         string newCourt = NormalizeCourt(request.CourtName);
@@ -337,6 +364,8 @@ public class LessonSerieService(
             TrainerId = request.TrainerId,
             CourtName = newCourt is { Length: > 0 } ? newCourt : null,
             MaxStudents = request.MaxStudents,
+            MinAge = request.MinAge,
+            MaxAge = request.MaxAge,
         };
         series.WeeklyTemplate.Add(entry);
 
@@ -402,6 +431,23 @@ public class LessonSerieService(
         Domain.Entities.LessonSerie? series = await lessonSeriesRepo.GetByIdAsync(seriesId, organizationId, ct);
         if (series is null)
             return Result<LessonDto>.Fail(new Error(ErrorCodes.NotFound, "Lesreeks niet gevonden."));
+
+        // De leeftijd hoort bij het weekslot en niet bij één les: enkel samen met de slot-scope, en enkel voor admins.
+        if (request.SlotAge is not null)
+        {
+            if (actingTrainerId.HasValue)
+                return Result<LessonDto>.Fail(new Error(ErrorCodes.Forbidden,
+                    "Enkel een admin kan de leeftijd van een weekslot aanpassen."));
+            if (!string.Equals(request.ApplyTo, "slot", StringComparison.OrdinalIgnoreCase)
+                || lesson.WeeklyTemplateEntryId is null)
+                return Result<LessonDto>.Fail(new Error(ErrorCodes.Validation,
+                    "De leeftijd geldt voor het hele weekslot en kan niet enkel voor deze les worden aangepast."));
+
+            Error? slotAgeError = SlotAgeRules.Validate(
+                request.SlotAge.MinAge, request.SlotAge.MaxAge, series.MinAge, series.MaxAge);
+            if (slotAgeError is not null)
+                return Result<LessonDto>.Fail(slotAgeError);
+        }
 
         // Trainer: validate if assigning, allow null to unassign
         if (request.TrainerId.HasValue)
@@ -509,6 +555,11 @@ public class LessonSerieService(
                 entry.TrainerId = lesson.TrainerId;
                 entry.CourtName = lesson.CourtName;
                 entry.MaxStudents = lesson.MaxStudents;
+                if (request.SlotAge is not null)
+                {
+                    entry.MinAge = request.SlotAge.MinAge;
+                    entry.MaxAge = request.SlotAge.MaxAge;
+                }
 
                 foreach (Domain.Entities.Lesson sibling in siblings)
                 {
@@ -693,6 +744,13 @@ public class LessonSerieService(
         if (entry is null)
             return Result.Fail(new Error(ErrorCodes.NotFound, "Weekslot niet gevonden."));
 
+        // Het minimum aantal beschikbare tijdvakken moet haalbaar blijven na het verwijderen.
+        if (series.MinimumAvailableSlots > Math.Max(1, series.WeeklyTemplate.Count - 1))
+            return Result.Fail(new Error(ErrorCodes.Conflict,
+                "Dit tijdvak verwijderen is niet mogelijk: het minimum aantal beschikbare tijdvakken van de reeks " +
+                $"({series.MinimumAvailableSlots}) zou hoger zijn dan het aantal resterende tijdvakken. " +
+                "Verlaag eerst het minimum in de reeksinstellingen."));
+
         List<Domain.Entities.ScheduleAssignment> assignments =
             (await scheduleAssignmentRepo.GetBySeriesAsync(seriesId, organizationId, ct))
             .Where(a => a.WeeklyTemplateEntryId == templateEntryId)
@@ -787,6 +845,10 @@ public class LessonSerieService(
         if (duration.TotalHours > 4)
             return Result.Fail(new Error(ErrorCodes.Validation, "Een lesmoment mag maximaal 4 uur duren."));
 
+        Error? slotAgeError = SlotAgeRules.Validate(request.MinAge, request.MaxAge, series.MinAge, series.MaxAge);
+        if (slotAgeError is not null)
+            return Result.Fail(slotAgeError);
+
         string? court = NormalizeCourt(request.CourtName) is { Length: > 0 } c ? c : null;
 
         List<Domain.Entities.Lesson> affected = series.Lessons
@@ -806,6 +868,8 @@ public class LessonSerieService(
         entry.TrainerId = request.TrainerId;
         entry.CourtName = court;
         entry.MaxStudents = request.MaxStudents;
+        entry.MinAge = request.MinAge;
+        entry.MaxAge = request.MaxAge;
 
         foreach (Domain.Entities.Lesson lesson in affected)
         {

@@ -153,6 +153,7 @@ function NewLessonSeriesWizard() {
         <Step2Planning
           slots={weeklyTemplate}
           tennisClubId={step1Data?.tennisClubId ?? ""}
+          ageRange={{ minAge: step1Data?.minAge ?? 0, maxAge: step1Data?.maxAge ?? 120 }}
           onNext={handleStep2Next}
           onBack={() => setStep(1)}
         />

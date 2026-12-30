@@ -79,14 +79,9 @@ internal static class CampRequestRules
         if (morning && afternoon && string.Compare(d.AfternoonStart, d.MorningEnd, StringComparison.Ordinal) < 0)
             yield return "De namiddag moet na de voormiddag beginnen";
 
-        string first = morning ? d.MorningStart! : d.AfternoonStart!;
-        string last = afternoon ? d.AfternoonEnd! : d.MorningEnd!;
-        bool trainersInRange = d.Trainers.All(t =>
-            string.Compare(t.StartTime, first, StringComparison.Ordinal) >= 0
-            && string.Compare(t.EndTime, last, StringComparison.Ordinal) <= 0
-            && string.Compare(t.EndTime, t.StartTime, StringComparison.Ordinal) > 0);
-        if (!trainersInRange)
-            yield return "Trainer-uren moeten binnen de kampuren van die dag vallen";
+        // Een shift mag buiten de kampuren vallen (opbouw, afbouw), maar moet een einde na zijn begin hebben.
+        if (d.Trainers.Any(t => string.Compare(t.EndTime, t.StartTime, StringComparison.Ordinal) <= 0))
+            yield return "Eindtijd van een shift moet na de starttijd liggen";
 
         if (CampShiftRules.HasOverlappingShifts(d.Trainers))
             yield return CampShiftRules.OverlapMessage;

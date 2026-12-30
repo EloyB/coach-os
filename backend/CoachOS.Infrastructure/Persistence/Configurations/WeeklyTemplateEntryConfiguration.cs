@@ -13,6 +13,7 @@ public class WeeklyTemplateEntryConfiguration : IEntityTypeConfiguration<WeeklyT
         builder.Property(w => w.CourtName)
             .HasMaxLength(100);
 
+        // MinAge/MaxAge zijn optioneel: null = geen grens (zoals voor deze kolommen bestond).
         builder.HasOne(w => w.LessonSerie)
             .WithMany(ls => ls.WeeklyTemplate)
             .HasForeignKey(w => w.LessonSerieId)

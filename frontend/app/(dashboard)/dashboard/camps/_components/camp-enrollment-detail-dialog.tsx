@@ -15,6 +15,8 @@ import { enrollmentDisplayStatus } from "@/lib/status-styles";
 import { getCampById, type CampEnrollmentDto } from "@/lib/api/camps";
 import { describeSelection } from "@/lib/camp-day-selection";
 import { MolliePaymentId } from "@/components/dashboard/mollie-payment-id";
+import { PlayerErasureAction } from "@/components/dashboard/player-erasure-action";
+import { formatDateNL } from "@/lib/date-utils";
 
 function DetailRow({
   label,
@@ -151,12 +153,31 @@ export function CampEnrollmentDetailDialog({
                 href={`tel:${enrollment.participantPhone}`}
               />
             )}
+            {enrollment.dateOfBirth && (
+              <DetailRow
+                label={t("detailBirthDate")}
+                value={formatDateNL(enrollment.dateOfBirth)}
+              />
+            )}
             <DetailRow
               label={t("enrolledAt")}
               value={new Date(enrollment.enrolledAt).toLocaleDateString(
                 "nl-BE",
               )}
             />
+            {enrollment.acceptedTerms && (
+              <DetailRow
+                label={t("acceptedTerms")}
+                value={t(enrollment.acceptedTerms.type === "link" ? "acceptedTermsLink" : "acceptedTermsText", {
+                  version: enrollment.acceptedTerms.version,
+                  url: enrollment.acceptedTerms.url ?? "",
+                  date: new Date(enrollment.acceptedTerms.acceptedAt).toLocaleString("nl-BE", {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  }),
+                })}
+              />
+            )}
             {dayLines.length > 0 && (
               <DetailRow label={t("detailDays")} value={dayLines.join(", ")} />
             )}
@@ -241,6 +262,12 @@ export function CampEnrollmentDetailDialog({
               {markPaidLabel}
             </button>
           )}
+
+          <PlayerErasureAction
+            kind="camp-enrollments"
+            enrollmentId={enrollment.id}
+            onErased={() => onOpenChange(false)}
+          />
         </div>
       </DialogContent>
     </Dialog>

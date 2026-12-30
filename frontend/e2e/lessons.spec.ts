@@ -1,66 +1,11 @@
-import { test, expect, Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import {
   loginViaStorage,
   mockApi,
   mockAllDashboardApis,
   TEST_SERIES,
 } from "./helpers";
-
-// ─── Wizard helpers ─────────────────────────────────────────────────────────
-
-/** Select a date in the custom date-picker. */
-async function selectDate(
-  page: Page,
-  pickerIndex: number,
-  accessibleName: string
-): Promise<void> {
-  await page.getByRole("button", { name: "Kies een datum" }).nth(pickerIndex).click();
-  const popover = page.locator('[data-radix-popper-content-wrapper]').last();
-  await popover.locator("select").nth(0).selectOption("3"); // April
-  await popover.locator("select").nth(1).selectOption("2026");
-  await popover.getByRole("button", { name: accessibleName }).click();
-}
-
-/** Fill step 1 fields and click "Volgende" to advance to step 2 */
-async function fillStep1AndAdvance(page: Page): Promise<void> {
-  await page.getByPlaceholder("Voorjaarslessen 2026").fill("Zomerlessen 2026");
-
-  // Price
-  await page.locator('input[name="price"]').fill("150");
-
-  // Max registrations
-  await page.locator('input[name="maxRegistrations"]').fill("12");
-
-  // Select club
-  await page.locator("button").filter({ hasText: "Kies een tennisclub" }).click();
-  await page.getByRole("option", { name: "TC De Aces" }).click();
-
-  // Dates
-  await selectDate(page, 0, "dinsdag 21 april 2026");
-  await selectDate(page, 0, "donderdag 30 april 2026");
-  await selectDate(page, 0, "dinsdag 14 april 2026");
-
-  await page.getByRole("button", { name: "Volgende" }).click();
-}
-
-/**
- * Click on the calendar grid to add a 1-hour slot on a given day.
- * The calendar uses click-to-add: clicking an empty cell creates a slot
- * with default values at the snapped time position.
- * @param dayIndex 0 = Monday, 1 = Tuesday, ... 6 = Sunday
- */
-async function addSlotOnDay(page: Page, dayIndex: number): Promise<void> {
-  // The calendar grid body uses inline gridTemplateColumns: "60px repeat(7, 1fr)"
-  // Children: [0] = time axis, [1–7] = day columns (Mon–Sun)
-  const gridBody = page.locator('[style*="60px repeat(7, 1fr)"]').last();
-  const dayColumn = gridBody.locator("> div").nth(dayIndex + 1);
-
-  // Click in the middle of the column to create a slot
-  await dayColumn.click({ position: { x: 50, y: 312 } });
-
-  // Wait for the slot to appear
-  await expect(page.locator("div[data-slot-id]").first()).toBeVisible();
-}
+import { addSlotOnDay, fillStep1AndAdvance } from "./wizard-helpers";
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
@@ -74,10 +19,10 @@ test.describe("Lesson Series", () => {
     test("shows lesson series cards", async ({ page }) => {
       await page.goto("/dashboard/lessons");
 
-      await expect(page.getByRole("heading", { name: "Lessen", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Lesreeksen", exact: true })).toBeVisible();
       await expect(page.getByText("Voorjaarslessen Beginners")).toBeVisible();
-      await expect(page.getByText("Jan Janssen").first()).toBeVisible();
-      await expect(page.getByText("Actief")).toBeVisible();
+      await expect(page.getByText("5/16")).toBeVisible(); // enrolledCount/totalCapacity
+      await expect(page.getByText("1 actief · 0 concept")).toBeVisible();
     });
 
     test("shows empty state when no series exist", async ({ page }) => {
@@ -103,7 +48,7 @@ test.describe("Lesson Series", () => {
 
       await page.goto("/dashboard/lessons");
 
-      await page.getByRole("link", { name: "Bekijken" }).click();
+      await page.getByRole("link", { name: /Voorjaarslessen Beginners/ }).click();
 
       await expect(page).toHaveURL(/\/dashboard\/lessons\/66666666/);
     });
@@ -171,18 +116,15 @@ test.describe("Lesson Series", () => {
           .click();
 
         await expect(page.locator("div[data-slot-id]")).toHaveCount(2);
-        await expect(page.getByText("Parallel veld 1 van 2")).toBeVisible();
-        await expect(page.getByText("Parallel veld 2 van 2")).toBeVisible();
         await expect(page.getByText("Dubbele les op di om")).toBeVisible();
 
         await page.locator("div[data-slot-id]").nth(1).click();
-        await page.getByLabel("Naam baan").fill("Baan 2");
+        await page.locator('input[aria-label="Naam baan"]').fill("Baan 2"); // het veld in de bewerk-popover, niet dat in de zijbalk
         await page.getByRole("button", { name: "Slot opslaan" }).click();
 
-        await expect(page.getByText("Baan 1")).toBeVisible();
-        await expect(page.getByText("Baan 2")).toBeVisible();
-        await expect(page.getByText("Parallel veld 1 van 2")).toBeVisible();
-        await expect(page.getByText("Parallel veld 2 van 2")).toBeVisible();
+        const slots = page.locator("div[data-slot-id]");
+        await expect(slots.filter({ hasText: "Baan 1" })).toHaveCount(1);
+        await expect(slots.filter({ hasText: "Baan 2" })).toHaveCount(1);
         await expect(page.getByText("Overlappende lesmomenten")).not.toBeVisible();
       });
 
@@ -312,8 +254,51 @@ test.describe("Lesson Series", () => {
     test("shows series details and lessons", async ({ page }) => {
       await page.goto("/dashboard/lessons/66666666-6666-6666-6666-666666666666");
 
-      await expect(page.getByText("Voorjaarslessen Beginners")).toBeVisible();
-      await expect(page.getByText("Baan 1").first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Voorjaarslessen Beginners" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Lesmomenten" })).toBeVisible();
+      // De lesmomenten staan zowel in een (verborgen) mobiele als desktopweergave.
+      await expect(page.getByText("Baan 1").filter({ visible: true }).first()).toBeVisible();
+    });
+
+    test("bewerkt de omschrijving met opmaak en behoudt regeleinden van platte tekst", async ({ page }) => {
+      const seriesId = "66666666-6666-6666-6666-666666666666";
+      let body: { description?: string } = {};
+      await page.route(`**/api/lessonseries/${seriesId}`, (route) => {
+        if (route.request().method() === "PUT") body = route.request().postDataJSON();
+        return route.fulfill({ json: { ...TEST_SERIES[0], description: "Regel een\nRegel twee" } });
+      });
+
+      await page.goto(`/dashboard/lessons/${seriesId}`);
+      await page.getByRole("button", { name: "Bewerken" }).first().click();
+
+      const editor = page.getByRole("textbox", { name: "Omschrijving" });
+      await expect(editor.locator("p")).toHaveText(["Regel een", "Regel twee"]);
+      await editor.locator("p").last().click();
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Vet" }).click();
+      await page.keyboard.type("Reglement");
+      await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+
+      await expect
+        .poll(() => body.description)
+        .toBe("<p>Regel een</p><p>Regel twee</p><p><strong>Reglement</strong></p>");
+    });
+
+    test("prijsoptiedialoog: Escape sluit enkel het linkveld en de knoppen blijven bereikbaar", async ({ page }) => {
+      await mockApi(page, "GET", "/lessonseries/66666666-6666-6666-6666-666666666666/prices", []);
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await page.goto("/dashboard/lessons/66666666-6666-6666-6666-666666666666");
+      await page.getByRole("button", { name: "Optie toevoegen" }).click();
+      const dialog = page.getByRole("dialog", { name: "Prijsoptie toevoegen" });
+      await dialog.getByRole("textbox", { name: "Beschrijving" }).fill("regel\n".repeat(30));
+      await expect(dialog.getByRole("button", { name: "Toevoegen", exact: true })).toBeInViewport();
+
+      await dialog.getByRole("button", { name: "Link" }).click();
+      await dialog.getByRole("textbox", { name: "Adres van de link" }).press("Escape");
+
+      await expect(dialog.getByRole("textbox", { name: "Adres van de link" })).toBeHidden();
+      await expect(dialog).toBeVisible();
     });
   });
 });

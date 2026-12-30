@@ -1,4 +1,5 @@
 using CoachOS.Application.LessonSerie.DTOs;
+using CoachOS.Application.OrganizationTerms.DTOs;
 
 namespace CoachOS.Application.Enrollments.DTOs;
 
@@ -17,9 +18,17 @@ public class PublicLessonSerieDto
     public int MinAge { get; set; }
     public int MaxAge { get; set; }
     public int EnrollmentCount { get; set; }
+    /// <summary>Hoogste maximum aantal personen per tijdslot dat een deelnemer voor deze reeks kan kiezen (1 tot 4).</summary>
+    public int MaxGroupSize { get; init; }
+
+    /// <summary>De reeks heeft een slot groter dan 4: de hoogste keuze betekent dan "4 of meer" (geen persoonlijke limiet).</summary>
+    public bool MaxGroupSizeIsOpenEnded { get; init; }
+
+    public int MinimumAvailableSlots { get; set; }
     public bool AllowSoloEnrollment { get; set; }
     public bool AllowGroupEnrollment { get; set; }
     public List<LessonSeriePriceDto> PriceOptions { get; set; } = [];
     public List<WeeklyTemplateEntryDto> WeeklyTemplate { get; set; } = [];
     public List<LessonDto> Lessons { get; set; } = [];
+    public PublicTermsDto? Terms { get; set; }
 }

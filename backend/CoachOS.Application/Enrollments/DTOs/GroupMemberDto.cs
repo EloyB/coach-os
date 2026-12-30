@@ -14,5 +14,8 @@ public record GroupMemberDto
     /// <summary>Geboortedatum in formaat yyyy-MM-dd. Verplicht, net als bij de leider.</summary>
     public string DateOfBirth { get; init; } = string.Empty;
 
+    /// <summary>Eigen prijsoptie van dit groepslid. Null: dezelfde als de leider.</summary>
+    public Guid? SelectedPriceOptionId { get; init; }
+
     public List<FormResponseValueDto>? Responses { get; init; }
 }

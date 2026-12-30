@@ -49,6 +49,7 @@ import {
 } from "@/lib/api/enrollments";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { EnrollmentDetailDialog } from "./enrollment-detail-dialog";
+import { useOpenEndedSeries } from "./use-open-ended-series";
 import { canEditEnrollment, isEnrollmentManager, isHeadTrainerViewer } from "@/lib/auth";
 import { ManualEnrollmentDialog } from "./manual-enrollment-dialog";
 
@@ -164,6 +165,21 @@ function SectionHeading({ label, count }: { label: string; count: number }) {
   );
 }
 
+/**
+ * Toont het gekozen maximum aantal personen per tijdslot, maar enkel als de inschrijving (of groep) bereid is om
+ * met anderen samen te zitten: een solo met maximum 1 of een groep die op zichzelf blijft heeft niets te tonen.
+ */
+function MaxGroupSizeChip({ max, own }: { max: number; own: number }) {
+  const t = useTranslations("enrollmentsTable");
+  const openEnded = useOpenEndedSeries();
+  if (max <= own) return null;
+  return (
+    <Badge className="shrink-0 border-0 bg-blue-50 text-blue-700 text-[10px]" title={t("maxGroupSize")}>
+      {openEnded && max === 4 ? t("maxChipMore") : t("maxChip", { count: max })}
+    </Badge>
+  );
+}
+
 // ─── Person row (solo of groepslid) ────────────────────────────────────────────
 
 function PersonRow({
@@ -215,6 +231,13 @@ function PersonRow({
   const isCancelled = enrollment.status === "Cancelled";
   const isPendingPayment = enrollment.status === "PendingPayment";
   const ownsPayment = enrollment.enrollmentGroupId == null || enrollment.isGroupLeader;
+  // Afvinkbaar zodra er een openstaande betaling is (PendingPayment), of zodra er een
+  // lesmoment aangeboden werd dat de leerling nog niet bevestigde: dan bevestigt
+  // "Markeer als betaald" het namens de leerling.
+  const canMarkPaid =
+    ownsPayment &&
+    !isCancelled &&
+    (isPendingPayment || enrollment.isAwaitingConfirmation);
   const age = computeAge(enrollment.dateOfBirth);
 
   const cancelMutation = useMutation({
@@ -266,7 +289,7 @@ function PersonRow({
           <Eye size={13} />
           {t("viewDetails")}
         </button>
-        {!readOnly && isPendingPayment && ownsPayment && (
+        {!readOnly && canMarkPaid && (
           <button
             type="button"
             disabled={markPaidMutation.isPending}
@@ -387,6 +410,7 @@ function PersonRow({
                     {t("possibleDuplicate")}
                   </Badge>
                 )}
+                {!enrollment.enrollmentGroupId && <MaxGroupSizeChip max={enrollment.maxGroupSize} own={1} />}
               </div>
               <p className="mt-1 break-all text-xs text-gray-500">
                 {enrollment.hasOwnEmail
@@ -445,6 +469,7 @@ function PersonRow({
                 {t("possibleDuplicate")}
               </Badge>
             )}
+            {!enrollment.enrollmentGroupId && <MaxGroupSizeChip max={enrollment.maxGroupSize} own={1} />}
           </div>
         </td>
 
@@ -539,6 +564,11 @@ function GroupBlockRows({
   const groupHasOpenPayment = members.some(
     (m) => m.paymentStatus === "Pending" || m.paymentStatus === "Failed",
   );
+  // Nog geen betaling, maar wel een aangeboden lesmoment dat de groep niet bevestigde:
+  // dan bevestigt "Markeer hele groep als betaald" het namens de groep.
+  const groupCanMarkPaid =
+    groupHasOpenPayment ||
+    (leader.isAwaitingConfirmation && leader.status !== "Cancelled");
 
   const markGroupPaidMutation = useMutation({
     mutationFn: () => markGroupCashPaid(leader.id),
@@ -581,8 +611,8 @@ function GroupBlockRows({
         studentEmail: leader.studentEmail,
         studentPhone: leader.studentPhone,
         dateOfBirth: leader.dateOfBirth ?? "",
-        isOpenToGrouping: leader.isOpenToGrouping,
         selectedPriceOptionId: optionId,
+        applyPriceToGroup: true,
       }),
     onSuccess: () => {
       toast.success(t("groupPriceSuccess"));
@@ -650,7 +680,7 @@ function GroupBlockRows({
               {t("addMember")}
             </button>
           )}
-        {!readOnly && groupHasOpenPayment && (
+        {!readOnly && groupCanMarkPaid && (
           <button
             type="button"
             disabled={markGroupPaidMutation.isPending}
@@ -697,7 +727,7 @@ function GroupBlockRows({
           !readOnly ? (m) => markMemberPaidMutation.mutate(m.id) : undefined
         }
         onMarkGroupPaid={
-          !readOnly && groupHasOpenPayment
+          !readOnly && groupCanMarkPaid
             ? () => markGroupPaidMutation.mutate()
             : undefined
         }
@@ -804,6 +834,7 @@ function GroupBlockRows({
                 <Badge className="shrink-0 border-0 bg-tennis-green/10 text-tennis-green text-[11px]">
                   {t("members", { count: members.length })}
                 </Badge>
+                <MaxGroupSizeChip max={leader.maxGroupSize} own={members.length} />
               </div>
               <p className="mt-1 text-xs text-gray-500">
                 {formatEnrolledAt(leader.enrolledAt)}
@@ -855,6 +886,7 @@ function GroupBlockRows({
             <Badge className="shrink-0 border-0 bg-tennis-green/10 text-tennis-green text-[11px]">
               {t("members", { count: members.length })}
             </Badge>
+            <MaxGroupSizeChip max={leader.maxGroupSize} own={members.length} />
           </div>
         </td>
 

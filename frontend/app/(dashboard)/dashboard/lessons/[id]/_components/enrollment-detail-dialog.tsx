@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenEndedSeries } from "./use-open-ended-series";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -12,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { EnrollmentStatusBadge } from "./enrollment-status-badge";
 import { btnPrimary, btnSecondary } from "@/lib/styles";
-import { getEnrollmentsWithPreferences } from "@/lib/api/enrollments";
+import { getEnrollmentsWithPreferences, isPriceOptionLocked } from "@/lib/api/enrollments";
 import type { LessonSeriesEnrollmentDto } from "@/lib/api/enrollments";
 import { getLessonSeriePrices } from "@/lib/api/lessonSeriePrices";
 import { getPublicTimeSlots } from "@/lib/api/timeSlots";
@@ -20,6 +21,7 @@ import { collapseParallelPrefs, MIXED_PREF } from "@/lib/preferences";
 import { canEditEnrollment, isHeadTrainerViewer } from "@/lib/auth";
 import type { TimeSlotDto } from "@/lib/api/timeSlots";
 import { MolliePaymentId } from "@/components/dashboard/mollie-payment-id";
+import { PlayerErasureAction } from "@/components/dashboard/player-erasure-action";
 
 const DAY_NAMES_SHORT = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 
@@ -73,6 +75,7 @@ export function EnrollmentDetailDialog({
   onMarkGroupPaid?: () => void;
 }) {
   const t = useTranslations("enrollmentDetail");
+  const openEnded = useOpenEndedSeries();
 
   const { data: prefsData, isLoading: prefsLoading } = useQuery({
     queryKey: ["enrollmentPrefs", seriesId],
@@ -92,12 +95,12 @@ export function EnrollmentDetailDialog({
     enabled: open && onChangeGroupPriceOption != null,
   });
 
-  // De prijsoptie is één gedeelde waarde voor de groep (de leider = `enrollment` draagt de
-  // betaling). Vergrendeld zodra de groep betaald/bevestigd/geannuleerd is — gelijk aan de gate.
-  const groupPriceLocked =
-    enrollment.status === "Confirmed" ||
-    enrollment.status === "PendingPayment" ||
-    enrollment.status === "Cancelled";
+  // Groepskeuze loopt via de leider (= `enrollment`). Vergrendeld zodra een betaling in de groep loopt/geslaagd is
+  // of de groep geannuleerd is — gelijk aan de gate.
+  const groupPriceLocked = isPriceOptionLocked(enrollment, groupMembers);
+
+  const groupPriceMixed =
+    groupMembers?.some((m) => m.selectedPriceOptionId !== enrollment.selectedPriceOptionId) ?? false;
 
   // Voorkeuren van déze inschrijving, geïndexeerd op slot-id.
   const prefMap = useMemo(() => {
@@ -119,6 +122,9 @@ export function EnrollmentDetailDialog({
   const waPhone = enrollment.studentPhone?.replace(/[^0-9+]/g, "").replace(/^\+/, "");
 
   const hasGroup = !!(groupMembers && groupMembers.length > 0);
+  // Algemene antwoorden (één keer per inschrijving) staan bij de leider en krijgen een eigen kop.
+  const generalResponses = enrollment.formResponses.filter((r) => r.scope === 1);
+  const personalResponses = enrollment.formResponses.filter((r) => r.scope !== 1);
   const tabs: { id: TabId; label: string }[] = [
     { id: "gegevens", label: t("sectionBasic") },
     ...(hasGroup ? [{ id: "leden" as TabId, label: t("tabMembers") }] : []),
@@ -286,21 +292,50 @@ export function EnrollmentDetailDialog({
                   </dd>
                 </div>
               )}
+              {enrollment.acceptedTerms && (
+                <DetailRow
+                  label={t("acceptedTerms")}
+                  value={t(enrollment.acceptedTerms.type === "link" ? "acceptedTermsLink" : "acceptedTermsText", {
+                    version: enrollment.acceptedTerms.version,
+                    url: enrollment.acceptedTerms.url ?? "",
+                    date: new Date(enrollment.acceptedTerms.acceptedAt).toLocaleString("nl-BE", {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    }),
+                  })}
+                />
+              )}
               <DetailRow
-                label={t("openToGrouping")}
-                value={enrollment.isOpenToGrouping ? t("yes") : t("no")}
+                label={t("maxGroupSize")}
+                value={openEnded && enrollment.maxGroupSize === 4 ? t("maxGroupSizeMore") : String(enrollment.maxGroupSize)}
               />
             </dl>
+
+            {generalResponses.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                  {t("sectionGeneralResponses")}
+                </h3>
+                <dl className="space-y-3">
+                  {generalResponses.map((r, i) => (
+                    <div key={i}>
+                      <dt className="text-xs text-gray-500">{r.fieldLabel}</dt>
+                      <dd className="mt-0.5 text-sm text-gray-800">{r.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
 
             <div className="space-y-2">
               <h3 className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
                 {t("sectionResponses")}
               </h3>
-              {enrollment.formResponses.length === 0 ? (
+              {personalResponses.length === 0 ? (
                 <p className="text-sm text-gray-400">{t("noResponses")}</p>
               ) : (
                 <dl className="space-y-3">
-                  {enrollment.formResponses.map((r, i) => (
+                  {personalResponses.map((r, i) => (
                     <div key={i}>
                       <dt className="text-xs text-gray-500">{r.fieldLabel}</dt>
                       <dd className="mt-0.5 text-sm text-gray-800">{r.value}</dd>
@@ -328,10 +363,13 @@ export function EnrollmentDetailDialog({
                   </p>
                 ) : (
                   <select
-                    value={enrollment.selectedPriceOptionId ?? ""}
+                    value={groupPriceMixed ? "mixed" : (enrollment.selectedPriceOptionId ?? "")}
                     onChange={(e) => onChangeGroupPriceOption(e.target.value || null)}
                     className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm focus:border-tennis-green focus:outline-none"
                   >
+                    {groupPriceMixed && (
+                      <option value="mixed" disabled>{t("groupPriceMixed")}</option>
+                    )}
                     <option value="">{t("groupPriceNone")}</option>
                     {priceOptions
                       .slice()
@@ -339,6 +377,7 @@ export function EnrollmentDetailDialog({
                       .map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.label} — €{o.totalPrice}
+                          {o.isPublic ? "" : ` ${t("priceOptionHiddenSuffix")}`}
                         </option>
                       ))}
                   </select>
@@ -460,7 +499,16 @@ export function EnrollmentDetailDialog({
         </div>
 
         {/* Footer (vast onderaan; scrollt niet mee) */}
-        <div className="flex shrink-0 justify-end gap-2 border-t border-gray-100 bg-background px-6 py-4">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 bg-background px-6 py-4">
+          {canEdit && !groupMembers && onEdit && (
+            <div className="mr-auto">
+              <PlayerErasureAction
+                kind="enrollments"
+                enrollmentId={enrollment.id}
+                onErased={() => onOpenChange(false)}
+              />
+            </div>
+          )}
           <button
             type="button"
             onClick={() => onOpenChange(false)}

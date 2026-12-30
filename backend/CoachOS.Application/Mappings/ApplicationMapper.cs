@@ -1,3 +1,4 @@
+using CoachOS.Domain.Common;
 using CoachOS.Application.Enrollments.DTOs;
 using CoachOS.Application.LessonSerie.DTOs;
 using CoachOS.Application.OrganizationSettings.DTOs;
@@ -29,6 +30,7 @@ public partial class ApplicationMapper
             MaxRegistrations = request.MaxRegistrations,
             MinAge = request.MinAge,
             MaxAge = request.MaxAge,
+            MinimumAvailableSlots = request.MinimumAvailableSlots,
             IsActive = true,
             AllowSoloEnrollment = request.AllowSoloEnrollment,
             AllowGroupEnrollment = request.AllowGroupEnrollment,
@@ -55,6 +57,9 @@ public partial class ApplicationMapper
             MaxRegistrations = ls.MaxRegistrations,
             MinAge = ls.MinAge,
             MaxAge = ls.MaxAge,
+            MinimumAvailableSlots = ls.MinimumAvailableSlots,
+            MaxGroupSize = GroupSizeRules.SeriesMax(ls.WeeklyTemplate.Select(w => w.MaxStudents)),
+            MaxGroupSizeIsOpenEnded = GroupSizeRules.HasLargeSlots(ls.WeeklyTemplate.Select(w => w.MaxStudents)),
             LessonCount = lessonCount,
             EnrolledCount = enrolledCount,
             TotalCapacity = totalCapacity,
@@ -122,6 +127,8 @@ public partial class ApplicationMapper
             TrainerId = request.TrainerId,
             CourtName = request.CourtName,
             MaxStudents = request.MaxStudents,
+            MinAge = request.MinAge,
+            MaxAge = request.MaxAge,
         };
     }
 
@@ -136,6 +143,8 @@ public partial class ApplicationMapper
             TrainerId = entry.TrainerId,
             CourtName = entry.CourtName,
             MaxStudents = entry.MaxStudents,
+            MinAge = entry.MinAge,
+            MaxAge = entry.MaxAge,
         };
     }
 
@@ -149,6 +158,8 @@ public partial class ApplicationMapper
             EndTime = entry.EndTime.ToString("HH:mm"),
             CourtName = entry.CourtName,
             MaxStudents = entry.MaxStudents,
+            MinAge = entry.MinAge,
+            MaxAge = entry.MaxAge,
         };
     }
 

@@ -107,3 +107,14 @@ resource "scaleway_domain_record" "dmarc" {
   data     = "v=DMARC1; p=none"
   ttl      = 3600
 }
+
+# ── Google site verification ─────────────────────────────────────────────────
+# Proves domain ownership to Google. Was added by hand in the Scaleway console.
+
+resource "scaleway_domain_record" "google_site_verification" {
+  dns_zone = var.domain_name
+  name     = ""
+  type     = "TXT"
+  data     = "google-site-verification=cjNJeWUOWzJbW3bU11mJ4xGhDSXqKmHnYprO49040T8"
+  ttl      = 100
+}

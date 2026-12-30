@@ -33,6 +33,7 @@ export interface AvailableSlotDto {
   endTime: string;
   courtName: string | null;
   remainingCapacity: number;
+  currentCount: number;
 }
 
 export interface NonResponderDto {

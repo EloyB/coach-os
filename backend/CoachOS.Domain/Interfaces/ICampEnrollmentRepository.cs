@@ -1,4 +1,5 @@
 using CoachOS.Domain.Entities;
+using CoachOS.Domain.Models;
 
 namespace CoachOS.Domain.Interfaces;
 
@@ -42,8 +43,18 @@ public interface ICampEnrollmentRepository
     /// <summary>Alle inschrijvingen van een kamp incl. FormResponses (admin-overzicht).</summary>
     Task<List<CampEnrollment>> GetByCampWithResponsesAsync(Guid campId, Guid organizationId, CancellationToken ct = default);
 
+    /// <summary>Tracked, niet-geannuleerde inschrijvingen van een kamp (voor kamp annuleren); org-gescoped.</summary>
+    Task<List<CampEnrollment>> GetActiveByCampAsync(Guid campId, Guid organizationId, CancellationToken ct = default);
+
     /// <summary>Tracked groep incl. leden (voor annuleren); org-gescoped.</summary>
     Task<CampEnrollmentGroup?> GetGroupWithMembersAsync(Guid groupId, Guid organizationId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Zoals <see cref="IEnrollmentRepository.GetConfirmedStudentKeysAsync"/>, voor kampinschrijvingen
+    /// (geen geboortedatum; e-mail = <c>ParticipantEmail</c>).
+    /// </summary>
+    Task<IReadOnlyList<StudentIdentityKey>> GetConfirmedStudentKeysAsync(
+        Guid organizationId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken ct = default);
 
     Task AddAsync(CampEnrollment enrollment, CancellationToken ct = default);
     Task AddGroupAsync(CampEnrollmentGroup group, CancellationToken ct = default);

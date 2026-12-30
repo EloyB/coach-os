@@ -25,6 +25,7 @@ import {
   type CampStep1Data,
 } from "../_types";
 import { formatPrice } from "@/lib/camp-day-selection";
+import { DescriptionView } from "@/components/forms/rich-text-editor";
 
 interface Step3Props {
   step1Data: CampStep1Data;
@@ -91,7 +92,9 @@ export function Step3Review({ step1Data, days, onBack }: Step3Props) {
           {step1Data.name || t("fieldName")}
         </h2>
         {step1Data.description && (
-          <p className="text-sm text-gray-500 mb-3">{step1Data.description}</p>
+          <div className="mb-3">
+            <DescriptionView text={step1Data.description} />
+          </div>
         )}
         <div className="flex flex-wrap gap-2">
           <Chip icon={<Euro size={11} className="text-tennis-green" />}>

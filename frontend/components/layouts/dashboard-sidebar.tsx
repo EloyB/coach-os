@@ -9,24 +9,23 @@ import { CourtLines } from "@/components/ui/court-lines";
 import { LogoMark } from "@/components/ui/logo-mark";
 import { Mono } from "@/components/ui/mono";
 import { TrialSidebarCard } from "@/components/dashboard/trial-sidebar-card";
+import { ActiveStudentsSidebarCard } from "@/components/dashboard/active-students-sidebar-card";
 import { OnboardingSidebarCard } from "@/components/dashboard/onboarding/onboarding-sidebar-card";
 import { navItems } from "@/lib/nav-items";
-import { switchOrganization } from "@/lib/api/auth";
-import { getAuthUser, setAuthUser, setToken, clearAuth, type AuthUser } from "@/lib/auth";
+import { clearAuth } from "@/lib/auth";
+import { switchToOrganization } from "@/lib/organization-switch";
+import { useAuthUser } from "@/lib/hooks/use-auth-user";
 import { getInitials } from "@/lib/utils/initials";
 
 export function DashboardSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const tSwitcher = useTranslations("orgSwitcher");
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const tAccount = useTranslations("account");
+  const user = useAuthUser() ?? null;
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
   const switcherRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setUser(getAuthUser());
-  }, []);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -45,20 +44,7 @@ export function DashboardSidebar() {
     }
     setIsSwitching(true);
     try {
-      const response = await switchOrganization(organizationId);
-      setToken(response.token);
-      const current = getAuthUser();
-      setAuthUser({
-        userId: response.userId,
-        email: response.email,
-        firstName: response.firstName ?? current?.firstName,
-        lastName: response.lastName ?? current?.lastName,
-        organizationId: response.organizationId,
-        role: response.role,
-        memberships: response.memberships,
-        headTrainerClubIds: response.headTrainerClubIds,
-        emailVerified: response.emailVerified,
-      });
+      await switchToOrganization(organizationId);
       setSwitcherOpen(false);
       router.refresh();
       window.location.reload();
@@ -69,7 +55,9 @@ export function DashboardSidebar() {
 
   const role = user?.role ?? null;
   const visibleItems = navItems.filter(
-    (item) => !("adminOnly" in item && item.adminOnly) || role === "Admin"
+    (item) =>
+      (!item.adminOnly || role === "Admin") &&
+      (!item.trainerOnly || role === "Trainer")
   );
 
   const fullName = user
@@ -201,10 +189,16 @@ export function DashboardSidebar() {
       {/* Status van de gratis proef (enkel voor admins) */}
       <TrialSidebarCard user={user} />
 
+      {/* Actieve leerlingen in het abonnementsjaar (enkel voor admins) */}
+      <ActiveStudentsSidebarCard user={user} />
+
       {/* Eerstvolgende onboardingstap (enkel voor admins) */}
       <OnboardingSidebarCard enabled={role === "Admin"} />
 
       {/* Profile */}
+      <Link href="/dashboard/account" className="relative z-10 mx-5 mb-2 text-xs font-medium text-white/80 hover:text-tennis-lime">
+        {tAccount("title")}
+      </Link>
       <div className="relative z-10 mx-2.5 mb-2.5 px-3 py-2.5 bg-black/[.18] rounded-lg flex items-center gap-2.5">
         <div className="w-7 h-7 rounded-full bg-tennis-lime grid place-items-center shrink-0">
           <span className="text-tennis-green font-bold text-[11px]">
@@ -222,6 +216,9 @@ export function DashboardSidebar() {
         <button
           onClick={() => {
             clearAuth();
+            // Bewust een volledige page load: zo verdwijnen ook de React Query-cache en
+            // alle in-memory state van de vorige gebruiker.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.href = "/login";
           }}
           className="text-white/40 hover:text-white/80 transition-colors cursor-pointer"

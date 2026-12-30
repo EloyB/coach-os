@@ -1,5 +1,5 @@
 using CoachOS.Infrastructure.Email;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
 
@@ -39,6 +39,27 @@ public class MjmlTemplateRenderTests
         html.Should().Contain("Voorjaar");
     }
 
+    [TestCase("enrollment-confirmation")]
+    [TestCase("group-member-added")]
+    [TestCase("enrollment-pending-cash")]
+    [TestCase("schedule-confirmation")]
+    [TestCase("schedule-confirmation-multi")]
+    [TestCase("schedule-info")]
+    [TestCase("assignment-moved")]
+    [TestCase("lesson-cancellation")]
+    [TestCase("lesson-rescheduled")]
+    [TestCase("standalone-lesson-invitation")]
+    [TestCase("camp-enrollment-payment")]
+    [TestCase("camp-enrollment-confirmed")]
+    [TestCase("camp-cancellation")]
+    public void PlayerTemplate_TakesContactTextFromTokens(string templateName)
+    {
+        string html = _renderer.Render(templateName, new Dictionary<string, string>());
+
+        html.Should().Contain("{{contactLine}}").And.Contain("{{footerContact}}");
+        html.Should().NotContain("info@coach-os.be");
+    }
+
     [Test]
     public void EmailVerification_RendersCodeAndValidity()
     {
@@ -53,6 +74,27 @@ public class MjmlTemplateRenderTests
         html.Should().Contain("042917");
         html.Should().Contain("Hoi Jan");
         html.Should().Contain("30 minuten");
+        html.Should().NotContain("{{");
+    }
+
+    [Test]
+    public void BillingNotice_RendersHeadingBodyAndButton()
+    {
+        string html = _renderer.Render("billing-notice", new Dictionary<string, string>
+        {
+            ["organizationName"] = "TC Brederode",
+            ["heading"] = "Je abonnement is actief",
+            ["body"] = "We schreven € 59,29 af.",
+            ["buttonLabel"] = "Naar je abonnement",
+            ["buttonUrl"] = "https://app.coach-os.be/dashboard/settings/subscription",
+            ["year"] = "2026",
+        });
+
+        html.Should().Contain("Je abonnement is actief");
+        html.Should().Contain("TC Brederode");
+        html.Should().Contain("€ 59,29");
+        html.Should().Contain("Naar je abonnement");
+        html.Should().Contain("https://app.coach-os.be/dashboard/settings/subscription");
         html.Should().NotContain("{{");
     }
 
@@ -72,6 +114,39 @@ public class MjmlTemplateRenderTests
         html.Should().Contain("TC Brederode");
         html.Should().Contain("04/11/2026");
         html.Should().Contain("https://app.coach-os.be/dashboard");
+        html.Should().NotContain("{{");
+    }
+
+    [Test]
+    public void OrganizationDeletionNotice_RendersDateAndExportLink()
+    {
+        string html = _renderer.Render("organization-deletion-notice", new Dictionary<string, string>
+        {
+            ["organizationName"] = "TC Brederode",
+            ["heading"] = "Je gegevens worden verwijderd op 12/12/2026",
+            ["deletionDate"] = "12/12/2026",
+            ["exportUrl"] = "https://app.coach-os.be/dashboard/settings",
+            ["year"] = "2026",
+        });
+
+        html.Should().Contain("TC Brederode");
+        html.Should().Contain("12/12/2026");
+        html.Should().Contain("https://app.coach-os.be/dashboard/settings");
+        html.Should().Contain("Gegevens exporteren");
+        html.Should().NotContain("{{");
+    }
+
+    [Test]
+    public void OrganizationDeletionCancelled_RendersWithoutPlaceholders()
+    {
+        string html = _renderer.Render("organization-deletion-cancelled", new Dictionary<string, string>
+        {
+            ["organizationName"] = "TC Brederode",
+            ["year"] = "2026",
+        });
+
+        html.Should().Contain("TC Brederode");
+        html.Should().Contain("gaat niet door");
         html.Should().NotContain("{{");
     }
     /// <summary>

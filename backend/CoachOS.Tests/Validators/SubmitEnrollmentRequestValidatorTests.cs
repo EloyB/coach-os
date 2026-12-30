@@ -1,6 +1,6 @@
 using CoachOS.Application.Enrollments.DTOs;
 using CoachOS.Application.Enrollments.Validators;
-using FluentAssertions;
+using AwesomeAssertions;
 using FluentValidation.Results;
 using NUnit.Framework;
 
@@ -21,6 +21,7 @@ public class SubmitEnrollmentRequestValidatorTests
     {
         StudentName = "Leader",
         StudentEmail = "leader@test.be",
+        StudentPhone = "0470 12 34 56",
         DateOfBirth = AdultBirthDate,
         EnrollmentType = "group",
         GroupMembers = new()
@@ -102,6 +103,7 @@ public class SubmitEnrollmentRequestValidatorTests
         {
             StudentName = "Anna",
             StudentEmail = "anna@test.be",
+            StudentPhone = "0470 12 34 56",
             DateOfBirth = AdultBirthDate,
             EnrollmentType = "solo",
         };
@@ -177,4 +179,97 @@ public class SubmitEnrollmentRequestValidatorTests
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.ErrorMessage == "Geboortedatum is verplicht");
     }
+
+    // ── Telefoonnummer ────────────────────────────────────────────────────────
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Validate_MissingPhone_Fails(string? phone)
+    {
+        SubmitEnrollmentRequest request = ValidGroup() with { StudentPhone = phone };
+
+        ValidationResult result = _validator.Validate(request);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.ErrorMessage == "Telefoonnummer is verplicht");
+    }
+
+    [Test]
+    public void Validate_GroupMemberWithoutPhone_IsValid()
+    {
+        SubmitEnrollmentRequest request = ValidGroup() with
+        {
+            GroupMembers = new()
+            {
+                new() { StudentName = "Member A", StudentEmail = "a@test.be", DateOfBirth = AdultBirthDate },
+            },
+        };
+
+        _validator.Validate(request).IsValid.Should().BeTrue();
+    }
+
+    // ── Antwoorden van groepsleden (#411) ────────────────────────────────────
+
+    private static SubmitEnrollmentRequest GroupWithMemberResponses(params FormResponseValueDto[] responses)
+        => ValidGroup() with
+        {
+            GroupMembers = new()
+            {
+                new() { StudentName = "Member A", StudentEmail = "a@test.be", DateOfBirth = AdultBirthDate, Responses = responses.ToList() },
+            },
+        };
+
+    [Test]
+    public void Validate_GroupMemberAnswerWithinLimits_IsValid()
+    {
+        SubmitEnrollmentRequest request = GroupWithMemberResponses(
+            new FormResponseValueDto { FormFieldId = Guid.NewGuid(), Value = new string('x', 1000) });
+
+        _validator.Validate(request).IsValid.Should().BeTrue();
+    }
+
+    [Test]
+    public void Validate_GroupMemberAnswerLongerThanLimit_IsRejected()
+    {
+        SubmitEnrollmentRequest request = GroupWithMemberResponses(
+            new FormResponseValueDto { FormFieldId = Guid.NewGuid(), Value = new string('x', 1001) });
+
+        _validator.Validate(request).Errors
+            .Should().ContainSingle(e => e.ErrorMessage == "Antwoord mag maximaal 1000 karakters zijn");
+    }
+
+    [Test]
+    public void Validate_GroupMemberAnswerWithoutFieldId_IsRejected()
+    {
+        SubmitEnrollmentRequest request = GroupWithMemberResponses(
+            new FormResponseValueDto { FormFieldId = Guid.Empty, Value = "x" });
+
+        _validator.Validate(request).Errors
+            .Should().ContainSingle(e => e.ErrorMessage == "FormFieldId is verplicht");
+    }
+
+    [Test]
+    public void Validate_GroupMemberWithoutAnswers_IsValid()
+    {
+        _validator.Validate(ValidGroup()).IsValid.Should().BeTrue();
+    }
+
+    // ── Maximum aantal personen per tijdslot (#387) ──────────────────────────
+
+    [TestCase(1)]
+    [TestCase(4)]
+    public void Validate_MaxGroupSizeBetweenOneAndFour_IsValid(int max)
+        => _validator.Validate(ValidGroup() with { MaxGroupSize = max }).IsValid.Should().BeTrue();
+
+    [Test]
+    public void Validate_NoMaxGroupSize_IsValid()
+        => _validator.Validate(ValidGroup() with { MaxGroupSize = null }).IsValid.Should().BeTrue();
+
+    [TestCase(0)]
+    [TestCase(5)]
+    [TestCase(-1)]
+    public void Validate_MaxGroupSizeOutsideOneToFour_IsRejected(int max)
+        => _validator.Validate(ValidGroup() with { MaxGroupSize = max }).Errors
+            .Should().ContainSingle(e => e.ErrorMessage.Contains("tussen 1 en 4"));
 }

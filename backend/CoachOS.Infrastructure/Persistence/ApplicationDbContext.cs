@@ -32,6 +32,8 @@ public class ApplicationDbContext(
     public DbSet<Enrollment> Enrollments { get; set; } = null!;
     public DbSet<Payment> Payments { get; set; } = null!;
     public DbSet<Subscription> Subscriptions { get; set; } = null!;
+    public DbSet<SubscriptionPayment> SubscriptionPayments { get; set; } = null!;
+    public DbSet<BillingProfile> BillingProfiles { get; set; } = null!;
     public DbSet<TermsAcceptance> TermsAcceptances { get; set; } = null!;
     public DbSet<EnrollmentForm> EnrollmentForms { get; set; } = null!;
     public DbSet<FormField> FormFields { get; set; } = null!;
@@ -46,6 +48,8 @@ public class ApplicationDbContext(
     public DbSet<HeadTrainerClub> HeadTrainerClubs { get; set; } = null!;
     public DbSet<RescheduleRequest> RescheduleRequests { get; set; } = null!;
     public DbSet<LessonInvitation> LessonInvitations { get; set; } = null!;
+    public DbSet<OrganizationTermsVersion> OrganizationTermsVersions { get; set; } = null!;
+    public DbSet<AgeGroup> AgeGroups { get; set; } = null!;
     public DbSet<OrganizationSettings> OrganizationSettings { get; set; } = null!;
     public DbSet<MollieConnection> MollieConnections { get; set; } = null!;
     public DbSet<OAuthState> OAuthStates { get; set; } = null!;
@@ -66,6 +70,11 @@ public class ApplicationDbContext(
     public DbSet<CampFormResponse> CampFormResponses { get; set; } = null!;
     public DbSet<TrainerAvailability> TrainerAvailabilities { get; set; } = null!;
     public DbSet<EmailOutboxMessage> EmailOutboxMessages { get; set; } = null!;
+    public DbSet<PrivacyErasureReceipt> PrivacyErasureReceipts { get; set; } = null!;
+    // Platform website leads: no organization exists yet; never tenant account data.
+    public DbSet<WebsiteContactEntry> WebsiteContactEntries => Set<WebsiteContactEntry>();
+    public DbSet<WebsiteWaitlistEntry> WebsiteWaitlistEntries { get; set; } = null!;
+    public DbSet<WebsiteWaitlistMail> WebsiteWaitlistMails { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -80,6 +89,8 @@ public class ApplicationDbContext(
         builder.ApplyConfiguration(new EnrollmentConfiguration());
         builder.ApplyConfiguration(new PaymentConfiguration());
         builder.ApplyConfiguration(new SubscriptionConfiguration());
+        builder.ApplyConfiguration(new SubscriptionPaymentConfiguration());
+        builder.ApplyConfiguration(new BillingProfileConfiguration());
         builder.ApplyConfiguration(new TermsAcceptanceConfiguration());
         builder.ApplyConfiguration(new EnrollmentFormConfiguration());
         builder.ApplyConfiguration(new FormFieldConfiguration());
@@ -94,6 +105,8 @@ public class ApplicationDbContext(
         builder.ApplyConfiguration(new RescheduleRequestConfiguration());
         builder.ApplyConfiguration(new LessonInvitationConfiguration());
         builder.ApplyConfiguration(new OrganizationSettingsConfiguration());
+        builder.ApplyConfiguration(new OrganizationTermsVersionConfiguration());
+        builder.ApplyConfiguration(new AgeGroupConfiguration());
         builder.ApplyConfiguration(new MollieConnectionConfiguration());
         builder.ApplyConfiguration(new OAuthStateConfiguration());
         builder.ApplyConfiguration(new CampConfiguration());
@@ -107,6 +120,10 @@ public class ApplicationDbContext(
         builder.ApplyConfiguration(new CampFormResponseConfiguration());
         builder.ApplyConfiguration(new TrainerAvailabilityConfiguration());
         builder.ApplyConfiguration(new EmailOutboxMessageConfiguration());
+        builder.ApplyConfiguration(new PrivacyErasureReceiptConfiguration());
+        builder.ApplyConfiguration(new WebsiteContactEntryConfiguration());
+        builder.ApplyConfiguration(new WebsiteWaitlistEntryConfiguration());
+        builder.ApplyConfiguration(new WebsiteWaitlistMailConfiguration());
 
         ApplyTenantFilters(builder);
     }
@@ -135,6 +152,10 @@ public class ApplicationDbContext(
             _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
         builder.Entity<Subscription>().HasQueryFilter(e =>
             _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
+        builder.Entity<SubscriptionPayment>().HasQueryFilter(e =>
+            _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
+        builder.Entity<BillingProfile>().HasQueryFilter(e =>
+            _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
         builder.Entity<TermsAcceptance>().HasQueryFilter(e =>
             _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
         builder.Entity<ScheduleAssignment>().HasQueryFilter(e =>
@@ -146,6 +167,10 @@ public class ApplicationDbContext(
         builder.Entity<RescheduleRequest>().HasQueryFilter(e =>
             _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
         builder.Entity<LessonInvitation>().HasQueryFilter(e =>
+            _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
+        builder.Entity<OrganizationTermsVersion>().HasQueryFilter(e =>
+            _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
+        builder.Entity<AgeGroup>().HasQueryFilter(e =>
             _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
         builder.Entity<OrganizationSettings>().HasQueryFilter(e =>
             _tenant.OrganizationId == Guid.Empty || e.OrganizationId == _tenant.OrganizationId);
@@ -190,6 +215,29 @@ public class ApplicationDbContext(
         return base.SaveChanges();
     }
 
+    /// <summary>
+    /// Zet ActiveSince bij inschrijvingen die zonder bevestigingslink meteen actief zijn: een nieuwe
+    /// kampinschrijving (PendingPayment of Confirmed) en een nieuwe les-inschrijving die direct Confirmed is
+    /// (handmatig). Lesinschrijvingen via de planning krijgen ActiveSince pas wanneer de leerling de
+    /// mail-link bevestigt (StudentConfirmationService).
+    /// </summary>
+    private void StampActiveSince(DateTime now)
+    {
+        foreach (var entry in ChangeTracker.Entries<Enrollment>())
+        {
+            if (entry.State == EntityState.Added && entry.Entity.ActiveSince is null
+                && entry.Entity.Status == Domain.Enums.EnrollmentStatus.Confirmed)
+                entry.Entity.ActiveSince = now;
+        }
+
+        foreach (var entry in ChangeTracker.Entries<CampEnrollment>())
+        {
+            if (entry.State == EntityState.Added && entry.Entity.ActiveSince is null
+                && entry.Entity.Status is Domain.Enums.EnrollmentStatus.Confirmed or Domain.Enums.EnrollmentStatus.PendingPayment)
+                entry.Entity.ActiveSince = now;
+        }
+    }
+
     private void UpdateAuditFields()
     {
         var now = DateTime.UtcNow;
@@ -206,8 +254,14 @@ public class ApplicationDbContext(
             else if (entry.State == EntityState.Modified)
             {
                 entry.Entity.UpdatedAt = now;
+                if (entry.Entity is SubscriptionPayment payment)
+                    payment.ConcurrencyStamp = Guid.NewGuid();
+                else if (entry.Entity is Subscription subscription)
+                    subscription.ConcurrencyStamp = Guid.NewGuid();
             }
         }
+
+        StampActiveSince(now);
 
         foreach (var entry in
             ChangeTracker.Entries<ApplicationUser>())

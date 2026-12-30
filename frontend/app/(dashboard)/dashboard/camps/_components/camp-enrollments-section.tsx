@@ -41,6 +41,7 @@ import {
   markCampEnrollmentCashPaid,
   type CampEnrollmentDto,
 } from "@/lib/api/camps";
+import { formatDateNL } from "@/lib/date-utils";
 import { enrollmentDisplayStatus } from "@/lib/status-styles";
 import { getAxiosErrorMessages } from "@/lib/utils/api-errors";
 import { canEditEnrollment, isEnrollmentManager } from "@/lib/auth";
@@ -174,8 +175,19 @@ function DuplicateBadge() {
   );
 }
 
-function isCashPending(e: CampEnrollmentDto): boolean {
-  return e.paymentMethod === "Cash" && e.paymentStatus === "Pending";
+// Methode-onafhankelijk, zoals bij lessenreeksen: ook een online-betaling die bleef
+// openstaan of mislukte, kan nadien cash of via overschrijving betaald zijn. Bij een
+// mislukte betaling registreert de backend een nieuwe handmatige betaling. Wacht de
+// inschrijving op betaling zonder dat er al een betaling is (nog geen betaalmethode
+// gekozen), dan registreert de backend meteen een betaalde cash-betaling; enkel voor
+// wie betaalt (solo of groepsleider), want groepsleden hebben geen eigen betaling.
+function canMarkCampPaid(e: CampEnrollmentDto): boolean {
+  if (e.status === "Cancelled") return false;
+  if (e.paymentStatus === "Pending" || e.paymentStatus === "Failed") return true;
+  const ownsPayment = e.enrollmentGroupId == null || e.isGroupLeader;
+  return (
+    ownsPayment && e.status === "PendingPayment" && e.paymentStatus == null
+  );
 }
 
 // ─── Section headers ─────────────────────────────────────────────────────────
@@ -383,7 +395,7 @@ function ActionsMenu({
           <Eye size={13} />
           {t("viewDetails")}
         </button>
-        {isCashPending(enrollment) && (
+        {canMarkCampPaid(enrollment) && (
           <button
             type="button"
             disabled={isMarkingPaid}
@@ -453,7 +465,7 @@ function GroupActionsMenu({
   onAddMember: () => void;
 }) {
   const t = useTranslations("campEnrollmentsTable");
-  const canMarkPaid = isCashPending(leader);
+  const canMarkPaid = canMarkCampPaid(leader);
   if (!canMarkPaid && !canCancel && !canAddMember) return null;
   return (
     <Popover
@@ -620,7 +632,7 @@ function PersonRow({
         markPaidLabel={markPaidLabel}
         open={detailOpen}
         onOpenChange={setDetailOpen}
-        canMarkPaid={isCashPending(enrollment)}
+        canMarkPaid={canMarkCampPaid(enrollment)}
         isMarkingPaid={markPaidMutation.isPending}
         onMarkPaid={() => markPaidMutation.mutate()}
       />
@@ -648,6 +660,11 @@ function PersonRow({
               <p className="mt-0.5 break-all text-xs text-gray-500">
                 {contactLine(enrollment)}
               </p>
+              {enrollment.dateOfBirth && (
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {t("bornOn", { date: formatDateNL(enrollment.dateOfBirth) })}
+                </p>
+              )}
               <p className="mt-0.5 text-xs text-gray-400">
                 {formatEnrolledAt(enrollment.enrolledAt)}
               </p>
@@ -684,6 +701,11 @@ function PersonRow({
         </td>
         <td className="px-4 py-2.5 text-xs text-gray-500">
           <span className="block truncate">{contactLine(enrollment)}</span>
+          {enrollment.dateOfBirth && (
+            <span className="block truncate text-gray-400">
+              {t("bornOn", { date: formatDateNL(enrollment.dateOfBirth) })}
+            </span>
+          )}
         </td>
         <td className="whitespace-nowrap px-4 py-2.5 text-xs text-gray-500">
           {formatEnrolledAt(enrollment.enrolledAt)}
@@ -1149,12 +1171,20 @@ function EnrollmentsTable({
 
 // ─── Sectie (fetch + kop + tabel) ────────────────────────────────────────────
 
-export function CampEnrollmentsSection({ campId }: { campId: string }) {
+export function CampEnrollmentsSection({
+  campId,
+  cancelled = false,
+}: {
+  campId: string;
+  cancelled?: boolean;
+}) {
   const t = useTranslations("campEnrollmentsTable");
   const [copied, setCopied] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const canManage = useCanManage();
+  // Een geannuleerd kamp neemt geen inschrijvingen meer aan (de backend weigert ze ook).
+  const canAdd = canManage && !cancelled;
 
   const { data: enrollments = [], isLoading } = useQuery({
     queryKey: ["campEnrollments", campId],
@@ -1189,7 +1219,7 @@ export function CampEnrollmentsSection({ campId }: { campId: string }) {
         </div>
         <div className="flex items-center gap-2">
           {/* Desktop: knoppen inline */}
-          {canManage && (
+          {canAdd && (
             <button
               type="button"
               onClick={() => setManualOpen(true)}
@@ -1228,7 +1258,7 @@ export function CampEnrollmentsSection({ campId }: { campId: string }) {
               </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-52 p-1 text-sm">
-              {canManage && (
+              {canAdd && (
                 <button
                   type="button"
                   onClick={() => {

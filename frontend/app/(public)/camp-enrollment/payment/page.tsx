@@ -172,15 +172,21 @@ function PaymentChoiceView({ campEnrollmentId, campId, t }: PaymentChoiceViewPro
           />
         )}
 
-        <PaymentOption
-          icon={<Banknote size={20} className="text-tennis-green" />}
-          title={t("payCash")}
-          hint={data.onlineAvailable ? t("payCashHint") : t("payCashOnly")}
-          actionLabel={t("payChoose")}
-          loading={submitting === METHOD_CASH}
-          disabled={submitting !== null}
-          onClick={() => choose(METHOD_CASH)}
-        />
+        {data.manualAvailable && (
+          <PaymentOption
+            icon={<Banknote size={20} className="text-tennis-green" />}
+            title={t("payCash")}
+            hint={data.onlineAvailable ? t("payCashHint") : t("payCashOnly")}
+            actionLabel={t("payChoose")}
+            loading={submitting === METHOD_CASH}
+            disabled={submitting !== null}
+            onClick={() => choose(METHOD_CASH)}
+          />
+        )}
+
+        {!data.onlineAvailable && !data.manualAvailable && (
+          <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{t("payNoMethods")}</p>
+        )}
       </div>
     </div>
   );

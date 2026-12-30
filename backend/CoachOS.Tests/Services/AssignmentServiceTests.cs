@@ -5,7 +5,7 @@ using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
 using CoachOS.Domain.Models;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NUnit.Framework;
@@ -69,6 +69,7 @@ public class AssignmentServiceTests
         // Betaling hangt aan de inschrijving, niet aan het slot: een bevestigde toewijzing
         // mag de admin daarom nog naar een ander tijdslot verplaatsen.
         var newSlotId = Guid.NewGuid();
+        ArrangeSeriesWithSlots(SlotId, newSlotId);
         var assignment = new ScheduleAssignment
         {
             Id = Guid.NewGuid(),
@@ -88,10 +89,24 @@ public class AssignmentServiceTests
         assignment.WeeklyTemplateEntryId.Should().Be(newSlotId);
     }
 
+    private void ArrangeSeriesWithSlots(params Guid[] slotIds)
+    {
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LessonSerie
+            {
+                Id = SeriesId, OrganizationId = OrgId, Name = "Testreeks",
+                WeeklyTemplate = slotIds.Select(id => new WeeklyTemplateEntry
+                    { Id = id, LessonSerieId = SeriesId, DayOfWeek = 1, MaxStudents = 4 }).ToList(),
+            });
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ScheduleAssignment>());
+    }
+
     [Test]
     public async Task UpdateAssignmentAsync_ValidProposed_UpdatesSlot()
     {
         var newSlotId = Guid.NewGuid();
+        ArrangeSeriesWithSlots(SlotId, newSlotId);
         var assignment = new ScheduleAssignment
         {
             Id = Guid.NewGuid(),
@@ -130,6 +145,7 @@ public class AssignmentServiceTests
         };
         var enrollment = new Enrollment
         {
+            MaxGroupSize = 4, // capaciteitstests: het maximum aantal personen speelt hier geen rol
             Id = Guid.NewGuid(), LessonSerieId = SeriesId,
             StudentName = "Bram", ContactEmail = "bram@test.be",
         };
@@ -165,6 +181,7 @@ public class AssignmentServiceTests
     public async Task UpdateAssignmentAsync_ConfirmedMoveWithoutNotify_DoesNotSendEmail()
     {
         var newSlotId = Guid.NewGuid();
+        ArrangeSeriesWithSlots(SlotId, newSlotId);
         var assignment = new ScheduleAssignment
         {
             Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,
@@ -200,8 +217,8 @@ public class AssignmentServiceTests
         var enrollment = PlanningServiceTests.BuildEnrollment("Alice", OrgId, SeriesId);
         enrollment.EnrollmentGroupId = Guid.NewGuid();
 
-        _enrollmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Enrollment> { enrollment });
+        _enrollmentRepo.Setup(r => r.GetByIdAsync(enrollment.Id, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(enrollment);
 
         var result = await _service.CreateGroupAsync(
             SeriesId, new CreateGroupRequest { EnrollmentIds = [enrollment.Id] }, OrgId);
@@ -231,13 +248,14 @@ public class AssignmentServiceTests
             LessonSerieId = SeriesId,
             Members =
             [
-                new() { Status = EnrollmentStatus.Cancelled },
-                new() { Status = EnrollmentStatus.Cancelled },
-                new() { Status = EnrollmentStatus.Cancelled },
+                new() { MaxGroupSize = 4, Status = EnrollmentStatus.Cancelled },
+                new() { MaxGroupSize = 4, Status = EnrollmentStatus.Cancelled },
+                new() { MaxGroupSize = 4, Status = EnrollmentStatus.Cancelled },
             ],
         };
         var activeExistingEnrollment = new Enrollment
         {
+            MaxGroupSize = 4, // capaciteitstests: het maximum aantal personen speelt hier geen rol
             Id = Guid.NewGuid(),
             LessonSerieId = SeriesId,
             Status = EnrollmentStatus.Pending,
@@ -254,6 +272,7 @@ public class AssignmentServiceTests
         };
         var newEnrollment = new Enrollment
         {
+            MaxGroupSize = 4, // capaciteitstests: het maximum aantal personen speelt hier geen rol
             Id = Guid.NewGuid(),
             LessonSerieId = SeriesId,
             Status = EnrollmentStatus.Pending,
@@ -296,9 +315,9 @@ public class AssignmentServiceTests
             LessonSerieId = SeriesId,
             Members =
             [
-                new() { Status = EnrollmentStatus.Confirmed },
-                new() { Status = EnrollmentStatus.Cancelled },
-                new() { Status = EnrollmentStatus.Cancelled },
+                new() { MaxGroupSize = 4, Status = EnrollmentStatus.Confirmed },
+                new() { MaxGroupSize = 4, Status = EnrollmentStatus.Cancelled },
+                new() { MaxGroupSize = 4, Status = EnrollmentStatus.Cancelled },
             ],
         };
         var existing = Enumerable.Range(0, 3).Select(_ => new ScheduleAssignment
@@ -306,7 +325,7 @@ public class AssignmentServiceTests
             Id = Guid.NewGuid(),
             LessonSerieId = SeriesId,
             WeeklyTemplateEntryId = SlotId,
-            Enrollment = new Enrollment { Status = EnrollmentStatus.Confirmed },
+            Enrollment = new Enrollment { MaxGroupSize = 4, Status = EnrollmentStatus.Confirmed },
             Status = ScheduleAssignmentStatus.Proposed,
         }).ToList();
 
@@ -338,6 +357,7 @@ public class AssignmentServiceTests
 
         var enrollment = new Enrollment
         {
+            MaxGroupSize = 4, // capaciteitstests: het maximum aantal personen speelt hier geen rol
             Id = Guid.NewGuid(), LessonSerieId = SeriesId,
             Status = EnrollmentStatus.Pending, StudentName = "Emma Claes",
         };
@@ -375,6 +395,7 @@ public class AssignmentServiceTests
         var series = PlanningServiceTests.BuildSeries(withSlots: true, slotId: SlotId);
         var enrollment = new Enrollment
         {
+            MaxGroupSize = 4, // capaciteitstests: het maximum aantal personen speelt hier geen rol
             Id = Guid.NewGuid(), LessonSerieId = SeriesId,
             Status = EnrollmentStatus.Pending, StudentName = "Emma Claes",
         };
@@ -411,6 +432,7 @@ public class AssignmentServiceTests
         var series = PlanningServiceTests.BuildSeries(withSlots: true, slotId: SlotId);
         var enrollment = new Enrollment
         {
+            MaxGroupSize = 4, // capaciteitstests: het maximum aantal personen speelt hier geen rol
             Id = Guid.NewGuid(), LessonSerieId = SeriesId,
             Status = EnrollmentStatus.Pending, StudentName = "Emma Claes",
         };
@@ -459,9 +481,9 @@ public class AssignmentServiceTests
             {
                 Members =
                 [
-                    new() { Status = EnrollmentStatus.Confirmed },
-                    new() { Status = EnrollmentStatus.Cancelled },
-                    new() { Status = EnrollmentStatus.Cancelled },
+                    new() { MaxGroupSize = 4, Status = EnrollmentStatus.Confirmed },
+                    new() { MaxGroupSize = 4, Status = EnrollmentStatus.Cancelled },
+                    new() { MaxGroupSize = 4, Status = EnrollmentStatus.Cancelled },
                 ],
             },
             Status = ScheduleAssignmentStatus.Proposed,
@@ -471,7 +493,7 @@ public class AssignmentServiceTests
             Id = Guid.NewGuid(),
             LessonSerieId = SeriesId,
             WeeklyTemplateEntryId = newSlotId,
-            Enrollment = new Enrollment { Status = EnrollmentStatus.Confirmed },
+            Enrollment = new Enrollment { MaxGroupSize = 4, Status = EnrollmentStatus.Confirmed },
             Status = ScheduleAssignmentStatus.Proposed,
         }).Append(assignment).ToList();
 
@@ -544,6 +566,7 @@ public class AssignmentServiceTests
         {
             members.Add(new Enrollment
             {
+                MaxGroupSize = 4, // capaciteitstests: het maximum aantal personen speelt hier geen rol
                 Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,
                 StudentName = $"Lid {i}", EnrolledAt = new DateTime(2026, 1, 1).AddDays(i),
                 Status = status, EnrollmentGroupId = groupId,

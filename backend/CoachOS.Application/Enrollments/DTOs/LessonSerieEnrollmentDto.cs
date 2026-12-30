@@ -1,3 +1,5 @@
+using CoachOS.Application.OrganizationTerms.DTOs;
+
 namespace CoachOS.Application.Enrollments.DTOs;
 
 public class LessonSerieEnrollmentDto
@@ -30,7 +32,8 @@ public class LessonSerieEnrollmentDto
     /// <summary>True als deze inschrijving de groepsleider is (draagt de gedeelde betaling).</summary>
     public bool IsGroupLeader { get; set; }
 
-    public bool IsOpenToGrouping { get; set; }
+    /// <summary>Maximum aantal personen waarmee deze inschrijving (of groep) in één tijdslot wil zitten.</summary>
+    public int MaxGroupSize { get; set; }
 
     /// <summary>Gekozen prijsoptie (null = geen optie/legacy prijs). Voor de aanpas-dialog.</summary>
     public Guid? SelectedPriceOptionId { get; set; }
@@ -56,6 +59,16 @@ public class LessonSerieEnrollmentDto
 
     /// <summary>Mollie-referentie (tr_...) om de betaling in het Mollie-dashboard terug te vinden.</summary>
     public string? MolliePaymentId { get; set; }
+
+    /// <summary>
+    /// True als deze inschrijving (of haar groep) een aangeboden lesmoment heeft dat nog
+    /// op bevestiging van de leerling wacht. "Markeer als betaald" bevestigt het dan
+    /// namens de leerling, ook al bestaat er nog geen betaling.
+    /// </summary>
+    public bool IsAwaitingConfirmation { get; set; }
+
+    /// <summary>Aanvaarde algemene voorwaarden van de organisatie; null als er niets aanvaard is.</summary>
+    public AcceptedTermsDto? AcceptedTerms { get; set; }
 
     public List<EnrollmentResponseItemDto> FormResponses { get; set; } = new();
 }

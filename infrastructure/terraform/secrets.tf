@@ -47,6 +47,11 @@ locals {
     # The actual webhook path is /api/webhooks/mollie (handled by the API).
     # ClientId and ClientSecret are manually filled (see resources below).
     "Mollie__WebhookBaseUrl" = "https://app.${var.domain_name}"
+
+    # Platform-billing (clubs betalen hun CoachOS-abonnement aan ons): webhooks van
+    # ons eigen Mollie-account komen op /api/webhooks/mollie-billing. De API-key
+    # zelf is een manuele secret (zie mollie_billing_api_key hieronder).
+    "MollieBilling__WebhookBaseUrl" = "https://app.${var.domain_name}"
   }
 }
 
@@ -80,6 +85,53 @@ resource "scaleway_secret" "super_admin_email" {
   name        = "SuperAdmin__Email"
   description = "E-mail van de eerste system-level super admin — manueel ingevuld"
   tags        = ["coach-os", "manual"]
+}
+
+# Mollie platform-billing API-key — de statische key van het EIGEN Mollie-account
+# van Studio Swyft (eerst test_..., later live_...), los van de Connect-credentials.
+# Zolang deze secret leeg is, draait de API met een fake-client (geen echte betalingen).
+# Op dat Mollie-account moeten SEPA-domiciliëring en kaart voor recurring actief zijn.
+# Vul in via:
+#   scw secret secret-version create <secret_id> data=<test_of_live_key>
+resource "scaleway_secret" "mollie_billing_api_key" {
+  project_id  = var.scw_project_id
+  region      = var.scw_region
+  name        = "MollieBilling__ApiKey"
+  description = "Mollie API-key van het eigen platformaccount (abonnementen) — manueel ingevuld"
+  tags        = ["coach-os", "manual", "mollie"]
+}
+
+# Billit — facturatie van CoachOS-abonnementen. In tegenstelling tot de manuele secrets
+# hierboven maakt Terraform hier meteen een eerste versie aan met de placeholder "NOT_SET":
+# een secret zonder versie laat de API crashen bij het opstarten (zie SECRETS.md). De API
+# behandelt "NOT_SET" als leeg, dus tot de echte waarde ingevuld is draait de fake-facturatie
+# en blijft self-service afrekenen uit. Vul de echte waarde in als NIEUWE versie:
+#   scw secret version create secret-id=<secret_id> data=<waarde>
+# Terraform negeert latere wijzigingen (ignore_changes), dus `tofu apply` overschrijft niets.
+locals {
+  billing_placeholder_secrets = {
+    "Billit__ApiKey"  = "API-key uit MyBillit (Mijn profiel) van het facturerende bedrijf"
+    "Billit__PartyId" = "Id van het facturerende bedrijf in Billit (URL van Mijn bedrijf)"
+  }
+}
+
+resource "scaleway_secret" "billing_placeholder" {
+  for_each    = local.billing_placeholder_secrets
+  project_id  = var.scw_project_id
+  region      = var.scw_region
+  name        = each.key
+  description = "${each.value} — manueel ingevuld (start als NOT_SET)"
+  tags        = ["coach-os", "manual", "billit"]
+}
+
+resource "scaleway_secret_version" "billing_placeholder" {
+  for_each  = local.billing_placeholder_secrets
+  secret_id = scaleway_secret.billing_placeholder[each.key].id
+  data      = "NOT_SET"
+
+  lifecycle {
+    ignore_changes = [data]
+  }
 }
 
 # Mollie Connect OAuth credentials — manueel ingevuld na het aanmaken van het

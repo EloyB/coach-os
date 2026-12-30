@@ -3,7 +3,7 @@ using System.Net.Mime;
 using System.Text;
 using System.Text.RegularExpressions;
 using CoachOS.Infrastructure.Email;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -55,6 +55,15 @@ public class EmailMessageStructureTests
     public void TearDown()
     {
         if (Directory.Exists(_pickupDir)) Directory.Delete(_pickupDir, recursive: true);
+    }
+
+    [TestCase(null)]
+    [TestCase("club@tennis.be")]
+    public void BuildMessage_SetsReplyToOnlyWhenGiven(string? replyTo)
+    {
+        using MailMessage message = _sut.BuildMessage("anna@b.be", "Anna", "Onderwerp", Html, replyTo);
+
+        message.ReplyToList.Select(a => a.Address).Should().Equal(replyTo is null ? [] : [replyTo]);
     }
 
     [Test]

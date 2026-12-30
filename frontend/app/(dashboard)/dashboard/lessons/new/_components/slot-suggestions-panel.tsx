@@ -64,6 +64,8 @@ export function SlotSuggestionsPanel({
           courtName: `${t("courtPrefix")} ${index + 1}`,
           maxStudents: defaults.maxStudents,
           level: defaults.level,
+          minAge: defaults.minAge,
+          maxAge: defaults.maxAge,
         };
       }
     );

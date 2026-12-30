@@ -10,7 +10,7 @@ using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
 using CoachOS.Domain.Models;
 using CoachOS.Tests.TestHelpers;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
@@ -37,6 +37,8 @@ public class StudentConfirmationServiceTests
     private Mock<IPricingService> _pricingService = null!;
     private Mock<IEnrollmentRepository> _enrollmentRepo = null!;
     private Mock<IEmailService> _emailService = null!;
+    private Mock<IEmailOrganizationContext> _mailOrganization = null!;
+    private Mock<CoachOS.Application.Planning.IConfirmationOrchestrationService> _confirmationOrchestration = null!;
     private Mock<ILogger<StudentConfirmationService>> _logger = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
     private StudentConfirmationService _sut = null!;
@@ -91,12 +93,18 @@ public class StudentConfirmationServiceTests
     {
         _tokenRepo = new Mock<IAssignmentConfirmationTokenRepository>();
         _assignmentRepo = new Mock<IScheduleAssignmentRepository>();
+        // Default: geen toewijzingen (Moq gaf anders null voor de lijst). Tests die
+        // toewijzingen nodig hebben, overschrijven dit met een specifiekere setup.
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
         _seriesRepo = new Mock<ILessonSerieRepository>();
         _paymentRepo = new Mock<IPaymentRepository>();
         _paymentService = new Mock<CoachOS.Application.Payments.IPaymentService>();
         _pricingService = new Mock<IPricingService>();
         _enrollmentRepo = new Mock<IEnrollmentRepository>();
         _emailService = new Mock<IEmailService>();
+        _mailOrganization = new Mock<IEmailOrganizationContext>();
+        _confirmationOrchestration = new Mock<CoachOS.Application.Planning.IConfirmationOrchestrationService>();
         _logger = new Mock<ILogger<StudentConfirmationService>>();
         _unitOfWork = new Mock<IUnitOfWork>();
 
@@ -115,6 +123,8 @@ public class StudentConfirmationServiceTests
             _enrollmentRepo.Object,
             _unitOfWork.Object,
             _emailService.Object,
+            _mailOrganization.Object,
+            _confirmationOrchestration.Object,
             _logger.Object,
             TimeProvider.System);
     }
@@ -182,6 +192,8 @@ public class StudentConfirmationServiceTests
             _enrollmentRepo.Object,
             _unitOfWork.Object,
             _emailService.Object,
+            _mailOrganization.Object,
+            _confirmationOrchestration.Object,
             _logger.Object,
             fixedTime);
 
@@ -276,6 +288,8 @@ public class StudentConfirmationServiceTests
         result.IsSuccess.Should().BeTrue();
         series.PlanningStatus.Should().Be(PlanningStatus.Scheduled,
             "de serie moet finaliseren wanneer de no-tracking read aantoont dat alles bevestigd is");
+        enrollment.ActiveSince.Should().NotBeNull(
+            "de leerling telt mee als actieve leerling vanaf het bevestigen via de mail-link");
 
         _tokenRepo.Verify(
             r => r.GetBySeriesAsNoTrackingAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()),
@@ -570,6 +584,9 @@ public class StudentConfirmationServiceTests
 
         group.Members.Should().OnlyContain(m => m.Status == EnrollmentStatus.PendingPayment,
             "de groep moet op PendingPayment staan, niet Confirmed, tot de club de betaling bevestigt");
+
+        // Publieke link zonder tenant: de cash-mail hoort bij de club van het token.
+        _mailOrganization.Verify(m => m.Use(token.OrganizationId), Times.Once);
 
         // De volledige groep (leider inbegrepen) moet aan de per-deelnemer-berekening gevoerd zijn.
         _pricingService.Verify(p => p.CalculatePerParticipantAsync(
@@ -1091,6 +1108,8 @@ public class StudentConfirmationServiceTests
             Method = PaymentMethod.Online,
             Status = PaymentStatus.Failed,
             Amount = 120m,
+            // Niet-EUR: de handmatige betaling moet de valuta overnemen, niet terugvallen op EUR.
+            Currency = "GBP",
         };
         Enrollment enrollment = new()
         {
@@ -1124,6 +1143,7 @@ public class StudentConfirmationServiceTests
         added!.Status.Should().Be(PaymentStatus.Paid);
         added.Method.Should().Be(PaymentMethod.Transfer);
         added.Amount.Should().Be(120m);
+        added.Currency.Should().Be("GBP");
         added.EnrollmentId.Should().Be(enrollmentId);
         enrollment.Status.Should().Be(EnrollmentStatus.Confirmed);
     }
@@ -1245,6 +1265,194 @@ public class StudentConfirmationServiceTests
         members.Should().OnlyContain(m => m.Status == EnrollmentStatus.Confirmed);
     }
 
+    // ── Markeer als betaald vóór de leerling bevestigde ──────────────────────
+
+    [Test]
+    public async Task MarkEnrollmentCashPaid_without_payment_confirms_awaiting_assignment_on_behalf_of_student()
+    {
+        // Leerling kreeg een lesmoment aangeboden maar klikte (nog) niet op de link:
+        // er is geen betaling. Markeren als betaald = bevestigen namens de leerling.
+        Guid orgId = Guid.NewGuid();
+        Guid serieId = Guid.NewGuid();
+        Enrollment enrollment = PlanningServiceTests.BuildEnrollment("Sofie", orgId, serieId);
+        enrollment.Status = EnrollmentStatus.Pending;
+        ScheduleAssignment awaiting = new()
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = orgId,
+            LessonSerieId = serieId,
+            EnrollmentId = enrollment.Id,
+            Status = ScheduleAssignmentStatus.AwaitingConfirmation,
+        };
+        ArrangeNoPayments(enrollment.Id, orgId);
+        _enrollmentRepo.Setup(r => r.GetByIdWithGroupAsync(enrollment.Id, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(enrollment);
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(serieId, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([awaiting]);
+        _confirmationOrchestration
+            .Setup(c => c.AdminConfirmAssignmentAsync(serieId, awaiting.Id, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Ok(true));
+
+        // Act
+        Result result = await _sut.MarkEnrollmentCashPaidAsync(enrollment.Id, orgId, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _confirmationOrchestration.Verify(c => c.AdminConfirmAssignmentAsync(
+            serieId, awaiting.Id, orgId, It.IsAny<CancellationToken>()), Times.Once);
+        _emailService.Verify(e => e.SendEnrollmentConfirmationAsync(
+            enrollment.ContactEmail, It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<IReadOnlyList<string>?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task MarkEnrollmentCashPaid_without_payment_ignores_assignment_that_is_not_awaiting_confirmation()
+    {
+        // Een concepttoewijzing (planning nog niet verstuurd) telt niet: dan valt er
+        // niets namens de leerling te bevestigen.
+        Guid orgId = Guid.NewGuid();
+        Guid serieId = Guid.NewGuid();
+        Enrollment enrollment = PlanningServiceTests.BuildEnrollment("Sofie", orgId, serieId);
+        enrollment.Status = EnrollmentStatus.Pending;
+        ScheduleAssignment proposed = new()
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = orgId,
+            LessonSerieId = serieId,
+            EnrollmentId = enrollment.Id,
+            Status = ScheduleAssignmentStatus.Proposed,
+        };
+        ArrangeNoPayments(enrollment.Id, orgId);
+        _enrollmentRepo.Setup(r => r.GetByIdWithGroupAsync(enrollment.Id, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(enrollment);
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(serieId, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([proposed]);
+
+        // Act
+        Result result = await _sut.MarkEnrollmentCashPaidAsync(enrollment.Id, orgId, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.Code == ErrorCodes.NotFound);
+        _confirmationOrchestration.Verify(c => c.AdminConfirmAssignmentAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task MarkEnrollmentCashPaid_without_payment_does_not_confirm_group_via_plain_member()
+    {
+        // Een gewoon groepslid draagt de betaling niet: via dat lid mag de hele groep
+        // niet ongemerkt bevestigd worden.
+        Guid orgId = Guid.NewGuid();
+        Guid serieId = Guid.NewGuid();
+        (EnrollmentGroup group, Enrollment leader, List<Enrollment> members) = BuildPendingGroup(orgId, serieId);
+        Enrollment member = members.First(m => m.Id != leader.Id);
+        ScheduleAssignment awaiting = new()
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = orgId,
+            LessonSerieId = serieId,
+            EnrollmentGroupId = group.Id,
+            Status = ScheduleAssignmentStatus.AwaitingConfirmation,
+        };
+        ArrangeNoPayments(member.Id, orgId);
+        _enrollmentRepo.Setup(r => r.GetByIdWithGroupAsync(member.Id, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(member);
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(serieId, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([awaiting]);
+
+        // Act
+        Result result = await _sut.MarkEnrollmentCashPaidAsync(member.Id, orgId, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        _confirmationOrchestration.Verify(c => c.AdminConfirmAssignmentAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task MarkGroupCashPaid_without_payments_confirms_awaiting_group_assignment()
+    {
+        Guid orgId = Guid.NewGuid();
+        Guid serieId = Guid.NewGuid();
+        (EnrollmentGroup group, Enrollment leader, List<Enrollment> members) = BuildPendingGroup(orgId, serieId);
+        foreach (Enrollment m in members)
+        {
+            m.Status = EnrollmentStatus.Pending;
+            ArrangeNoPayments(m.Id, orgId);
+        }
+        ScheduleAssignment awaiting = new()
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = orgId,
+            LessonSerieId = serieId,
+            EnrollmentGroupId = group.Id,
+            Status = ScheduleAssignmentStatus.AwaitingConfirmation,
+        };
+        _enrollmentRepo.Setup(r => r.GetByIdWithGroupAsync(leader.Id, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(leader);
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(serieId, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([awaiting]);
+        _confirmationOrchestration
+            .Setup(c => c.AdminConfirmAssignmentAsync(serieId, awaiting.Id, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Ok(true));
+
+        // Act
+        Result result = await _sut.MarkGroupCashPaidAsync(leader.Id, orgId, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _confirmationOrchestration.Verify(c => c.AdminConfirmAssignmentAsync(
+            serieId, awaiting.Id, orgId, It.IsAny<CancellationToken>()), Times.Once);
+        _emailService.Verify(e => e.SendEnrollmentConfirmationAsync(
+            leader.ContactEmail, It.IsAny<string>(), It.IsAny<string>(),
+            It.Is<IReadOnlyList<string>?>(names => names != null && names.Count == 3),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task MarkEnrollmentCashPaid_without_payment_passes_admin_confirm_failure_through()
+    {
+        Guid orgId = Guid.NewGuid();
+        Guid serieId = Guid.NewGuid();
+        Enrollment enrollment = PlanningServiceTests.BuildEnrollment("Sofie", orgId, serieId);
+        enrollment.Status = EnrollmentStatus.Pending;
+        ScheduleAssignment awaiting = new()
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = orgId,
+            LessonSerieId = serieId,
+            EnrollmentId = enrollment.Id,
+            Status = ScheduleAssignmentStatus.AwaitingConfirmation,
+        };
+        ArrangeNoPayments(enrollment.Id, orgId);
+        _enrollmentRepo.Setup(r => r.GetByIdWithGroupAsync(enrollment.Id, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(enrollment);
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(serieId, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([awaiting]);
+        _confirmationOrchestration
+            .Setup(c => c.AdminConfirmAssignmentAsync(serieId, awaiting.Id, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Fail(new Error(ErrorCodes.Validation, "Prijs ontbreekt.")));
+
+        // Act
+        Result result = await _sut.MarkEnrollmentCashPaidAsync(enrollment.Id, orgId, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.Message == "Prijs ontbreekt.");
+        _emailService.Verify(e => e.SendEnrollmentConfirmationAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<IReadOnlyList<string>?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private void ArrangeNoPayments(Guid enrollmentId, Guid orgId)
+    {
+        _paymentRepo.Setup(r => r.GetLatestPendingByEnrollmentIdAsync(enrollmentId, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Payment?)null);
+        _paymentRepo.Setup(r => r.GetLatestFailedByEnrollmentIdAsync(enrollmentId, orgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Payment?)null);
+    }
+
     /// <summary>Bouwt een groep van 3 (leider + 2 leden) op PendingPayment; leden delen de leider-groep.</summary>
     private static (EnrollmentGroup group, Enrollment leader, List<Enrollment> members) BuildPendingGroup(
         Guid orgId, Guid serieId)
@@ -1327,5 +1535,282 @@ public class StudentConfirmationServiceTests
             ScheduleAssignment = source.ScheduleAssignment,
             Enrollment = source.Enrollment,
         };
+    }
+
+    // ── Alternatief slot: maximum aantal personen (#472) ────────────────────────────
+
+    private (string RawToken, Guid SlotAId, Guid SlotBId) ArrangeAlternativePick(
+        int pickerMax, int slotACapacity, int slotAOccupants, int slotAOccupantMax,
+        int slotBOccupants = 0, int slotBOccupantMax = 4)
+    {
+        const string rawToken = "alt-max-token";
+        string hash = HashToken(rawToken);
+        Guid slotAId = Guid.NewGuid();
+        Guid slotBId = Guid.NewGuid();
+
+        LessonSerie series = PlanningServiceTests.BuildSeries(withSlots: true, SeriesId, OrgId, SlotId);
+        series.PlanningStatus = PlanningStatus.AwaitingConfirmation;
+        series.AcceptManualPayment = true;
+        series.WeeklyTemplate.First().MaxStudents = 10;
+        series.WeeklyTemplate.Add(new WeeklyTemplateEntry
+        {
+            Id = slotAId, LessonSerieId = SeriesId, DayOfWeek = 3,
+            StartTime = new TimeOnly(18, 0), EndTime = new TimeOnly(19, 0), MaxStudents = slotACapacity,
+        });
+        series.WeeklyTemplate.Add(new WeeklyTemplateEntry
+        {
+            Id = slotBId, LessonSerieId = SeriesId, DayOfWeek = 4,
+            StartTime = new TimeOnly(18, 0), EndTime = new TimeOnly(19, 0), MaxStudents = 10,
+        });
+
+        Enrollment picker = PlanningServiceTests.BuildEnrollment("Alice", OrgId, SeriesId);
+        picker.MaxGroupSize = pickerMax;
+        ScheduleAssignment declined = new()
+        {
+            Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,
+            WeeklyTemplateEntryId = SlotId, EnrollmentId = picker.Id, Enrollment = picker,
+            Status = ScheduleAssignmentStatus.Declined,
+        };
+
+        List<ScheduleAssignment> existing = [declined];
+        void AddOccupants(Guid slot, int count, int max)
+        {
+            for (int n = 0; n < count; n++)
+            {
+                Enrollment other = PlanningServiceTests.BuildEnrollment($"Occupant{n}", OrgId, SeriesId);
+                other.MaxGroupSize = max;
+                existing.Add(new ScheduleAssignment
+                {
+                    Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,
+                    WeeklyTemplateEntryId = slot, EnrollmentId = other.Id, Enrollment = other,
+                    Status = ScheduleAssignmentStatus.Confirmed,
+                });
+            }
+        }
+        AddOccupants(slotAId, slotAOccupants, slotAOccupantMax);
+        AddOccupants(slotBId, slotBOccupants, slotBOccupantMax);
+
+        AssignmentConfirmationToken token = BuildToken(hash, declined, picker);
+        token.Response = ConfirmationResponse.Declined;
+        _tokenRepo.Setup(r => r.GetByTokenHashAsync(hash, It.IsAny<CancellationToken>())).ReturnsAsync(token);
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(series);
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+        return (rawToken, slotAId, slotBId);
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_HidesSlotWhereOccupantWouldExceedTheirMax_AndShowsCurrentCount()
+    {
+        // Slot A: 1 speler die maximum 1 koos. Slot B: 1 speler met maximum 4.
+        var (raw, slotA, slotB) = ArrangeAlternativePick(
+            pickerMax: 4, slotACapacity: 10, slotAOccupants: 1, slotAOccupantMax: 1,
+            slotBOccupants: 1, slotBOccupantMax: 4);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Select(x => x.WeeklyTemplateEntryId).Should().NotContain(slotA);
+        var b = result.Value!.Single(x => x.WeeklyTemplateEntryId == slotB);
+        b.CurrentCount.Should().Be(1);
+        b.RemainingCapacity.Should().Be(9);
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_PickerWithMax1_DoesNotSeeOccupiedSlots()
+    {
+        var (raw, slotA, slotB) = ArrangeAlternativePick(
+            pickerMax: 1, slotACapacity: 10, slotAOccupants: 0, slotAOccupantMax: 4,
+            slotBOccupants: 1, slotBOccupantMax: 4);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        var ids = result.Value!.Select(x => x.WeeklyTemplateEntryId).ToList();
+        ids.Should().Contain(slotA, "een leeg slot past altijd");
+        ids.Should().NotContain(slotB, "met maximum 1 mag je niet bij iemand erbij");
+        result.Value!.Single(x => x.WeeklyTemplateEntryId == slotA).CurrentCount.Should().Be(0);
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_FourOrMore_HasNoPersonalLimitInLargeSlot()
+    {
+        // Groot slot (20) met al 4 spelers die "4 of meer" koos: een vijfde mag erbij.
+        var (raw, slotA, _) = ArrangeAlternativePick(
+            pickerMax: 4, slotACapacity: 20, slotAOccupants: 4, slotAOccupantMax: 4);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        result.Value!.Select(x => x.WeeklyTemplateEntryId).Should().Contain(slotA);
+    }
+
+    [Test]
+    public async Task PickAlternativeAsync_SlotWhereOccupantWouldExceedMax_IsRefusedBeforeClaimingToken()
+    {
+        var (raw, slotA, _) = ArrangeAlternativePick(
+            pickerMax: 4, slotACapacity: 10, slotAOccupants: 1, slotAOccupantMax: 1);
+
+        var result = await _sut.PickAlternativeAsync(
+            raw,
+            new PickAlternativeRequest { WeeklyTemplateEntryId = slotA, PaymentMethod = (int)PaymentMethod.Cash },
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.Code == ErrorCodes.Validation);
+        _tokenRepo.Verify(r => r.TryTransitionResponseAsync(
+                It.IsAny<Guid>(), It.IsAny<ConfirmationResponse>(), It.IsAny<ConfirmationResponse>(),
+                It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    // ── Alternatief slot: leeftijdsgrenzen van het slot (#418) ──────────────────────
+
+    /// <summary>Geboortedatum voor iemand die op de startdatum van de testreeks (1 mei 2026) <paramref name="age"/> jaar is.</summary>
+    private static DateOnly BornAtAge(int age) => new(2026 - age, 1, 1);
+
+    /// <summary>
+    /// Een geweigerde toewijzing op <see cref="SlotId"/>, met twee alternatieven: slot A (donderdag) met de gegeven
+    /// leeftijdsgrenzen en slot B (vrijdag) zonder grenzen. De keuzer is solo of de leider van een groep.
+    /// </summary>
+    private (string RawToken, Guid SlotAId, Guid SlotBId) ArrangeAgePick(
+        int? pickerAge, int? slotAMinAge, int? slotAMaxAge, params int?[] otherGroupMemberAges)
+    {
+        const string rawToken = "alt-age-token";
+        string hash = HashToken(rawToken);
+        Guid slotAId = Guid.NewGuid();
+        Guid slotBId = Guid.NewGuid();
+
+        LessonSerie series = PlanningServiceTests.BuildSeries(withSlots: true, SeriesId, OrgId, SlotId);
+        series.PlanningStatus = PlanningStatus.AwaitingConfirmation;
+        series.AcceptManualPayment = true;
+        series.WeeklyTemplate.First().MaxStudents = 10;
+        series.WeeklyTemplate.Add(new WeeklyTemplateEntry
+        {
+            Id = slotAId, LessonSerieId = SeriesId, DayOfWeek = 3, StartTime = new TimeOnly(18, 0), EndTime = new TimeOnly(19, 0),
+            MaxStudents = 10, MinAge = slotAMinAge, MaxAge = slotAMaxAge,
+        });
+        series.WeeklyTemplate.Add(new WeeklyTemplateEntry
+        {
+            Id = slotBId, LessonSerieId = SeriesId, DayOfWeek = 4, StartTime = new TimeOnly(18, 0), EndTime = new TimeOnly(19, 0), MaxStudents = 10,
+        });
+
+        Enrollment picker = PlanningServiceTests.BuildEnrollment("Alice", OrgId, SeriesId);
+        picker.DateOfBirth = pickerAge is int a ? BornAtAge(a) : null;
+
+        ScheduleAssignment declined = new()
+        {
+            Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId,
+            WeeklyTemplateEntryId = SlotId, Status = ScheduleAssignmentStatus.Declined,
+        };
+        if (otherGroupMemberAges.Length == 0)
+        {
+            declined.EnrollmentId = picker.Id;
+            declined.Enrollment = picker;
+        }
+        else
+        {
+            List<Enrollment> members = [picker];
+            for (int i = 0; i < otherGroupMemberAges.Length; i++)
+            {
+                Enrollment member = PlanningServiceTests.BuildEnrollment($"Lid{i + 1}", OrgId, SeriesId);
+                member.DateOfBirth = otherGroupMemberAges[i] is int memberAge ? BornAtAge(memberAge) : null;
+                members.Add(member);
+            }
+            EnrollmentGroup group = new()
+            {
+                Id = Guid.NewGuid(), OrganizationId = OrgId, LessonSerieId = SeriesId, LeaderEnrollmentId = picker.Id, Members = members,
+            };
+            declined.EnrollmentGroupId = group.Id;
+            declined.EnrollmentGroup = group;
+        }
+
+        AssignmentConfirmationToken token = BuildToken(hash, declined, picker);
+        token.Response = ConfirmationResponse.Declined;
+        _tokenRepo.Setup(r => r.GetByTokenHashAsync(hash, It.IsAny<CancellationToken>())).ReturnsAsync(token);
+        _seriesRepo.Setup(r => r.GetByIdAsync(SeriesId, OrgId, It.IsAny<CancellationToken>())).ReturnsAsync(series);
+        _assignmentRepo.Setup(r => r.GetBySeriesAsync(SeriesId, OrgId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ScheduleAssignment> { declined });
+        return (rawToken, slotAId, slotBId);
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_HidesSlotOutsideThePickersAge()
+    {
+        // Een volwassene van 35: het jeugdslot (3–6 jaar) wordt niet aangeboden, het open slot wel.
+        (string raw, Guid slotA, Guid slotB) = ArrangeAgePick(pickerAge: 35, slotAMinAge: 3, slotAMaxAge: 6);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        List<Guid> ids = result.Value!.Select(x => x.WeeklyTemplateEntryId).ToList();
+        ids.Should().NotContain(slotA);
+        ids.Should().Contain(slotB);
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_ShowsSlotThatFitsThePickersAge_BoundsAreInclusive()
+    {
+        (string raw, Guid slotA, _) = ArrangeAgePick(pickerAge: 6, slotAMinAge: 3, slotAMaxAge: 6);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        result.Value!.Select(x => x.WeeklyTemplateEntryId).Should().Contain(slotA, "de grenzen zijn inclusief");
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_UnknownDateOfBirth_NeverHidesASlot()
+    {
+        (string raw, Guid slotA, Guid slotB) = ArrangeAgePick(pickerAge: null, slotAMinAge: 3, slotAMaxAge: 6);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        result.Value!.Select(x => x.WeeklyTemplateEntryId).Should().Contain([slotA, slotB]);
+    }
+
+    [Test]
+    public async Task GetAvailableSlotsAsync_Group_HidesSlotWhenOneMemberDoesNotFit()
+    {
+        // Ouder (38) en kind (5): het jeugdslot past enkel voor het kind, dus voor de groep niet.
+        (string raw, Guid slotA, Guid slotB) = ArrangeAgePick(pickerAge: 38, slotAMinAge: 3, slotAMaxAge: 6, otherGroupMemberAges: 5);
+
+        var result = await _sut.GetAvailableSlotsAsync(raw, CancellationToken.None);
+
+        List<Guid> ids = result.Value!.Select(x => x.WeeklyTemplateEntryId).ToList();
+        ids.Should().NotContain(slotA);
+        ids.Should().Contain(slotB);
+    }
+
+    [Test]
+    public async Task PickAlternativeAsync_SlotOutsideTheAge_IsRefusedWithAClearMessage_BeforeClaimingToken()
+    {
+        (string raw, Guid slotA, _) = ArrangeAgePick(pickerAge: 35, slotAMinAge: 3, slotAMaxAge: 6);
+
+        var result = await _sut.PickAlternativeAsync(
+            raw,
+            new PickAlternativeRequest { WeeklyTemplateEntryId = slotA, PaymentMethod = (int)PaymentMethod.Cash },
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.Code == ErrorCodes.Validation
+            && e.Message.Contains("Alice (35 jaar) past niet bij dit tijdslot")
+            && e.Message.Contains("3 tot 6 jaar"));
+        _tokenRepo.Verify(r => r.TryTransitionResponseAsync(
+                It.IsAny<Guid>(), It.IsAny<ConfirmationResponse>(), It.IsAny<ConfirmationResponse>(),
+                It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task PickAlternativeAsync_Group_NamesTheMemberWhoDoesNotFit()
+    {
+        // Het kind (5) past op 16+ niet: de hele groep wordt geweigerd, met de naam van het kind.
+        (string raw, Guid slotA, _) = ArrangeAgePick(pickerAge: 38, slotAMinAge: 16, slotAMaxAge: null, otherGroupMemberAges: 5);
+
+        var result = await _sut.PickAlternativeAsync(
+            raw,
+            new PickAlternativeRequest { WeeklyTemplateEntryId = slotA, PaymentMethod = (int)PaymentMethod.Cash },
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.Message.Contains("Lid1 (5 jaar)") && e.Message.Contains("vanaf 16 jaar"));
     }
 }

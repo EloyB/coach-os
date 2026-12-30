@@ -13,4 +13,6 @@ public record UpdateCampRequest(
     DateTime RegistrationDeadline,
     int? MaxParticipants,
     bool IsActive,
-    List<CreateCampDayRequest> Days);
+    List<CreateCampDayRequest> Days,
+    bool? AcceptOnlinePayment = null,
+    bool? AcceptManualPayment = null);

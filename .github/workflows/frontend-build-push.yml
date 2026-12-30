@@ -27,11 +27,11 @@ jobs:
         working-directory: frontend
 
     steps:
-      - uses: actions/checkout@v4
-      # Zelfde major als het productie-image (frontend/Dockerfile.prod: node:22-alpine).
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      # Zelfde major als het productie-image (frontend/Dockerfile.prod: node:26-alpine).
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '26'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.13'
@@ -46,11 +46,11 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
 
       - name: Login to Scaleway Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: nologin
@@ -58,7 +58,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -66,7 +66,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push (using Dockerfile.prod)
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           file: ./frontend/Dockerfile.prod
@@ -90,7 +90,7 @@ jobs:
         run: sleep 15
 
       - name: Pull new image and restart frontend on VPS
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@v1.2.5
         env:
           SCW_SECRET_KEY: ${{ secrets.SCALEWAY_SECRET_KEY }}
         with:
@@ -109,5 +109,21 @@ jobs:
               [ $i -lt 3 ] && sleep 10 || exit 1
             done
             docker compose up -d --no-deps --force-recreate frontend
-            sleep 5
+            # Wacht tot de nieuwe container echt antwoordt (max 120 s). Zonder deze
+            # check bleef de deploy groen terwijl de API crashte bij het opstarten.
+            wait_healthy() {
+              svc="$1"; shift
+              for i in $(seq 1 24); do
+                if docker compose exec -T "$svc" "$@" >/dev/null 2>&1; then
+                  echo "$svc is gezond na ongeveer $((i * 5)) s"
+                  return 0
+                fi
+                sleep 5
+              done
+              echo "::error::$svc is 120 s na de deploy nog niet gezond"
+              docker compose ps "$svc" || true
+              docker compose logs --tail=100 "$svc" || true
+              return 1
+            }
+            wait_healthy frontend node -e "require('http').get('http://localhost:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
             docker compose ps frontend

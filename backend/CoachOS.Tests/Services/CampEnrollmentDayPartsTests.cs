@@ -8,7 +8,7 @@ using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
 using CoachOS.Domain.Models;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NUnit.Framework;
@@ -39,9 +39,11 @@ public class CampEnrollmentDayPartsTests
         _payments = new Mock<IPaymentService>();
         _unitOfWork = new Mock<IUnitOfWork>();
         _mollie = new Mock<IMollieConnectService>();
-        _sut = new CampEnrollmentService(_camps.Object, _enrollments.Object, _forms.Object, _payments.Object,
-            new Mock<IPaymentRepository>().Object, _unitOfWork.Object, _mollie.Object,
-            new Mock<IEmailService>().Object, NullLogger<CampEnrollmentService>.Instance);
+        _sut = new CampEnrollmentService(_camps.Object, _enrollments.Object, _forms.Object,
+            new Mock<IOrganizationSettingsRepository>().Object, new Mock<IOrganizationTermsRepository>().Object,
+            _payments.Object, new Mock<IPaymentRepository>().Object, _unitOfWork.Object, _mollie.Object,
+            new Mock<IEmailService>().Object, new Mock<IEmailOrganizationContext>().Object,
+            NullLogger<CampEnrollmentService>.Instance);
 
         _camp = new Camp
         {

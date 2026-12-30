@@ -1,3 +1,4 @@
+using CoachOS.Infrastructure.Security;
 using CoachOS.Application.Abstractions;
 using CoachOS.Application.Camps;
 using CoachOS.Application.Camps.DTOs;
@@ -6,7 +7,8 @@ using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
 using CoachOS.Domain.Models;
-using FluentAssertions;
+using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NUnit.Framework;
 
@@ -36,7 +38,8 @@ public class CampServiceEnrollmentDaysTests
         _unitOfWork = new Mock<IUnitOfWork>();
         _sut = new CampService(_camps.Object, _enrollments.Object, _forms.Object,
             new Mock<ITennisClubRepository>().Object, new Mock<IUserLookupService>().Object, _payments.Object,
-            _unitOfWork.Object, new Mock<IPaymentService>().Object);
+            _unitOfWork.Object, new Mock<IPaymentService>().Object, new Mock<IMollieConnectionRepository>().Object,
+            new RichTextSanitizer(), new Mock<IEmailService>().Object, NullLogger<CampService>.Instance);
 
         _camp = new Camp
         {

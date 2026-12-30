@@ -29,6 +29,12 @@ public class CampEnrollmentConfiguration : IEntityTypeConfiguration<CampEnrollme
 
         builder.Property(e => e.TotalAmount).HasColumnType("numeric(10,2)");
 
+        builder.HasOne(e => e.AcceptedTermsVersion)
+            .WithMany()
+            .HasForeignKey(e => e.AcceptedTermsVersionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .IsRequired(false);
+
         builder.HasIndex(e => e.OrganizationId);
         builder.HasIndex(e => e.CampId);
         builder.HasIndex(e => e.ParticipantEmail);

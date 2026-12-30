@@ -1,9 +1,10 @@
 # Verwerkersovereenkomst CoachOS
 
-**Versie:** concept 2026-10 (nog niet in werking)
-**Laatst bijgewerkt:** [DATUM INWERKINGTREDING]
+**Versie:** 2026-12-01
+**In werking vanaf:** 01/12/2026
+**Laatst bijgewerkt:** 01/12/2026
 
-> ⚠️ **Concept — na te lezen door een advocaat (privacyrecht) voor dit live gaat.** Opbouw en inhoud volgen de standaardcontractbepalingen van de Europese Commissie voor de verhouding tussen verwerkingsverantwoordelijke en verwerker (Uitvoeringsbesluit (EU) 2021/915, artikel 28, lid 7 AVG). Advies aan de advocaat: overweeg de officiële tekst van die bepalingen letterlijk over te nemen als Deel A en dit document te behouden als Bijlagen I–IV. Wat nog in de software gebouwd moet worden, staat als **[TE BOUWEN]**.
+Opbouw en inhoud volgen de standaardcontractbepalingen van de Europese Commissie voor de verhouding tussen verwerkingsverantwoordelijke en verwerker (Uitvoeringsbesluit (EU) 2021/915, artikel 28, lid 7 AVG).
 
 Deze verwerkersovereenkomst maakt deel uit van de [algemene voorwaarden](./algemene-voorwaarden-clubs.md). Ze wordt aanvaard bij de registratie van een account op CoachOS. We bewaren welke versie aanvaard werd en wanneer.
 
@@ -108,7 +109,7 @@ Wat nog niet bekend is, wordt aangevuld zodra het beschikbaar is.
 
 ## 11. Aansprakelijkheid
 
-Voor de aansprakelijkheid tussen partijen gelden de beperkingen uit artikel 12 van de algemene voorwaarden. Die beperkingen doen geen afbreuk aan de rechten van betrokkenen uit artikel 82 AVG. **[VRAAG VOOR DE ADVOCAAT: moet dit plafond ook gelden voor privacy-inbreuken, of is een apart, hoger plafond aangewezen?]**
+Voor de aansprakelijkheid tussen partijen gelden de beperkingen uit artikel 12 van de algemene voorwaarden. Die beperkingen doen geen afbreuk aan de rechten van betrokkenen uit artikel 82 AVG.
 
 ## 12. Toepasselijk recht
 
@@ -134,7 +135,7 @@ Op deze overeenkomst is Belgisch recht van toepassing. Bevoegd is de onderneming
 
 De verwerker slaat **geen** betaalkaart- of bankrekeninggegevens van spelers op. Die vult de betaler rechtstreeks in bij de betaalprovider van de Klant (zie Bijlage III).
 
-**Bijzondere categorieën van persoonsgegevens**: niet beoogd. Antwoorden op eigen formuliervragen van de Klant worden echter ongefilterd opgeslagen en komen ook in de exports terecht. Alleen een vraag naar allergieën of aandachtspunten is toegelaten, als de Klant die bewust toevoegt voor de veiligheid van de deelnemers. Daarvoor is de Klant verantwoordelijk (artikel 8.4 van de algemene voorwaarden). **[TE BOUWEN: waarschuwing in de formulierbouwer]**
+**Bijzondere categorieën van persoonsgegevens**: niet beoogd. Antwoorden op eigen formuliervragen van de Klant worden echter ongefilterd opgeslagen en komen ook in de exports terecht. Alleen een vraag naar allergieën of aandachtspunten is toegelaten, als de Klant die bewust toevoegt voor de veiligheid van de deelnemers. Daarvoor is de Klant verantwoordelijk (artikel 8.4 van de algemene voorwaarden). De formulierbouwer toont een waarschuwing zodra de Klant een eigen vraag toevoegt.
 
 **Aard en doeleinden van de verwerking**
 - Opslaan en beheren van inschrijvingen voor lessenreeksen, losse lessen en kampen.
@@ -146,8 +147,9 @@ De verwerker slaat **geen** betaalkaart- of bankrekeninggegevens van spelers op.
 - Technische logging voor beveiliging en foutopsporing.
 
 **Duur en bewaring**
-- Zolang de Klant een account heeft, beslist de Klant zelf over het bewaren van zijn gegevens, binnen de mogelijkheden van de Dienst. De persoonsgegevens van spelers worden automatisch verwijderd of geanonimiseerd 24 maanden na het einde van de laatste lessenreeks, les of kamp waarvoor ze ingeschreven waren. Dat stemt overeen met de voorwaarden voor spelers (`algemene-voorwaarden-inschrijving.md`, art. 11.5). De Klant kan inschrijvingen ook eerder laten verwijderen. **[TE BOUWEN: de Dienst kan vandaag geen inschrijvingen of spelergegevens verwijderen, en de automatische verwijdering na 24 maanden bestaat nog niet]**
-- Na het einde van de dienstverlening: zie artikel 10. **[TE BOUWEN: er bestaat nog geen proces om een organisatie volledig te verwijderen; tot dat gebouwd is, moet het manueel en gedocumenteerd gebeuren]**
+- Zolang de Klant een account heeft, beslist de Klant zelf over het bewaren van zijn gegevens, binnen de mogelijkheden van de Dienst. De persoonsgegevens van spelers worden uiterlijk 24 maanden na het einde van de laatste lessenreeks, les of kamp waarvoor ze ingeschreven waren verwijderd of geanonimiseerd. Dat stemt overeen met de voorwaarden voor spelers (`algemene-voorwaarden-inschrijving.md`, art. 11.5). Is er voor die inschrijving een betaling geregistreerd, dan worden naam, contactgegevens, geboortedatum, notities en antwoorden gewist, en blijft alleen de betaling zelf (bedrag, datum, status en referentie) bewaard, zonder gegevens die naar de speler verwijzen. Zo kan de Klant zijn boekhoudkundige verplichtingen nakomen. De betaalprovider van de Klant (Mollie) bewaart haar eigen gegevens over de betaling, zoals de oorspronkelijke omschrijving, onder de overeenkomst tussen de Klant en Mollie. De Klant kan inschrijvingen ook eerder laten verwijderen, via de functie "Speler verwijderen" in de Dienst. De Dienst bevat een automatische verwijdering voor die termijn. Die staat nog niet aan, omdat nog geen enkele inschrijving de termijn van 24 maanden bereikt heeft; ze wordt ingeschakeld voor dat gebeurt.
+- Verstuurde service-e-mails blijven in de verzendwachtrij, en verlopen inlog- en bevestigingslinks blijven als hash bewaard, zolang de Klant een account heeft. Ze worden nog niet automatisch eerder opgeruimd.
+- Na het einde van de dienstverlening: zie artikel 10. De Klant kan zijn gegevens vooraf exporteren (ZIP met alle gegevens van de organisatie). De verwerker verwijdert de organisatie met een gedocumenteerde functie, ten vroegste 90 dagen na het einde van de proefperiode of het abonnement.
 - Technische logs: 7 dagen.
 - Eenmalige links en codes verlopen automatisch:
 
@@ -163,8 +165,9 @@ De verwerker slaat **geen** betaalkaart- of bankrekeninggegevens van spelers op.
 ## Bijlage II — Technische en organisatorische maatregelen
 
 **Locatie en hosting**
-- Alle applicatiegegevens staan in datacenters van Scaleway in Parijs, Frankrijk (regio `fr-par`).
-- De database is een beheerde PostgreSQL-database. De server staat in een afgeschermd netwerk: de firewall en de security group laten alleen HTTPS, HTTP (dat doorverwijst naar HTTPS) en SSH binnen. fail2ban is actief.
+- Alle applicatiegegevens staan in datacenters van Scaleway in Parijs, Frankrijk (regio `fr-par`). Een versleutelde back-up staat bij Scaleway in Amsterdam, Nederland (regio `nl-ams`); zie "Beschikbaarheid en back-ups".
+- De server staat in een afgeschermd netwerk: de firewall en de security group laten alleen HTTPS, HTTP (dat doorverwijst naar HTTPS) en SSH binnen. fail2ban is actief.
+- De database is een beheerde PostgreSQL-database. Ze is niet beperkt tot het netwerk van de server, zodat de ontwikkelaars van de verwerker ook op afstand beheer en support kunnen doen. Toegang vereist altijd een databasegebruiker met wachtwoord en een versleutelde verbinding (TLS).
 
 **Versleuteling**
 - Al het verkeer met de Dienst loopt over HTTPS (TLS 1.2/1.3, HSTS).
@@ -183,10 +186,13 @@ De verwerker slaat **geen** betaalkaart- of bankrekeninggegevens van spelers op.
 - Alleen de bestuurder en door Studio Swyft aangestelde ontwikkelaars, die gebonden zijn aan geheimhouding, hebben technische toegang tot de productieomgeving. Ze krijgen die toegang alleen als het nodig is voor beheer, support of het oplossen van fouten.
 - Toegang tot de server verloopt via SSH met sleutels, niet met wachtwoorden. De logviewer en de monitoring zijn afgeschermd met een login.
 - Geheime sleutels en wachtwoorden staan in Scaleway Secret Manager, niet in de broncode. Ze worden periodiek vernieuwd: de API-sleutel om de 90 dagen, de JWT-sleutel om de 180 dagen en het databasewachtwoord jaarlijks.
-- **[TE VERBETEREN, aanbevolen vóór inwerkingtreding: aparte database-gebruikers met minimale rechten, inclusief een read-only rol voor support; SSH niet als `root`; logviewer en monitoring niet publiek bereikbaar of extra afgeschermd.]**
+- De Dienst gebruikt één eigen databasegebruiker. Voor support en analyse bestaan aparte databasegebruikers die alleen kunnen lezen.
 
 **Beschikbaarheid en back-ups**
-- De beheerde database maakt automatisch back-ups bij Scaleway. **[INVULLEN: bewaartermijn van de back-ups — staat nu op de standaardinstelling van Scaleway; expliciet instellen en hier vermelden]**
+- De beheerde database maakt elke dag automatisch een back-up bij Scaleway in Parijs. Die back-ups worden 14 dagen bewaard.
+- Daarnaast maakt de server elke nacht een versleutelde kopie van de database en van de encryptiesleutels van de Dienst. Die kopie gaat naar een aparte opslag bij Scaleway in Amsterdam, in een afzonderlijk project met eigen toegangssleutels. Ze is versleuteld met een sleutel die ook buiten Scaleway bewaard wordt. Van die kopieën worden de laatste 14 dagelijkse en 8 wekelijkse bewaard.
+- Gewiste gegevens verdwijnen dus uiterlijk na ongeveer 8 weken uit alle back-ups. Tot dan worden ze niet gebruikt, behalve om de Dienst na een incident te herstellen.
+- Het terugzetten van een back-up is getest.
 - E-mails worden via een wachtrij met herhaalpogingen verstuurd, zodat een tijdelijke storing geen berichten doet verloren gaan.
 
 **Logging en monitoring**
@@ -196,16 +202,16 @@ De verwerker slaat **geen** betaalkaart- of bankrekeninggegevens van spelers op.
 - Elke wijziging gaat via code review en geautomatiseerde tests voor ze in productie komt. Testomgevingen gebruiken fictieve gegevens.
 
 **Organisatorisch**
-- Er is een procedure voor datalekken, met melding binnen 48 uur (artikel 8). **[TE DOEN: korte interne procedure op papier zetten]**
+- Er is een schriftelijke interne procedure voor datalekken, met melding aan de Klant binnen 48 uur (artikel 8).
 - De Dienst bevat geen trackers, advertenties of analysediensten van derden.
 
 ## Bijlage III — Subverwerkers
 
 | Subverwerker | Vestiging | Wat | Locatie van de gegevens | Waarborg |
 |---|---|---|---|---|
-| **Scaleway SAS** | Frankrijk | Hosting van server en database, opslag van geheime sleutels, DNS en het versturen van e-mails (Transactional Email) | Parijs, Frankrijk (EU) | Verwerkersovereenkomst van Scaleway |
+| **Scaleway SAS** | Frankrijk | Hosting van server en database, opslag van geheime sleutels, DNS, het versturen van e-mails (Transactional Email) en opslag van versleutelde back-ups | Parijs, Frankrijk (EU); versleutelde back-ups in Amsterdam, Nederland (EU) | Verwerkersovereenkomst van Scaleway |
 | **Google Ireland Ltd** (Google Workspace) | Ierland | Ontvangst en opslag van e-mail naar @coach-os.be-adressen, zoals supportvragen van de Klant die persoonsgegevens kunnen bevatten | EU/wereldwijd | Cloud Data Processing Addendum van Google, met standaardcontractbepalingen en EU-US Data Privacy Framework |
-| **GitHub Inc.** | Verenigde Staten | Uitvoeren van database-updates bij een nieuwe versie van de Dienst. Er worden geen gegevens gekopieerd, maar er is tijdens die stap wel technische toegang. | VS | GitHub Data Protection Agreement, met standaardcontractbepalingen en EU-US Data Privacy Framework. **[WORDT GESCHRAPT: de database-updates verhuizen naar de eigen server in Frankrijk, waarna GitHub geen subverwerker meer is — issue #260]** |
+| **GitHub Inc.** | Verenigde Staten | Uitvoeren van database-updates bij een nieuwe versie van de Dienst. Er worden geen gegevens gekopieerd, maar er is tijdens die stap wel technische toegang. | VS | GitHub Data Protection Agreement, met standaardcontractbepalingen en EU-US Data Privacy Framework. |
 
 **Geen subverwerker: de betaalprovider van de Klant.** Online betalingen van spelers verlopen via het eigen Mollie-account van de Klant, dat de Klant zelf aan CoachOS koppelt. Mollie B.V. (Nederland) handelt die betalingen af op basis van de overeenkomst tussen de Klant en Mollie. CoachOS stuurt Mollie alleen het bedrag, een omschrijving en technische referenties. Naam en e-mailadres vult de betaler zelf in bij Mollie.
 

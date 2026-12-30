@@ -146,8 +146,12 @@ function TierCard({
           : `of €${tier.priceYearly} per jaar`}
       </p>
 
-      <div className="mt-3 min-h-[22px]">
-        {billing === "yearly" ? (
+      <div className="mt-3 min-h-[22px] md:min-h-[80px] lg:min-h-[56px]">
+        {billing === "yearly" && tier.yearlyOffer ? (
+          <p className="text-xs font-semibold text-tennis-lime">
+            {tier.yearlyOffer}
+          </p>
+        ) : billing === "yearly" ? (
           <span
             className={cn(
               "inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",

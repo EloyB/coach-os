@@ -15,7 +15,7 @@ public class LessonSerieConfiguration : IEntityTypeConfiguration<LessonSerie>
             .HasMaxLength(200);
 
         builder.Property(ls => ls.Description)
-            .HasMaxLength(1000);
+            .HasMaxLength(5000);
 
         builder.Property(ls => ls.Price)
             .HasPrecision(10, 2);
@@ -25,6 +25,9 @@ public class LessonSerieConfiguration : IEntityTypeConfiguration<LessonSerie>
 
         builder.Property(ls => ls.MaxAge)
             .HasDefaultValue(99);
+
+        builder.Property(ls => ls.MinimumAvailableSlots)
+            .HasDefaultValue(1);
 
         builder.Property(ls => ls.PaymentMode)
             .IsRequired()

@@ -35,6 +35,7 @@ export function CampAddMemberDialog({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
   const { data: form } = useQuery({
@@ -49,6 +50,7 @@ export function CampAddMemberDialog({
         participantName: name,
         participantEmail: email,
         participantPhone: phone || null,
+        dateOfBirth,
         responses: Object.entries(answers)
           .filter(([, value]) => value !== "")
           .map(([campFormFieldId, value]) => ({ campFormFieldId, value })),
@@ -61,6 +63,7 @@ export function CampAddMemberDialog({
       setName("");
       setEmail("");
       setPhone("");
+      setDateOfBirth("");
       setAnswers({});
     },
     onError: (error) => {
@@ -83,11 +86,12 @@ export function CampAddMemberDialog({
           }}
         >
           <CampParticipantFields
-            values={{ name, email, phone }}
+            values={{ name, email, phone, dateOfBirth }}
             onChange={(patch) => {
               if (patch.name !== undefined) setName(patch.name);
               if (patch.email !== undefined) setEmail(patch.email);
               if (patch.phone !== undefined) setPhone(patch.phone);
+              if (patch.dateOfBirth !== undefined) setDateOfBirth(patch.dateOfBirth);
             }}
             form={form}
             answers={answers}

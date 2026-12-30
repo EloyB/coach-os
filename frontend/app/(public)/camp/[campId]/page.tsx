@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { OrganizationTermsAcceptance } from "@/components/forms/organization-terms";
+import { EnrollmentLegalNotice } from "@/components/forms/enrollment-legal-notice";
 import {
   CalendarDays,
   Clock,
@@ -36,6 +38,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { CampDayPicker } from "@/components/camps/camp-day-picker";
 import { formatDateNL, formatDateShort } from "@/lib/date-utils";
 import { formatPrice } from "@/lib/camp-day-selection";
+import { formatTodayAsIsoDate, getBirthDateError, type BirthDateError } from "@/lib/birth-date";
+import { DescriptionView } from "@/components/forms/rich-text-editor";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -48,7 +52,29 @@ const LEVEL_KEYS: Record<number, "level1" | "level2" | "level3"> = {
   3: "level3",
 };
 
-type GroupMember = { name: string; email: string };
+type GroupMember = {
+  name: string;
+  email: string;
+  dateOfBirth: string;
+  /** Antwoorden van dit groepslid op de extra vragen, per formulierveld. */
+  fieldValues: Record<string, string>;
+};
+type MemberErrors = {
+  name?: string;
+  email?: string;
+  dateOfBirth?: string;
+  /** Fouten op de extra vragen van dit groepslid, per formulierveld. */
+  fields?: Record<string, string>;
+};
+
+/** De antwoorden van één persoon (leider of groepslid) op de extra vragen. */
+type AnswerScope = {
+  /** Maakt de radio-groepen per persoon uniek. */
+  idPrefix: string;
+  values: Record<string, string>;
+  errors: Record<string, string>;
+  onChange: (fieldId: string, value: string) => void;
+};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -82,6 +108,9 @@ export default function CampEnrollPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // De versie waarmee akkoord gegaan is: wijzigen de voorwaarden, dan staat het vinkje vanzelf weer uit.
+  const [acceptedTermsId, setAcceptedTermsId] = useState<string | null>(null);
+  const [showTermsError, setShowTermsError] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Form values
@@ -89,12 +118,15 @@ export default function CampEnrollPage() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [baseErrors, setBaseErrors] = useState<{
     firstName?: string;
     lastName?: string;
     email?: string;
+    phone?: string;
+    dateOfBirth?: string;
   }>({});
 
   // Gekozen dagdelen
@@ -104,9 +136,7 @@ export default function CampEnrollPage() {
   // Enrollment type
   const [enrollmentType, setEnrollmentType] = useState<"solo" | "group">("solo");
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
-  const [memberErrors, setMemberErrors] = useState<
-    Record<number, { name?: string; email?: string }>
-  >({});
+  const [memberErrors, setMemberErrors] = useState<Record<number, MemberErrors>>({});
 
   const user = getAuthUser();
   const isAdminOrTrainer = user?.role === "Admin" || user?.role === "Trainer";
@@ -144,7 +174,10 @@ export default function CampEnrollPage() {
 
   function addGroupMember() {
     if (groupMembers.length >= 3) return;
-    setGroupMembers((prev) => [...prev, { name: "", email: "" }]);
+    setGroupMembers((prev) => [
+      ...prev,
+      { name: "", email: "", dateOfBirth: "", fieldValues: {} },
+    ]);
   }
 
   function removeGroupMember(index: number) {
@@ -158,7 +191,7 @@ export default function CampEnrollPage() {
 
   function updateGroupMember(
     index: number,
-    field: "name" | "email",
+    field: "name" | "email" | "dateOfBirth",
     value: string
   ) {
     setGroupMembers((prev) =>
@@ -173,15 +206,48 @@ export default function CampEnrollPage() {
     }
   }
 
+  function setMemberFieldValue(index: number, fieldId: string, value: string) {
+    setGroupMembers((prev) =>
+      prev.map((m, i) =>
+        i === index ? { ...m, fieldValues: { ...m.fieldValues, [fieldId]: value } } : m
+      )
+    );
+    if (memberErrors[index]?.fields?.[fieldId]) {
+      setMemberErrors((prev) => {
+        const fields = { ...prev[index]?.fields };
+        delete fields[fieldId];
+        return { ...prev, [index]: { ...prev[index], fields } };
+      });
+    }
+  }
+
   // ─── Validation ─────────────────────────────────────────────────────────
 
+  const birthDateErrorMessages: Record<BirthDateError, string> = {
+    required: t("requiredField"),
+    invalid: t("birthDateInvalid"),
+    future: t("birthDateInFuture"),
+    implausible: t("birthDateImplausible"),
+  };
+
+  function validateBirthDate(value: string): string | undefined {
+    const error = getBirthDateError(value);
+    return error ? birthDateErrorMessages[error] : undefined;
+  }
+
   function validate(): boolean {
+    const termsMissing = !!camp?.terms && acceptedTermsId !== camp.terms.versionId;
+    setShowTermsError(termsMissing);
+
     const errors: typeof baseErrors = {};
     if (!firstName.trim()) errors.firstName = t("requiredField");
     if (!lastName.trim()) errors.lastName = t("requiredField");
     if (!email.trim()) errors.email = t("requiredField");
     else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
       errors.email = t("requiredField");
+    if (!phone.trim()) errors.phone = t("requiredField");
+    const birthDateError = validateBirthDate(dateOfBirth);
+    if (birthDateError) errors.dateOfBirth = birthDateError;
     setBaseErrors(errors);
 
     const fErrors: Record<string, string> = {};
@@ -194,15 +260,25 @@ export default function CampEnrollPage() {
     }
     setFieldErrors(fErrors);
 
-    const mErrors: Record<number, { name?: string; email?: string }> = {};
+    const mErrors: Record<number, MemberErrors> = {};
     if (enrollmentType === "group") {
       groupMembers.forEach((m, i) => {
-        const e: { name?: string; email?: string } = {};
+        const e: MemberErrors = {};
         if (!m.name.trim()) e.name = t("requiredField");
         if (!m.email.trim()) e.email = t("requiredField");
         else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.email))
           e.email = t("requiredField");
-        if (e.name || e.email) mErrors[i] = e;
+        const memberBirthDateError = validateBirthDate(m.dateOfBirth);
+        if (memberBirthDateError) e.dateOfBirth = memberBirthDateError;
+        // Elk groepslid beantwoordt dezelfde verplichte vragen als de leider.
+        const memberFieldErrors: Record<string, string> = {};
+        for (const field of form?.fields ?? []) {
+          if (field.isRequired && !m.fieldValues[field.id]?.trim()) {
+            memberFieldErrors[field.id] = t("requiredField");
+          }
+        }
+        if (Object.keys(memberFieldErrors).length > 0) e.fields = memberFieldErrors;
+        if (e.name || e.email || e.dateOfBirth || e.fields) mErrors[i] = e;
       });
     }
     setMemberErrors(mErrors);
@@ -212,10 +288,28 @@ export default function CampEnrollPage() {
 
     return (
       !noDays &&
+      !termsMissing &&
       Object.keys(errors).length === 0 &&
       Object.keys(fErrors).length === 0 &&
       Object.keys(mErrors).length === 0
     );
+  }
+
+  /** Antwoorden van de leider op de extra vragen. */
+  const leaderAnswers: AnswerScope = {
+    idPrefix: "leader",
+    values: fieldValues,
+    errors: fieldErrors,
+    onChange: setFieldValue,
+  };
+
+  function memberAnswers(index: number): AnswerScope {
+    return {
+      idPrefix: `member-${index}`,
+      values: groupMembers[index]?.fieldValues ?? {},
+      errors: memberErrors[index]?.fields ?? {},
+      onChange: (fieldId, value) => setMemberFieldValue(index, fieldId, value),
+    };
   }
 
   // ─── Submit ─────────────────────────────────────────────────────────────
@@ -227,23 +321,28 @@ export default function CampEnrollPage() {
 
     setSubmitting(true);
     try {
-      const responses = Object.entries(fieldValues)
-        .filter(([, v]) => v.trim())
-        .map(([campFormFieldId, value]) => ({ campFormFieldId, value }));
+      const toResponses = (values: Record<string, string>) =>
+        Object.entries(values)
+          .filter(([, v]) => v.trim())
+          .map(([campFormFieldId, value]) => ({ campFormFieldId, value }));
+      const responses = toResponses(fieldValues);
 
       const result = await submitCampEnrollment(campId, {
         participantName: `${firstName.trim()} ${lastName.trim()}`,
         participantEmail: email.trim(),
-        participantPhone: phone.trim() || undefined,
+        participantPhone: phone.trim(),
+        dateOfBirth,
         responses,
         days: selection,
         enrollmentType,
+        acceptedTermsVersionId: acceptedTermsId ?? undefined,
         groupMembers:
           enrollmentType === "group" && groupMembers.length > 0
             ? groupMembers.map((m) => ({
                 participantName: m.name.trim(),
                 participantEmail: m.email.trim(),
-                responses: [],
+                dateOfBirth: m.dateOfBirth,
+                responses: toResponses(m.fieldValues),
               }))
             : undefined,
       });
@@ -263,6 +362,8 @@ export default function CampEnrollPage() {
       // Een volzet dagdeel of ongeldige keuze komt als leesbare melding terug van de server.
       const message = getAxiosErrorMessages(err, t("submitError"))[0];
       setSubmitError(message ?? t("submitError"));
+      // Zijn de voorwaarden intussen gewijzigd, dan moet de speler de nieuwe zien.
+      getPublicCamp(campId).then(setCamp).catch(() => {});
       setSubmitting(false);
     }
   }
@@ -275,13 +376,14 @@ export default function CampEnrollPage() {
 
   // ─── Custom field renderer ──────────────────────────────────────────────
 
-  function renderCustomField(field: CampFormFieldDto) {
-    const value = fieldValues[field.id] ?? "";
-    const hasError = !!fieldErrors[field.id];
+  function renderCustomField(field: CampFormFieldDto, scope: AnswerScope) {
+    const value = scope.values[field.id] ?? "";
+    const hasError = !!scope.errors[field.id];
+    const setValue = (v: string) => scope.onChange(field.id, v);
 
     if (field.type === FIELD_TYPE_MULTIPLE_CHOICE && field.options) {
       return (
-        <div key={field.id} className="space-y-1.5">
+        <div key={`${scope.idPrefix}_${field.id}`} className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
             {field.label}
             {field.isRequired && <span className="text-red-500 ml-1">*</span>}
@@ -291,24 +393,24 @@ export default function CampEnrollPage() {
               <label key={opt} className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name={`field_${field.id}`}
+                  name={`field_${scope.idPrefix}_${field.id}`}
                   value={opt}
                   checked={value === opt}
-                  onChange={() => setFieldValue(field.id, opt)}
+                  onChange={() => setValue(opt)}
                   className="w-4 h-4 text-tennis-green focus:ring-tennis-green"
                 />
                 <span className="text-sm text-gray-700">{opt}</span>
               </label>
             ))}
           </div>
-          {hasError && <p className="text-xs text-red-500">{fieldErrors[field.id]}</p>}
+          {hasError && <p className="text-xs text-red-500">{scope.errors[field.id]}</p>}
         </div>
       );
     }
 
     if (field.type === FIELD_TYPE_YES_NO) {
       return (
-        <div key={field.id} className="space-y-1.5">
+        <div key={`${scope.idPrefix}_${field.id}`} className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
             {field.label}
             {field.isRequired && <span className="text-red-500 ml-1">*</span>}
@@ -318,23 +420,23 @@ export default function CampEnrollPage() {
               <label key={opt} className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name={`field_${field.id}`}
+                  name={`field_${scope.idPrefix}_${field.id}`}
                   value={opt}
                   checked={value === opt}
-                  onChange={() => setFieldValue(field.id, opt)}
+                  onChange={() => setValue(opt)}
                   className="w-4 h-4 text-tennis-green focus:ring-tennis-green"
                 />
                 <span className="text-sm text-gray-700">{opt}</span>
               </label>
             ))}
           </div>
-          {hasError && <p className="text-xs text-red-500">{fieldErrors[field.id]}</p>}
+          {hasError && <p className="text-xs text-red-500">{scope.errors[field.id]}</p>}
         </div>
       );
     }
 
     return (
-      <div key={field.id} className="space-y-1.5">
+      <div key={`${scope.idPrefix}_${field.id}`} className="space-y-1.5">
         <label className="block text-sm font-medium text-gray-700">
           {field.label}
           {field.isRequired && <span className="text-red-500 ml-1">*</span>}
@@ -342,10 +444,10 @@ export default function CampEnrollPage() {
         <input
           type="text"
           value={value}
-          onChange={(e) => setFieldValue(field.id, e.target.value)}
+          onChange={(e) => setValue(e.target.value)}
           className={inputClass(hasError)}
         />
-        {hasError && <p className="text-xs text-red-500">{fieldErrors[field.id]}</p>}
+        {hasError && <p className="text-xs text-red-500">{scope.errors[field.id]}</p>}
       </div>
     );
   }
@@ -387,6 +489,12 @@ export default function CampEnrollPage() {
 
         {/* Camp info card */}
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 mb-6">
+          {camp.isCancelled && (
+            <div role="status" className="mb-5 rounded-lg border border-red-100 bg-red-50 px-4 py-3">
+              <h2 className="text-lg font-semibold text-red-700">{t("publicCancelledTitle")}</h2>
+              <p className="text-sm text-red-700 mt-1">{t("publicCancelledDesc")}</p>
+            </div>
+          )}
           {levelKey && (
             <Badge className="bg-tennis-lime/20 text-tennis-green border-0 mb-2 text-xs font-semibold">
               {t(levelKey)}
@@ -394,9 +502,9 @@ export default function CampEnrollPage() {
           )}
           <h1 className="text-2xl font-bold text-gray-900 mb-2">{camp.name}</h1>
           {camp.description && (
-            <p className="text-gray-600 text-sm mb-4 leading-relaxed">
-              {camp.description}
-            </p>
+            <div className="mb-4">
+              <DescriptionView text={camp.description} />
+            </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -420,20 +528,24 @@ export default function CampEnrollPage() {
                   : t("priceFree")}
               </span>
             </div>
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Clock className="w-4 h-4 text-gray-400 shrink-0" />
-              <span>
-                {t("publicDeadlineLabel")}: {formatDeadline(camp.registrationDeadline)}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Users className="w-4 h-4 text-gray-400 shrink-0" />
-              <span>
-                {camp.participantCount} {t("enrolledLabel")}
-                {camp.maxParticipants != null &&
-                  ` · ${t("maxPerPart", { max: camp.maxParticipants })}`}
-              </span>
-            </div>
+            {!camp.isCancelled && (
+              <>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Clock className="w-4 h-4 text-gray-400 shrink-0" />
+                <span>
+                  {t("publicDeadlineLabel")}: {formatDeadline(camp.registrationDeadline)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Users className="w-4 h-4 text-gray-400 shrink-0" />
+                <span>
+                  {camp.participantCount} {t("enrolledLabel")}
+                  {camp.maxParticipants != null &&
+                    ` · ${t("maxPerPart", { max: camp.maxParticipants })}`}
+                </span>
+              </div>
+              </>
+            )}
           </div>
 
           {/* Programma — per dag datum + uren */}
@@ -471,6 +583,7 @@ export default function CampEnrollPage() {
         </div>
 
         {/* Enrollment form card */}
+        {!camp.isCancelled && (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           <form onSubmit={handleSubmit} noValidate>
             {/* Form header */}
@@ -549,16 +662,47 @@ export default function CampEnrollPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                      {t("formPhone")}
+                      {t("formPhone")} *
                     </label>
                     <input
                       type="tel"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        setBaseErrors((p) => ({ ...p, phone: undefined }));
+                      }}
                       placeholder="+32 471 23 45 67"
-                      className={inputClass(false)}
+                      className={inputClass(!!baseErrors.phone)}
                     />
+                    {baseErrors.phone && (
+                      <p className="text-xs text-red-500 mt-1">{baseErrors.phone}</p>
+                    )}
                   </div>
+                  <div>
+                    <label
+                      htmlFor="dateOfBirth"
+                      className="block text-sm font-medium text-gray-700 mb-1.5"
+                    >
+                      {t("formDateOfBirth")} *
+                    </label>
+                    <input
+                      id="dateOfBirth"
+                      type="date"
+                      max={formatTodayAsIsoDate()}
+                      value={dateOfBirth}
+                      onChange={(e) => {
+                        setDateOfBirth(e.target.value);
+                        setBaseErrors((p) => ({ ...p, dateOfBirth: undefined }));
+                      }}
+                      className={`${inputClass(!!baseErrors.dateOfBirth)} appearance-none min-w-0`}
+                    />
+                    {baseErrors.dateOfBirth && (
+                      <p className="text-xs text-red-500 mt-1">{baseErrors.dateOfBirth}</p>
+                    )}
+                  </div>
+
+                  {/* Extra vragen van de club, direct onder de vaste vragen */}
+                  {form?.fields?.map((field) => renderCustomField(field, leaderAnswers))}
                 </div>
               </div>
 
@@ -727,27 +871,37 @@ export default function CampEnrollPage() {
                               </p>
                             )}
                           </div>
+                          <div>
+                            <input
+                              type="date"
+                              max={formatTodayAsIsoDate()}
+                              value={member.dateOfBirth}
+                              onChange={(e) =>
+                                updateGroupMember(i, "dateOfBirth", e.target.value)
+                              }
+                              aria-label={`${t("memberDateOfBirth")} ${i + 1}`}
+                              className={`${inputClass(!!memberErrors[i]?.dateOfBirth)} appearance-none min-w-0`}
+                            />
+                            {memberErrors[i]?.dateOfBirth && (
+                              <p className="text-xs text-red-500 mt-1">
+                                {memberErrors[i].dateOfBirth}
+                              </p>
+                            )}
+                          </div>
+                          {/* Dezelfde extra vragen als de leider, voor dit groepslid */}
+                          {form && form.fields.length > 0 && (
+                            <div className="sm:col-span-2 space-y-4">
+                              {form.fields.map((field) =>
+                                renderCustomField(field, memberAnswers(i))
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-
-              {/* ── Custom form fields ── */}
-              {form && form.fields.length > 0 && (
-                <>
-                  <hr className="border-gray-100" />
-                  <div>
-                    <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                      {t("publicExtraQuestions")}
-                    </h3>
-                    <div className="space-y-4">
-                      {form.fields.map((field) => renderCustomField(field))}
-                    </div>
-                  </div>
-                </>
-              )}
             </div>
 
             {/* Submit footer */}
@@ -763,6 +917,16 @@ export default function CampEnrollPage() {
               <p className="text-xs text-gray-400 text-center mt-3">
                 {t("submitNote")}
               </p>
+              {camp?.terms && (
+                  <OrganizationTermsAcceptance
+                    terms={camp.terms}
+                    checked={acceptedTermsId === camp.terms.versionId}
+                    onChange={(checked) => setAcceptedTermsId(checked ? camp.terms!.versionId : null)}
+                    isGroup={enrollmentType === "group"}
+                    showError={showTermsError}
+                  />
+                )}
+                <EnrollmentLegalNotice />
             </div>
           </form>
 
@@ -780,6 +944,7 @@ export default function CampEnrollPage() {
             </div>
           )}
         </div>
+        )}
 
         {/* Footer */}
         <div className="text-center mt-8 text-xs text-gray-400">

@@ -25,7 +25,7 @@ public class CampRepository(ApplicationDbContext db) : ICampRepository
                 .ThenInclude(c => c.TennisClub)
             .Where(d => d.OrganizationId == organizationId
                 && d.Date >= from && d.Date <= to
-                && d.Camp.IsActive)
+                && d.Camp.IsActive && d.Camp.CancelledAt == null)
             .OrderBy(d => d.Date)
             .ThenBy(d => d.MorningStart ?? d.AfternoonStart)
             .ToListAsync(ct);
@@ -40,7 +40,7 @@ public class CampRepository(ApplicationDbContext db) : ICampRepository
             .Where(a => a.OrganizationId == organizationId
                 && a.TrainerId == trainerId
                 && a.CampDay.Date >= from && a.CampDay.Date <= to
-                && a.CampDay.Camp.IsActive)
+                && a.CampDay.Camp.IsActive && a.CampDay.Camp.CancelledAt == null)
             .OrderBy(a => a.CampDay.Date)
             .ThenBy(a => a.StartTime)
             .ToListAsync(ct);

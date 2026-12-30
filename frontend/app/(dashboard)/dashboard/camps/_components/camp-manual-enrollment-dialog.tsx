@@ -40,6 +40,7 @@ export function CampManualEnrollmentDialog({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [paid, setPaid] = useState(false);
   const [selection, setSelection] = useState<CampDaySelection[]>([]);
@@ -63,7 +64,8 @@ export function CampManualEnrollmentDialog({
       createManualCampEnrollment(campId, {
         participantName: name,
         participantEmail: email,
-        participantPhone: phone || null,
+        participantPhone: phone.trim(),
+        dateOfBirth,
         paid: isPaidCamp && paid,
         days: selection,
         responses: Object.entries(answers)
@@ -78,6 +80,7 @@ export function CampManualEnrollmentDialog({
       setName("");
       setEmail("");
       setPhone("");
+      setDateOfBirth("");
       setAnswers({});
       setPaid(false);
       setSelection([]);
@@ -105,11 +108,12 @@ export function CampManualEnrollmentDialog({
           }}
         >
           <CampParticipantFields
-            values={{ name, email, phone }}
+            values={{ name, email, phone, dateOfBirth }}
             onChange={(patch) => {
               if (patch.name !== undefined) setName(patch.name);
               if (patch.email !== undefined) setEmail(patch.email);
               if (patch.phone !== undefined) setPhone(patch.phone);
+              if (patch.dateOfBirth !== undefined) setDateOfBirth(patch.dateOfBirth);
             }}
             form={form}
             answers={answers}
@@ -117,6 +121,7 @@ export function CampManualEnrollmentDialog({
               setAnswers((prev) => ({ ...prev, [fieldId]: value }))
             }
             idPrefix="manual"
+            phoneRequired
           />
           {camp && (
             <CampDayPicker

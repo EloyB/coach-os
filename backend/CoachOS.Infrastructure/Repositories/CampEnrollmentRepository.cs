@@ -1,6 +1,7 @@
 using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
+using CoachOS.Domain.Models;
 using CoachOS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -133,10 +134,18 @@ public class CampEnrollmentRepository(ApplicationDbContext context) : ICampEnrol
                 .ThenInclude(r => r.CampFormField)
             .Include(e => e.Group)
             .Include(e => e.Days)
+            .Include(e => e.AcceptedTermsVersion)
             .Where(e => e.CampId == campId && e.OrganizationId == organizationId)
             .OrderByDescending(e => e.EnrolledAt)
             .ToListAsync(ct);
     }
+
+    public async Task<List<CampEnrollment>> GetActiveByCampAsync(
+        Guid campId, Guid organizationId, CancellationToken ct = default)
+        => await context.CampEnrollments
+            .Where(e => e.CampId == campId && e.OrganizationId == organizationId
+                && e.Status != EnrollmentStatus.Cancelled)
+            .ToListAsync(ct);
 
     public async Task<CampEnrollmentGroup?> GetGroupWithMembersAsync(
         Guid groupId, Guid organizationId, CancellationToken ct = default)
@@ -145,6 +154,24 @@ public class CampEnrollmentRepository(ApplicationDbContext context) : ICampEnrol
             .Include(g => g.Members)
                 .ThenInclude(m => m.Days)
             .FirstOrDefaultAsync(g => g.Id == groupId && g.OrganizationId == organizationId, ct);
+    }
+
+    public async Task<IReadOnlyList<StudentIdentityKey>> GetConfirmedStudentKeysAsync(
+        Guid organizationId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken ct = default)
+    {
+        return await context.CampEnrollments
+            .AsNoTracking()
+            .Where(e => e.OrganizationId == organizationId
+                && (e.Status == EnrollmentStatus.Confirmed || e.Status == EnrollmentStatus.PendingPayment)
+                && e.AnonymizedAt == null
+                && e.ActiveSince >= fromUtc && e.ActiveSince < toUtcExclusive)
+            .Select(e => new StudentIdentityKey(
+                e.ParticipantName.Trim().ToLower(),
+                e.DateOfBirth,
+                e.ParticipantEmail.Trim().ToLower(),
+                null))
+            .Distinct()
+            .ToListAsync(ct);
     }
 
     public async Task AddAsync(CampEnrollment enrollment, CancellationToken ct = default)

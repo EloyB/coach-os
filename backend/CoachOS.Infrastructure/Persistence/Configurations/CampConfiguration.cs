@@ -11,12 +11,16 @@ public class CampConfiguration : IEntityTypeConfiguration<Camp>
         builder.HasKey(c => c.Id);
 
         builder.Property(c => c.Name).IsRequired().HasMaxLength(200);
-        builder.Property(c => c.Description).HasMaxLength(2000);
+        builder.Property(c => c.Description).HasMaxLength(5000);
         builder.Property(c => c.DayPrice).HasColumnType("numeric(10,2)");
         builder.Property(c => c.HalfDayPrice).HasColumnType("numeric(10,2)");
+        // Bestaande kampen behouden wat ze tot nu toe aanboden: online (zodra Mollie gekoppeld is) en overschrijving.
+        builder.Property(c => c.AcceptOnlinePayment).HasDefaultValue(true);
+        builder.Property(c => c.AcceptManualPayment).HasDefaultValue(true);
         builder.Property(c => c.StartDate).IsRequired();
         builder.Property(c => c.EndDate).IsRequired();
         builder.Property(c => c.IsActive).IsRequired();
+        builder.Property(c => c.CancellationReason).HasMaxLength(500);
 
         builder.HasOne(c => c.Organization)
             .WithMany()

@@ -77,6 +77,7 @@ function EditEnrollmentForm({
   const [email, setEmail] = useState(enrollment.participantEmail);
   const [phone, setPhone] = useState(enrollment.participantPhone ?? "");
   const [selection, setSelection] = useState<CampDaySelection[]>(enrollment.days);
+  const [dateOfBirth, setDateOfBirth] = useState(enrollment.dateOfBirth ?? "");
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       enrollment.formResponses.map((r) => [r.fieldId, r.value]),
@@ -99,6 +100,7 @@ function EditEnrollmentForm({
         participantEmail: email,
         participantPhone: phone.trim() ? phone : null,
         days: selection,
+        dateOfBirth: dateOfBirth || null,
         responses: Object.entries(answers)
           .filter(([, value]) => value.trim() !== "")
           .map(([campFormFieldId, value]) => ({ campFormFieldId, value })),
@@ -127,12 +129,14 @@ function EditEnrollmentForm({
         {new Date(enrollment.enrolledAt).toLocaleDateString("nl-BE")}
       </p>
       <CampParticipantFields
-        values={{ name, email, phone }}
+        values={{ name, email, phone, dateOfBirth }}
         onChange={(patch) => {
           if (patch.name !== undefined) setName(patch.name);
           if (patch.email !== undefined) setEmail(patch.email);
           if (patch.phone !== undefined) setPhone(patch.phone);
+              if (patch.dateOfBirth !== undefined) setDateOfBirth(patch.dateOfBirth);
         }}
+        dateOfBirthRequired={false}
         form={form}
         answers={answers}
         onAnswerChange={(fieldId, value) =>

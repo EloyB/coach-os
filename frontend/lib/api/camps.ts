@@ -1,5 +1,6 @@
 import apiClient from "@/lib/api-client";
 import publicApiClient from "@/lib/public-api-client";
+import type { AcceptedTermsDto, PublicTermsDto } from "./organizationTerms";
 
 export interface CampDayTrainerDto {
   trainerId: string;
@@ -52,6 +53,7 @@ export interface CampDto {
   participantCount: number;
   dayCount: number;
   isActive: boolean;
+  isCancelled: boolean;
 }
 
 export interface CampDetailDto {
@@ -71,9 +73,14 @@ export interface CampDetailDto {
   participantCount: number;
   isActive: boolean;
   days: CampDayDto[];
+  isCancelled: boolean;
+  cancellationReason: string | null;
+  acceptOnlinePayment: boolean;
+  acceptManualPayment: boolean;
 }
 
 export interface PublicCampDto {
+  terms?: PublicTermsDto | null;
   id: string;
   name: string;
   description: string | null;
@@ -88,6 +95,7 @@ export interface PublicCampDto {
   maxParticipants: number | null;
   participantCount: number;
   days: PublicCampDayDto[];
+  isCancelled: boolean;
 }
 
 export interface CreateCampDayTrainerRequest {
@@ -117,6 +125,10 @@ export interface CreateCampRequest {
   /** Maximum per dagdeel (elke dag apart geteld); null = onbeperkt. */
   maxParticipants?: number | null;
   days: CreateCampDayRequest[];
+  /** Online betalen via Mollie aanbieden; enkel mogelijk als de organisatie met Mollie verbonden is. */
+  acceptOnlinePayment: boolean;
+  /** Overschrijving/cash aanbieden. Minstens één van de twee is verplicht. */
+  acceptManualPayment: boolean;
 }
 
 export type UpdateCampRequest = CreateCampRequest & { isActive: boolean };
@@ -149,18 +161,23 @@ export interface CampGroupMemberRequest {
   participantName: string;
   participantEmail: string;
   participantPhone?: string;
+  /** yyyy-MM-dd */
+  dateOfBirth: string;
   responses: { campFormFieldId: string; value: string }[];
 }
 
 export interface SubmitCampEnrollmentRequest {
   participantName: string;
   participantEmail: string;
-  participantPhone?: string;
+  participantPhone: string;
+  /** yyyy-MM-dd */
+  dateOfBirth: string;
   responses: { campFormFieldId: string; value: string }[];
   enrollmentType?: string; // "solo" | "group"
   groupMembers?: CampGroupMemberRequest[];
   /** Gekozen dagdelen per kampdag; geldt voor de leider en alle groepsleden. */
   days: CampDaySelection[];
+  acceptedTermsVersionId?: string;
 }
 
 export interface SubmitCampEnrollmentResult {
@@ -172,13 +189,18 @@ export interface CampPaymentOptions {
   /** Te betalen bedrag: totaal van de inschrijving of de hele groep. */
   price: number;
   onlineAvailable: boolean;
+  /** Overschrijving/cash wordt door het kamp aangeboden. */
+  manualAvailable: boolean;
 }
 
 export interface CampEnrollmentDto {
+  acceptedTerms?: AcceptedTermsDto | null;
   id: string;
   participantName: string;
   participantEmail: string;
   participantPhone: string | null;
+  /** yyyy-MM-dd; oude inschrijvingen hebben er geen. */
+  dateOfBirth: string | null;
   status: string;
   enrolledAt: string;
   groupName: string | null;
@@ -215,9 +237,14 @@ export async function updateCamp(id: string, request: UpdateCampRequest): Promis
 export async function deleteCamp(id: string): Promise<void> {
   await apiClient.delete(`/camps/${id}`);
 }
+/** Annuleert het hele kamp; alle deelnemers krijgen een annulatiemail. */
+export async function cancelCamp(id: string, reason: string | null): Promise<void> {
+  await apiClient.post(`/camps/${id}/cancel`, { reason });
+}
 export async function getCampForm(campId: string): Promise<CampEnrollmentFormDto | null> {
   const { data } = await publicApiClient.get<CampEnrollmentFormDto | null>(`/public/camps/${campId}/form`);
-  return data;
+  // Een kamp zonder formulier geeft 200 met een lege body: axios levert dan "" i.p.v. null.
+  return data || null;
 }
 export async function saveCampForm(campId: string, fields: SaveCampFormFieldRequest[]): Promise<string> {
   const { data } = await apiClient.put<string>(`/camps/${campId}/form`, { fields });
@@ -231,6 +258,8 @@ export interface CreateManualCampEnrollmentRequest {
   participantName: string;
   participantEmail: string;
   participantPhone: string | null;
+  /** yyyy-MM-dd */
+  dateOfBirth: string;
   /** true = cash al ontvangen (bevestigd); false = nog te betalen. Enkel relevant voor betaalde kampen. */
   paid: boolean;
   days: CampDaySelection[];
@@ -250,6 +279,8 @@ export interface AddCampGroupMemberRequest {
   participantName: string;
   participantEmail: string;
   participantPhone: string | null;
+  /** yyyy-MM-dd */
+  dateOfBirth: string;
   responses: { campFormFieldId: string; value: string }[];
 }
 export async function addCampGroupMember(
@@ -269,6 +300,8 @@ export interface UpdateCampEnrollmentRequest {
   participantPhone: string | null;
   /** Volledige set gekozen dagdelen; vervangt de bestaande keuze. */
   days: CampDaySelection[];
+  /** yyyy-MM-dd */
+  dateOfBirth?: string | null;
   responses: { campFormFieldId: string; value: string }[];
 }
 export async function updateCampEnrollment(

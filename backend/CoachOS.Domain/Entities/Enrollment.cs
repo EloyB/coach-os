@@ -49,9 +49,23 @@ public class Enrollment : BaseEntity
 
     public EnrollmentStatus Status { get; set; }
     public DateTime EnrolledAt { get; set; }
+
+    /// <summary>
+    /// Vanaf wanneer deze persoon meetelt als actieve leerling: het moment waarop de leerling zelf bevestigde
+    /// (via de link in de mail), of bij een directe inschrijving (kamp, handmatig bevestigd) het inschrijfmoment.
+    /// Bewust niet gekoppeld aan betaling/Confirmed, zodat een beheerder de teller niet kan omzeilen door cash niet als betaald te markeren.
+    /// </summary>
+    public DateTime? ActiveSince { get; set; }
     public string? Notes { get; set; }
     public Guid? EnrollmentGroupId { get; set; }
-    public bool IsOpenToGrouping { get; set; }
+
+    /// <summary>
+    /// Maximum aantal personen (inclusief de eigen groep) waarmee deze inschrijving in één tijdslot mag zitten:
+    /// 1 = solo, 2 = duo, 3 = trio, 4 = groep van vier. Een groep kiest één waarde voor iedereen: de leden
+    /// erven die van de leider. De automatische planning plaatst niemand in een slot met meer personen.
+    /// Vervangt de vroegere vlag "open voor groepering".
+    /// </summary>
+    public int MaxGroupSize { get; set; } = 1;
 
     /// <summary>
     /// Prijsoptie die de speler koos bij mode ManualOption. Null voor automatische
@@ -59,12 +73,26 @@ public class Enrollment : BaseEntity
     /// </summary>
     public Guid? SelectedPriceOptionId { get; set; }
 
+    /// <summary>
+    /// Tijdstip waarop de bewaartermijn de persoonsgegevens van deze inschrijving wiste. De rij
+    /// blijft enkel bestaan omdat er betalingen aan hangen (boekhouding van de club).
+    /// </summary>
+    public DateTime? AnonymizedAt { get; set; }
+
+    /// <summary>
+    /// Aanvaarde algemene voorwaarden van de organisatie. Null wanneer er geen golden of de
+    /// beheerder de inschrijving zelf toevoegde. Bij een groep aanvaardt de leider voor iedereen.
+    /// </summary>
+    public Guid? AcceptedTermsVersionId { get; set; }
+    public DateTime? TermsAcceptedAt { get; set; }
+
     // Navigation properties
     public Organization Organization { get; set; } = null!;
     public Lesson? Lesson { get; set; }
     public LessonSerie? LessonSerie { get; set; }
     public EnrollmentGroup? EnrollmentGroup { get; set; }
     public ICollection<TimeSlotPreference> TimeSlotPreferences { get; set; } = new List<TimeSlotPreference>();
+    public OrganizationTermsVersion? AcceptedTermsVersion { get; set; }
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
     public ICollection<FormResponse> FormResponses { get; set; } = new List<FormResponse>();
 }

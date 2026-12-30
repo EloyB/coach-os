@@ -3,16 +3,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { OrganizationTermsAcceptance } from "@/components/forms/organization-terms";
+import { DescriptionView } from "@/components/forms/rich-text-editor";
+import { EnrollmentLegalNotice } from "@/components/forms/enrollment-legal-notice";
+import { TogetherWithOthersField } from "@/components/forms/together-with-others-field";
 import {
   CalendarDays,
   MapPin,
-  User,
   Users,
   Euro,
   Cake,
   CheckCircle2,
   Copy,
   Plus,
+  Trash2,
   X,
   Check,
 } from "lucide-react";
@@ -28,6 +32,7 @@ import type {
   FormFieldDto,
 } from "@/lib/api/enrollments";
 import { getPublicTimeSlots } from "@/lib/api/timeSlots";
+import { formatAgeLimits, slotFitsAll } from "@/lib/slot-age";
 import type { TimeSlotDto } from "@/lib/api/timeSlots";
 import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
 import { type LessonSeriePriceDto } from "@/lib/api/lessonSeriePrices";
@@ -63,6 +68,31 @@ type GroupMember = {
   email: string;
   dateOfBirth: string;
   hasOwnEmail: boolean;
+  /** Leeg = dezelfde prijsoptie als de leider. */
+  priceOptionId: string;
+  /** Antwoorden op de extra vragen van dit groepslid, per formulierveld. */
+  fieldValues: Record<string, string>;
+};
+
+function emptyMember(): GroupMember {
+  return { name: "", email: "", dateOfBirth: "", hasOwnEmail: false, priceOptionId: "", fieldValues: {} };
+}
+
+type MemberErrors = {
+  name?: string;
+  email?: string;
+  dateOfBirth?: string;
+  /** Fouten op de extra vragen van dit groepslid, per formulierveld. */
+  fields?: Record<string, string>;
+};
+
+/** De antwoorden van één persoon (leider of groepslid) op de extra vragen. */
+type AnswerScope = {
+  /** Maakt de radio-groepen per persoon uniek. */
+  idPrefix: string;
+  values: Record<string, string>;
+  errors: Record<string, string>;
+  onChange: (fieldId: string, value: string) => void;
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -115,11 +145,44 @@ function dateInputClass(hasError: boolean) {
   return `${inputClass(hasError)} appearance-none min-w-0`;
 }
 
+// Legende: icoon in een gekleurde ring + label, zodat elk niveau ook zonder
+// kleur (kleurenblindheid) herkenbaar is aan zijn vorm.
+function PrefLegend() {
+  const t = useTranslations("enrollments");
+  const items = [
+    { icon: "check", color: "#22c55e", label: t("pref_preferred") },
+    { icon: "question", color: "#f97316", label: t("pref_available") },
+    { icon: "x", color: "#ef4444", label: t("pref_unavailable") },
+  ] as const;
+  return (
+    <>
+      {items.map((it) => (
+        <div key={it.label} className="flex items-center gap-1.5">
+          <span
+            className="inline-flex h-5 w-5 items-center justify-center rounded-full border-2"
+            style={{ borderColor: it.color, color: it.color }}
+          >
+            {it.icon === "check" ? (
+              <Check size={11} strokeWidth={3} />
+            ) : it.icon === "question" ? (
+              <span className="text-[10px] font-bold leading-none">?</span>
+            ) : (
+              <X size={11} strokeWidth={3} />
+            )}
+          </span>
+          {it.label}
+        </div>
+      ))}
+    </>
+  );
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function EnrollPage() {
   const { seriesId } = useParams<{ seriesId: string }>();
   const t = useTranslations("enrollments");
+  const tAge = useTranslations("slotAge");
 
   const [series, setSeries] = useState<PublicLessonSeriesDto | null>(null);
   const [form, setForm] = useState<EnrollmentFormDto | null>(null);
@@ -129,6 +192,10 @@ export default function EnrollPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // De versie waarmee akkoord gegaan is: wijzigen de voorwaarden, dan staat het vinkje vanzelf weer uit.
+  const [acceptedTermsId, setAcceptedTermsId] = useState<string | null>(null);
+  const [showTermsError, setShowTermsError] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   // Form values
@@ -143,6 +210,7 @@ export default function EnrollPage() {
     firstName?: string;
     lastName?: string;
     email?: string;
+    phone?: string;
     dateOfBirth?: string;
   }>({});
 
@@ -150,18 +218,17 @@ export default function EnrollPage() {
   // niet per individueel slot — parallelle banen op hetzelfde uur delen één keuze.
   const [preferences, setPreferences] = useState<Record<string, number>>({});
 
-  // Enrollment type. De reeks bepaalt welke wijzen toegelaten zijn; "solo" is
-  // hier enkel een placeholder tot de reeks geladen is (zie loadData hieronder,
-  // die het type corrigeert naar de eerst-toegelaten wijze).
-  const [enrollmentType, setEnrollmentType] = useState<"solo" | "group">(
-    "solo"
-  );
-  const [isOpenToGrouping, setIsOpenToGrouping] = useState(false);
+  // Gekozen maximum aantal personen per tijdslot; null = nog niet gekozen (dan de eigen groepsgrootte).
+  const [maxGroupSizeChoice, setMaxGroupSizeChoice] = useState<number | null>(null);
+  // De vraag "Samen met andere spelers?" is verplicht en heeft bewust geen voorselectie, zodat ze niet
+  // zomaar overgeslagen wordt. "Liever niet" is een keuze (maximum = eigen groep), geen ontbrekend antwoord.
+  const [togetherAnswered, setTogetherAnswered] = useState(false);
+  const [togetherError, setTogetherError] = useState(false);
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
+  // Het inschrijvingstype volgt uit de personen: voeg je iemand toe, dan is het een groepsinschrijving.
+  const enrollmentType: "solo" | "group" = groupMembers.length > 0 ? "group" : "solo";
   const [selectedPriceOptionId, setSelectedPriceOptionId] = useState<string>("");
-  const [memberErrors, setMemberErrors] = useState<
-    Record<number, { name?: string; email?: string; dateOfBirth?: string }>
-  >({});
+  const [memberErrors, setMemberErrors] = useState<Record<number, MemberErrors>>({});
 
   const user = getAuthUser();
   const isAdminOrTrainer = user?.role === "Admin" || user?.role === "Trainer";
@@ -175,13 +242,14 @@ export default function EnrollPage() {
     );
     const byKey = new Map<
       string,
-      { key: string; dayOfWeek: number; startTime: string; endTime: string; entryIds: string[] }
+      { key: string; dayOfWeek: number; startTime: string; endTime: string; entryIds: string[]; entries: TimeSlotDto[] }
     >();
     for (const slot of sorted) {
       const key = `${slot.dayOfWeek}|${slot.startTime}|${slot.endTime}`;
       const existing = byKey.get(key);
       if (existing) {
         existing.entryIds.push(slot.id);
+        existing.entries.push(slot);
       } else {
         byKey.set(key, {
           key,
@@ -189,6 +257,7 @@ export default function EnrollPage() {
           startTime: slot.startTime,
           endTime: slot.endTime,
           entryIds: [slot.id],
+          entries: [slot],
         });
       }
     }
@@ -206,10 +275,8 @@ export default function EnrollPage() {
         setSeries(seriesData);
         setForm(formData);
         setTimeSlots(slotsData);
-        // Default naar de eerst-toegelaten inschrijfwijze zodra de reeks bekend is.
-        setEnrollmentType(
-          seriesData.allowSoloEnrollment ? "solo" : "group"
-        );
+        // Een reeks die enkel groepen toelaat begint met één extra persoon: solo kan er niet.
+        setGroupMembers(seriesData.allowSoloEnrollment ? [] : [emptyMember()]);
         // Eén optie? Automatisch geselecteerd. Meerdere? De speler kiest.
         setSelectedPriceOptionId(
           seriesData.priceOptions.length === 1 ? seriesData.priceOptions[0].id : ""
@@ -229,6 +296,8 @@ export default function EnrollPage() {
   async function resetForm() {
     setSubmitted(false);
     setSubmitError(null);
+    setAcceptedTermsId(null);
+    setShowTermsError(false);
     setFirstName("");
     setLastName("");
     setEmail("");
@@ -238,10 +307,11 @@ export default function EnrollPage() {
     setFieldErrors({});
     setBaseErrors({});
     setPreferences({});
-    setIsOpenToGrouping(false);
-    setGroupMembers([]);
+    setMaxGroupSizeChoice(null);
+    setTogetherAnswered(false);
+    setTogetherError(false);
+    setGroupMembers(series && !series.allowSoloEnrollment ? [emptyMember()] : []);
     setMemberErrors({});
-    setEnrollmentType(series?.allowSoloEnrollment ? "solo" : "group");
     setSelectedPriceOptionId(
       series && series.priceOptions.length === 1 ? series.priceOptions[0].id : ""
     );
@@ -267,16 +337,38 @@ export default function EnrollPage() {
     }
   }
 
+  // Minimum aantal tijdvakken (uur-groepen) met "Beschikbaar" (1) of "Voorkeur" (2);
+  // "Niet beschikbaar" (3) telt niet mee. Begrensd door het aantal tijdvakken.
+  // Een tijdvak kan voor een bepaalde leeftijd zijn (#418). Voor een groep moet het voor elk lid passen. Een tijdvak
+  // met parallelle banen is kiesbaar zodra minstens één baan past; de keuze gaat enkel naar de banen die passen.
+  const participantAges = series
+    ? [dateOfBirth, ...(enrollmentType === "group" ? groupMembers.map((m) => m.dateOfBirth) : [])].map(
+        (dob) => ageOn(dob, series.startDate),
+      )
+    : [];
+  const fittingEntryIds = (group: (typeof slotGroups)[number]) =>
+    group.entries.filter((entry) => slotFitsAll(entry, participantAges)).map((entry) => entry.id);
+  const eligibleGroups = slotGroups.filter((group) => fittingEntryIds(group).length > 0);
+  const isGroupEligible = (group: (typeof slotGroups)[number]) => fittingEntryIds(group).length > 0;
+
+  // De eis kan nooit hoger zijn dan wat er voor deze deelnemer te kiezen valt.
+  const requiredSlots =
+    slotGroups.length > 0
+      ? Math.min(series?.minimumAvailableSlots ?? 1, eligibleGroups.length)
+      : 0;
+  const availableSlotCount = eligibleGroups.filter((group) => {
+    const pref = preferences[group.key];
+    return pref === 1 || pref === 2;
+  }).length;
+
   function setPreference(groupKey: string, pref: number) {
     setPreferences((prev) => ({ ...prev, [groupKey]: pref }));
+    setSlotsError(null);
   }
 
   function addGroupMember() {
     if (groupMembers.length >= 3) return;
-    setGroupMembers((prev) => [
-      ...prev,
-      { name: "", email: "", dateOfBirth: "", hasOwnEmail: false },
-    ]);
+    setGroupMembers((prev) => [...prev, emptyMember()]);
   }
 
   function removeGroupMember(index: number) {
@@ -290,17 +382,32 @@ export default function EnrollPage() {
 
   function updateGroupMember(
     index: number,
-    field: "name" | "email" | "dateOfBirth",
+    field: "name" | "email" | "dateOfBirth" | "priceOptionId",
     value: string
   ) {
     setGroupMembers((prev) =>
       prev.map((m, i) => (i === index ? { ...m, [field]: value } : m))
     );
-    if (memberErrors[index]?.[field]) {
+    if (field !== "priceOptionId" && memberErrors[index]?.[field]) {
       setMemberErrors((prev) => {
         const next = { ...prev };
         if (next[index]) next[index] = { ...next[index], [field]: undefined };
         return next;
+      });
+    }
+  }
+
+  function setMemberFieldValue(index: number, fieldId: string, value: string) {
+    setGroupMembers((prev) =>
+      prev.map((m, i) =>
+        i === index ? { ...m, fieldValues: { ...m.fieldValues, [fieldId]: value } } : m
+      )
+    );
+    if (memberErrors[index]?.fields?.[fieldId]) {
+      setMemberErrors((prev) => {
+        const fields = { ...prev[index]?.fields };
+        delete fields[fieldId];
+        return { ...prev, [index]: { ...prev[index], fields } };
       });
     }
   }
@@ -313,6 +420,17 @@ export default function EnrollPage() {
     );
   }
 
+  // Het maximum aantal personen per tijdslot: tussen de eigen groepsgrootte (leider + leden) en wat de reeks
+  // toelaat, maar nooit lager dan de eigen groep. Zonder keuze: enkel de eigen groep (niet samenvoegen).
+  const ownGroupSize = enrollmentType === "group" ? 1 + groupMembers.length : 1;
+  const maxGroupSizeLimit = Math.max(series?.maxGroupSize ?? 1, ownGroupSize);
+  const maxGroupSize = Math.min(Math.max(maxGroupSizeChoice ?? ownGroupSize, ownGroupSize), maxGroupSizeLimit);
+
+  // Vetgedrukte delen van de samenvattende zin.
+  const highlight = (chunks: React.ReactNode) => (
+    <b className="rounded bg-tennis-lime px-1 font-semibold text-tennis-green">{chunks}</b>
+  );
+
   function priceOptions(): LessonSeriePriceDto[] {
     return series?.priceOptions ?? [];
   }
@@ -321,15 +439,27 @@ export default function EnrollPage() {
     return `€${option.totalPrice.toFixed(2)} per deelnemer`;
   }
 
+  /** Som van de gekozen opties van leider en leden; null zolang de leider niets koos. */
+  function groupTotal(): number | null {
+    const priceOf = (id: string) => priceOptions().find((o) => o.id === id)?.totalPrice;
+    const leader = priceOf(selectedPriceOptionId);
+    if (leader === undefined) return null;
+    return groupMembers.reduce((sum, m) => sum + (priceOf(m.priceOptionId) ?? leader), leader);
+  }
+
   // ─── Validation ─────────────────────────────────────────────────────────
 
   function validate(): boolean {
+    const termsMissing = !!series?.terms && acceptedTermsId !== series.terms.versionId;
+    setShowTermsError(termsMissing);
+
     const errors: typeof baseErrors = {};
     if (!firstName.trim()) errors.firstName = "Voornaam is verplicht";
     if (!lastName.trim()) errors.lastName = "Achternaam is verplicht";
     if (!email.trim()) errors.email = "E-mailadres is verplicht";
     else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
       errors.email = "Ongeldig e-mailadres";
+    if (!phone.trim()) errors.phone = t("form_phone_required");
     const dobError = validateBirthDate(dateOfBirth);
     if (dobError) errors.dateOfBirth = dobError;
     if (series) {
@@ -350,13 +480,10 @@ export default function EnrollPage() {
     }
     setFieldErrors(fErrors);
 
-    const mErrors: Record<
-      number,
-      { name?: string; email?: string; dateOfBirth?: string }
-    > = {};
+    const mErrors: Record<number, MemberErrors> = {};
     if (enrollmentType === "group") {
       groupMembers.forEach((m, i) => {
-        const e: { name?: string; email?: string; dateOfBirth?: string } = {};
+        const e: MemberErrors = {};
         if (!m.name.trim()) e.name = "Naam is verplicht";
         if (m.hasOwnEmail) {
           if (!m.email.trim()) e.email = "E-mailadres is verplicht";
@@ -371,7 +498,15 @@ export default function EnrollPage() {
             e.dateOfBirth = `Leeftijd moet tussen ${series.minAge} en ${series.maxAge} jaar zijn`;
           }
         }
-        if (e.name || e.email || e.dateOfBirth) mErrors[i] = e;
+        // Elk groepslid beantwoordt dezelfde verplichte vragen als de leider.
+        const memberFieldErrors: Record<string, string> = {};
+        for (const field of (form?.fields ?? []).filter((f) => f.scope !== 1)) {
+          if (field.isRequired && !m.fieldValues[field.id]?.trim()) {
+            memberFieldErrors[field.id] = `${field.label} is verplicht`;
+          }
+        }
+        if (Object.keys(memberFieldErrors).length > 0) e.fields = memberFieldErrors;
+        if (e.name || e.email || e.dateOfBirth || e.fields) mErrors[i] = e;
       });
 
       // Dubbele deelnemer (naam + geboortedatum) — spiegelt de backend zonder
@@ -392,17 +527,55 @@ export default function EnrollPage() {
     }
     setMemberErrors(mErrors);
 
+    // Verplichte vraag over de lesgrootte (enkel als er iets te kiezen valt).
+    const togetherMissing = maxGroupSizeLimit > ownGroupSize && !togetherAnswered;
+    setTogetherError(togetherMissing);
+    // De vraag staat midden in het formulier, de verzendknop onderaan: scroll er naartoe als het de enige fout is.
+    if (
+      togetherMissing &&
+      Object.keys(errors).length === 0 &&
+      Object.keys(fErrors).length === 0 &&
+      Object.keys(mErrors).length === 0
+    ) {
+      requestAnimationFrame(() =>
+        document.getElementById("together-question")?.scrollIntoView({ behavior: "smooth", block: "center" })
+      );
+    }
+
+    if (availableSlotCount < requiredSlots) {
+      setSlotsError(t("min_slots_error", { count: requiredSlots }));
+      return false;
+    }
+    setSlotsError(null);
+
     const requiresPriceChoice = priceOptions().length > 0;
     if (requiresPriceChoice && !selectedPriceOptionId) {
       setSubmitError("Kies een prijsoptie om verder te gaan.");
       return false;
     }
 
-    return (
+    const isValid =
+      !termsMissing &&
       Object.keys(errors).length === 0 &&
       Object.keys(fErrors).length === 0 &&
-      Object.keys(mErrors).length === 0
-    );
+      Object.keys(mErrors).length === 0 &&
+      !togetherMissing;
+
+    // De algemene vragen staan onderaan, ver van de verzendknop: scroll er naartoe als hier de enige fout zit.
+    const generalIds = new Set(generalFields.map((f) => f.id));
+    const onlyGeneralErrors =
+      Object.keys(errors).length === 0 &&
+      Object.keys(mErrors).length === 0 &&
+      !togetherMissing &&
+      Object.keys(fErrors).length > 0 &&
+      Object.keys(fErrors).every((id) => generalIds.has(id));
+    if (onlyGeneralErrors) {
+      requestAnimationFrame(() =>
+        document.getElementById("general-questions")?.scrollIntoView({ behavior: "smooth", block: "center" })
+      );
+    }
+
+    return isValid;
   }
 
   // ─── Submit ─────────────────────────────────────────────────────────────
@@ -414,16 +587,18 @@ export default function EnrollPage() {
 
     setSubmitting(true);
     try {
-      const responses = Object.entries(fieldValues)
-        .filter(([, v]) => v.trim())
-        .map(([formFieldId, value]) => ({ formFieldId, value }));
+      const toResponses = (values: Record<string, string>) =>
+        Object.entries(values)
+          .filter(([, v]) => v.trim())
+          .map(([formFieldId, value]) => ({ formFieldId, value }));
+      const responses = toResponses(fieldValues);
 
       // Klap de per-uur keuze uit naar elke parallelle baan in die groep — de
       // backend verwacht één preference per weeklyTemplateEntryId.
       const timeSlotPreferences = slotGroups.flatMap((group) => {
         const preference = preferences[group.key];
         if (preference == null) return [];
-        return group.entryIds.map((weeklyTemplateEntryId) => ({
+        return fittingEntryIds(group).map((weeklyTemplateEntryId) => ({
           weeklyTemplateEntryId,
           preference,
         }));
@@ -432,13 +607,14 @@ export default function EnrollPage() {
       await submitEnrollment(seriesId, {
         studentName: `${firstName.trim()} ${lastName.trim()}`,
         studentEmail: email.trim(),
-        studentPhone: phone.trim() || undefined,
+        studentPhone: phone.trim(),
         dateOfBirth: dateOfBirth,
         responses,
         timeSlotPreferences:
           timeSlotPreferences.length > 0 ? timeSlotPreferences : undefined,
         enrollmentType,
-        isOpenToGrouping,
+        maxGroupSize,
+        acceptedTermsVersionId: acceptedTermsId ?? undefined,
         selectedPriceOptionId: selectedPriceOptionId || undefined,
         groupMembers:
           enrollmentType === "group" && groupMembers.length > 0
@@ -446,13 +622,16 @@ export default function EnrollPage() {
                 studentName: m.name.trim(),
                 studentEmail: m.hasOwnEmail ? m.email.trim() : null,
                 dateOfBirth: m.dateOfBirth,
-                responses: [],
+                selectedPriceOptionId: m.priceOptionId || undefined,
+                responses: toResponses(m.fieldValues),
               }))
             : undefined,
       });
       setSubmitted(true);
     } catch {
       setSubmitError(t("form_error"));
+      // Zijn de voorwaarden intussen gewijzigd, dan moet de speler de nieuwe zien.
+      getPublicLessonSeries(seriesId).then(setSeries).catch(() => {});
     } finally {
       setSubmitting(false);
     }
@@ -464,15 +643,20 @@ export default function EnrollPage() {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  // Vragen per speler stelt elke persoon; algemene vragen (scope 1) komen één keer, onderaan, bij de leider.
+  const perParticipantFields = (form?.fields ?? []).filter((f) => f.scope !== 1);
+  const generalFields = (form?.fields ?? []).filter((f) => f.scope === 1);
+
   // ─── Custom field renderer ──────────────────────────────────────────────
 
-  function renderCustomField(field: FormFieldDto) {
-    const value = fieldValues[field.id] ?? "";
-    const hasError = !!fieldErrors[field.id];
+  function renderCustomField(field: FormFieldDto, scope: AnswerScope) {
+    const value = scope.values[field.id] ?? "";
+    const hasError = !!scope.errors[field.id];
+    const setValue = (v: string) => scope.onChange(field.id, v);
 
     if (field.type === FIELD_TYPE_MULTIPLE_CHOICE && field.options) {
       return (
-        <div key={field.id} className="space-y-1.5">
+        <div key={`${scope.idPrefix}_${field.id}`} className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
             {field.label}
             {field.isRequired && <span className="text-red-500 ml-1">*</span>}
@@ -482,24 +666,24 @@ export default function EnrollPage() {
               <label key={opt} className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name={`field_${field.id}`}
+                  name={`field_${scope.idPrefix}_${field.id}`}
                   value={opt}
                   checked={value === opt}
-                  onChange={() => setFieldValue(field.id, opt)}
+                  onChange={() => setValue(opt)}
                   className="w-4 h-4 text-tennis-green focus:ring-tennis-green"
                 />
                 <span className="text-sm text-gray-700">{opt}</span>
               </label>
             ))}
           </div>
-          {hasError && <p className="text-xs text-red-500">{fieldErrors[field.id]}</p>}
+          {hasError && <p className="text-xs text-red-500">{scope.errors[field.id]}</p>}
         </div>
       );
     }
 
     if (field.type === FIELD_TYPE_YES_NO) {
       return (
-        <div key={field.id} className="space-y-1.5">
+        <div key={`${scope.idPrefix}_${field.id}`} className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
             {field.label}
             {field.isRequired && <span className="text-red-500 ml-1">*</span>}
@@ -509,23 +693,23 @@ export default function EnrollPage() {
               <label key={opt} className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name={`field_${field.id}`}
+                  name={`field_${scope.idPrefix}_${field.id}`}
                   value={opt}
                   checked={value === opt}
-                  onChange={() => setFieldValue(field.id, opt)}
+                  onChange={() => setValue(opt)}
                   className="w-4 h-4 text-tennis-green focus:ring-tennis-green"
                 />
                 <span className="text-sm text-gray-700">{opt}</span>
               </label>
             ))}
           </div>
-          {hasError && <p className="text-xs text-red-500">{fieldErrors[field.id]}</p>}
+          {hasError && <p className="text-xs text-red-500">{scope.errors[field.id]}</p>}
         </div>
       );
     }
 
     return (
-      <div key={field.id} className="space-y-1.5">
+      <div key={`${scope.idPrefix}_${field.id}`} className="space-y-1.5">
         <label className="block text-sm font-medium text-gray-700">
           {field.label}
           {field.isRequired && <span className="text-red-500 ml-1">*</span>}
@@ -533,46 +717,32 @@ export default function EnrollPage() {
         <input
           type="text"
           value={value}
-          onChange={(e) => setFieldValue(field.id, e.target.value)}
+          onChange={(e) => setValue(e.target.value)}
           className={inputClass(hasError)}
         />
-        {hasError && <p className="text-xs text-red-500">{fieldErrors[field.id]}</p>}
+        {hasError && <p className="text-xs text-red-500">{scope.errors[field.id]}</p>}
       </div>
     );
   }
 
-  // ─── Preference button component ────────────────────────────────────────
+  /** Antwoorden van de leider op de extra vragen. */
+  const leaderAnswers: AnswerScope = {
+    idPrefix: "leader",
+    values: fieldValues,
+    errors: fieldErrors,
+    onChange: setFieldValue,
+  };
 
-  // Legende: icoon in een gekleurde ring + label, zodat elk niveau ook zonder
-  // kleur (kleurenblindheid) herkenbaar is aan zijn vorm.
-  function PrefLegend() {
-    const items = [
-      { icon: "check", color: "#22c55e", label: t("pref_preferred") },
-      { icon: "question", color: "#f97316", label: t("pref_available") },
-      { icon: "x", color: "#ef4444", label: t("pref_unavailable") },
-    ] as const;
-    return (
-      <>
-        {items.map((it) => (
-          <div key={it.label} className="flex items-center gap-1.5">
-            <span
-              className="inline-flex h-5 w-5 items-center justify-center rounded-full border-2"
-              style={{ borderColor: it.color, color: it.color }}
-            >
-              {it.icon === "check" ? (
-                <Check size={11} strokeWidth={3} />
-              ) : it.icon === "question" ? (
-                <span className="text-[10px] font-bold leading-none">?</span>
-              ) : (
-                <X size={11} strokeWidth={3} />
-              )}
-            </span>
-            {it.label}
-          </div>
-        ))}
-      </>
-    );
+  function memberAnswers(index: number): AnswerScope {
+    return {
+      idPrefix: `member-${index}`,
+      values: groupMembers[index]?.fieldValues ?? {},
+      errors: memberErrors[index]?.fields ?? {},
+      onChange: (fieldId, value) => setMemberFieldValue(index, fieldId, value),
+    };
   }
+
+  // ─── Preference button component ────────────────────────────────────────
 
   function PrefButton({
     groupKey,
@@ -598,7 +768,7 @@ export default function EnrollPage() {
           ? t("pref_available")
           : t("pref_unavailable");
     return (
-      <label className="cursor-pointer">
+      <label className="relative cursor-pointer">
         <input
           type="radio"
           name={`pref_${groupKey}`}
@@ -678,9 +848,9 @@ export default function EnrollPage() {
           )}
           <h1 className="text-2xl font-bold text-gray-900 mb-2">{series.name}</h1>
           {series.description && (
-            <p className="text-gray-600 text-sm mb-4 leading-relaxed">
-              {series.description}
-            </p>
+            <div className="mb-4">
+              <DescriptionView text={series.description} />
+            </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -758,11 +928,15 @@ export default function EnrollPage() {
                           className="mt-1 w-4 h-4 text-tennis-green focus:ring-tennis-green"
                         />
                         <div className="flex-1">
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                             <span className="text-sm font-medium text-gray-800">{option.label}</span>
                             <span className="text-sm font-semibold text-tennis-green whitespace-nowrap">{formatPriceOption(option)}</span>
                           </div>
-                          {option.description && <p className="text-xs text-gray-500 mt-1">{option.description}</p>}
+                          {option.description && (
+                            <div className="mt-1">
+                              <DescriptionView text={option.description} compact />
+                            </div>
+                          )}
                         </div>
                       </div>
                     </label>
@@ -872,15 +1046,21 @@ export default function EnrollPage() {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                        {t("form_phone")}
+                        {t("form_phone")} *
                       </label>
                       <input
                         type="tel"
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
+                        onChange={(e) => {
+                          setPhone(e.target.value);
+                          setBaseErrors((p) => ({ ...p, phone: undefined }));
+                        }}
                         placeholder="+32 471 23 45 67"
-                        className={inputClass(false)}
+                        className={inputClass(!!baseErrors.phone)}
                       />
+                      {baseErrors.phone && (
+                        <p className="text-xs text-red-500 mt-1">{baseErrors.phone}</p>
+                      )}
                     </div>
                     <div>
                       <label
@@ -915,232 +1095,227 @@ export default function EnrollPage() {
                         </p>
                       )}
                     </div>
+
+                    {/* Extra vragen van de club, direct onder de vaste vragen */}
+                    {perParticipantFields.map((field) => renderCustomField(field, leaderAnswers))}
                   </div>
                 </div>
 
                 <hr className="border-gray-100" />
 
-                {/* ── Enrollment type ── */}
-                {/* Enkel tonen als er echt een keuze is: bij één toegelaten wijze staat
-                    enrollmentType al vast (zie loadData) en is er niets te kiezen. */}
-                <div>
-                  {series.allowSoloEnrollment && series.allowGroupEnrollment && (
-                    <>
-                      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                        {t("enrollment_type")}
-                      </h3>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {series.allowSoloEnrollment && (
-                          <label
-                            className={`border-2 rounded-lg p-4 cursor-pointer transition ${
-                              enrollmentType === "solo"
-                                ? "border-tennis-green bg-tennis-green/5"
-                                : "border-gray-200 hover:border-tennis-green/30"
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="enrollType"
-                              value="solo"
-                              checked={enrollmentType === "solo"}
-                              onChange={() => setEnrollmentType("solo")}
-                              className="sr-only"
-                            />
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
-                                <User className="w-5 h-5 text-gray-600" />
-                              </div>
-                              <div>
-                                <div className="font-medium text-gray-900 text-sm">
-                                  {t("type_solo")}
-                                </div>
-                                <div className="text-xs text-gray-500">
-                                  Ik schrijf mezelf in
-                                </div>
-                              </div>
-                            </div>
-                          </label>
-                        )}
+                {/* ── Wie schrijf je in? ── */}
+                {/* Het type (solo of groep) volgt uit de personen. Bovenaan staat een zin die meebouwt,
+                    daaronder de extra personen en de keuze om samen met andere spelers te zitten. */}
+                <div className="space-y-3">
+                  <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                    {t("registration_title")}
+                  </h3>
 
-                        {series.allowGroupEnrollment && (
-                          <label
-                            className={`border-2 rounded-lg p-4 cursor-pointer transition ${
-                              enrollmentType === "group"
-                                ? "border-tennis-green bg-tennis-green/5"
-                                : "border-gray-200 hover:border-tennis-green/30"
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="enrollType"
-                              value="group"
-                              checked={enrollmentType === "group"}
-                              onChange={() => setEnrollmentType("group")}
-                              className="sr-only"
-                            />
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
-                                <Users className="w-5 h-5 text-gray-600" />
-                              </div>
-                              <div>
-                                <div className="font-medium text-gray-900 text-sm">
-                                  {t("type_group")}
-                                </div>
-                                <div className="text-xs text-gray-500">
-                                  Ik schrijf meerdere personen in
-                                </div>
-                              </div>
-                            </div>
-                          </label>
-                        )}
-                      </div>
-                    </>
-                  )}
+                  <p
+                    aria-live="polite"
+                    className="rounded-lg border border-gray-100 bg-tennis-green/5 px-3 py-2.5 text-sm text-gray-800"
+                  >
+                    {t.rich(ownGroupSize === 1 ? "summary_people_solo" : "summary_people_group", {
+                      count: ownGroupSize,
+                      b: highlight,
+                    })}{" "}
+                    {(togetherAnswered || maxGroupSizeLimit <= ownGroupSize) &&
+                      t.rich(
+                        maxGroupSize === ownGroupSize
+                          ? ownGroupSize === 1
+                            ? "summary_lesson_alone_solo"
+                            : "summary_lesson_alone_group"
+                          : series.maxGroupSizeIsOpenEnded && maxGroupSize === 4
+                            ? ownGroupSize === 1
+                              ? "summary_lesson_more_solo"
+                              : "summary_lesson_more_group"
+                            : ownGroupSize === 1
+                              ? "summary_lesson_max_solo"
+                              : "summary_lesson_max_group",
+                        { max: maxGroupSize, b: highlight }
+                      )}
+                  </p>
 
-                  {/* Open to grouping (both solo and group) */}
-                  {(enrollmentType === "solo" || enrollmentType === "group") && (
-                    <div className="mt-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                      <label className="flex items-start gap-3 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isOpenToGrouping}
-                          onChange={(e) => setIsOpenToGrouping(e.target.checked)}
-                          className="mt-0.5 w-4 h-4 rounded border-gray-300 text-tennis-green focus:ring-tennis-green"
-                        />
-                        <div>
-                          <div className="text-sm font-medium text-gray-900">
-                            {t("open_to_grouping")}
-                          </div>
-                          <div className="text-xs text-gray-500 mt-0.5">
-                            {t("open_to_grouping_desc")}
-                          </div>
-                        </div>
-                      </label>
-                    </div>
-                  )}
-
-                  {/* Group: member fields */}
-                  {enrollmentType === "group" && (
-                    <div className="mt-4 space-y-3">
+                  {groupMembers.map((member, i) => (
+                    <div
+                      key={i}
+                      className="border border-gray-200 rounded-lg p-3 space-y-3"
+                    >
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-gray-700">
-                          {t("group_members_title")} (max 3 extra)
-                        </span>
-                        {groupMembers.length < 3 && (
-                          <button
-                            type="button"
-                            onClick={addGroupMember}
-                            className="text-sm text-tennis-green hover:underline font-medium flex items-center gap-1"
-                          >
-                            <Plus size={14} />
-                            {t("add_member")}
-                          </button>
+                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                          <span className="w-5 h-5 rounded-full bg-tennis-green text-white flex items-center justify-center text-xs font-medium">
+                            {i + 1}
+                          </span>
+                          {t("extra_person")}
+                        </div>
+                        {(() => {
+                          // Een reeks enkel voor groepen heeft minstens één extra persoon nodig.
+                          const locked = !series.allowSoloEnrollment && groupMembers.length <= 1;
+                          return (
+                            <span title={locked ? t("remove_member_locked") : t("remove_member")}>
+                              <button
+                                type="button"
+                                onClick={() => removeGroupMember(i)}
+                                disabled={locked}
+                                aria-label={`${t("remove_member")} ${i + 1}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:border-gray-100 disabled:text-gray-300 disabled:hover:border-gray-100 disabled:hover:bg-transparent disabled:hover:text-gray-300"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <input
+                            type="text"
+                            value={member.name}
+                            onChange={(e) =>
+                              updateGroupMember(i, "name", e.target.value)
+                            }
+                            placeholder={t("member_name")}
+                            className={inputClass(!!memberErrors[i]?.name)}
+                          />
+                          {memberErrors[i]?.name && (
+                            <p className="text-xs text-red-500 mt-1">
+                              {memberErrors[i].name}
+                            </p>
+                          )}
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="flex items-center gap-2 text-xs text-gray-600">
+                            <input
+                              type="checkbox"
+                              checked={member.hasOwnEmail}
+                              onChange={(e) =>
+                                toggleMemberOwnEmail(i, e.target.checked)
+                              }
+                              className="rounded border-gray-300 text-tennis-green focus:ring-tennis-green/20"
+                            />
+                            {t("member_has_own_email")}
+                          </label>
+
+                          {member.hasOwnEmail ? (
+                            <div className="mt-2">
+                              <input
+                                type="email"
+                                value={member.email}
+                                onChange={(e) =>
+                                  updateGroupMember(i, "email", e.target.value)
+                                }
+                                placeholder={t("member_email")}
+                                className={inputClass(!!memberErrors[i]?.email)}
+                              />
+                              {memberErrors[i]?.email && (
+                                <p className="text-xs text-red-500 mt-1">
+                                  {memberErrors[i].email}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-gray-400 mt-1">
+                              {t("member_contact_via_leader", {
+                                email: email.trim() || "…",
+                              })}
+                            </p>
+                          )}
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs text-gray-500 mb-1">
+                            {t("form_member_date_of_birth")} *
+                          </label>
+                          <input
+                            type="date"
+                            aria-label={`${t("form_member_date_of_birth")} ${i + 1}`}
+                            value={member.dateOfBirth}
+                            onChange={(e) =>
+                              updateGroupMember(i, "dateOfBirth", e.target.value)
+                            }
+                            max={new Date().toISOString().slice(0, 10)}
+                            className={dateInputClass(!!memberErrors[i]?.dateOfBirth)}
+                          />
+                          {memberErrors[i]?.dateOfBirth && (
+                            <p className="text-xs text-red-500 mt-1">
+                              {memberErrors[i].dateOfBirth}
+                            </p>
+                          )}
+                        </div>
+                        {priceOptions().length > 1 && (
+                          <div className="sm:col-span-2">
+                            <label className="block text-xs text-gray-500 mb-1">
+                              {t("member_price_label")}
+                            </label>
+                            <select
+                              aria-label={`${t("member_price_label")} ${i + 1}`}
+                              value={member.priceOptionId}
+                              onChange={(e) =>
+                                updateGroupMember(i, "priceOptionId", e.target.value)
+                              }
+                              className={inputClass(false)}
+                            >
+                              <option value="">{t("member_price_same")}</option>
+                              {priceOptions().map((option) => (
+                                <option key={option.id} value={option.id}>
+                                  {option.label} — {formatPriceOption(option)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                        {/* Dezelfde extra vragen als de leider, voor deze persoon */}
+                        {perParticipantFields.length > 0 && (
+                          <div className="sm:col-span-2 space-y-4">
+                            {perParticipantFields.map((field) =>
+                              renderCustomField(field, memberAnswers(i))
+                            )}
+                          </div>
                         )}
                       </div>
+                    </div>
+                  ))}
 
-                      <p className="text-xs text-gray-500">
-                        {t("group_contact_explainer")}
+                  {groupMembers.length > 0 && groupTotal() !== null && (
+                    <p className="text-right text-sm font-semibold text-gray-900" aria-live="polite">
+                      {t("group_total", { total: groupTotal()!.toFixed(2) })}
+                    </p>
+                  )}
+
+                  {series.allowGroupEnrollment && groupMembers.length < 3 && (
+                    <button
+                      type="button"
+                      onClick={addGroupMember}
+                      className="w-full rounded-lg border-2 border-dashed border-tennis-green/60 px-3 py-2.5 text-sm font-semibold text-tennis-green transition hover:bg-tennis-green/5 flex items-center justify-center gap-1.5"
+                    >
+                      <Plus size={14} />
+                      {t("add_person")}
+                    </button>
+                  )}
+
+                  {maxGroupSizeLimit > ownGroupSize && (
+                    <div id="together-question" className="pt-1">
+                      <p className="mb-2 text-sm font-medium text-gray-900">
+                        {t("together_title")}
+                        <span className="text-red-500 ml-1">*</span>
                       </p>
-
-                      {groupMembers.map((member, i) => (
-                        <div
-                          key={i}
-                          className="border border-gray-200 rounded-lg p-3 space-y-3"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-xs text-gray-500">
-                              <span className="w-5 h-5 rounded-full bg-tennis-green text-white flex items-center justify-center text-xs font-medium">
-                                {i + 1}
-                              </span>
-                              Groepslid
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => removeGroupMember(i)}
-                              className="text-xs text-gray-400 hover:text-red-500 flex items-center gap-1 transition-colors"
-                            >
-                              <X size={12} />
-                              {t("remove_member")}
-                            </button>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                              <input
-                                type="text"
-                                value={member.name}
-                                onChange={(e) =>
-                                  updateGroupMember(i, "name", e.target.value)
-                                }
-                                placeholder={t("member_name")}
-                                className={inputClass(!!memberErrors[i]?.name)}
-                              />
-                              {memberErrors[i]?.name && (
-                                <p className="text-xs text-red-500 mt-1">
-                                  {memberErrors[i].name}
-                                </p>
-                              )}
-                            </div>
-                            <div className="sm:col-span-2">
-                              <label className="flex items-center gap-2 text-xs text-gray-600">
-                                <input
-                                  type="checkbox"
-                                  checked={member.hasOwnEmail}
-                                  onChange={(e) =>
-                                    toggleMemberOwnEmail(i, e.target.checked)
-                                  }
-                                  className="rounded border-gray-300 text-tennis-green focus:ring-tennis-green/20"
-                                />
-                                {t("member_has_own_email")}
-                              </label>
-
-                              {member.hasOwnEmail ? (
-                                <div className="mt-2">
-                                  <input
-                                    type="email"
-                                    value={member.email}
-                                    onChange={(e) =>
-                                      updateGroupMember(i, "email", e.target.value)
-                                    }
-                                    placeholder={t("member_email")}
-                                    className={inputClass(!!memberErrors[i]?.email)}
-                                  />
-                                  {memberErrors[i]?.email && (
-                                    <p className="text-xs text-red-500 mt-1">
-                                      {memberErrors[i].email}
-                                    </p>
-                                  )}
-                                </div>
-                              ) : (
-                                <p className="text-xs text-gray-400 mt-1">
-                                  {t("member_contact_via_leader", {
-                                    email: email.trim() || "…",
-                                  })}
-                                </p>
-                              )}
-                            </div>
-                            <div className="sm:col-span-2">
-                              <label className="block text-xs text-gray-500 mb-1">
-                                {t("form_member_date_of_birth")} *
-                              </label>
-                              <input
-                                type="date"
-                                aria-label={`${t("form_member_date_of_birth")} ${i + 1}`}
-                                value={member.dateOfBirth}
-                                onChange={(e) =>
-                                  updateGroupMember(i, "dateOfBirth", e.target.value)
-                                }
-                                max={new Date().toISOString().slice(0, 10)}
-                                className={dateInputClass(!!memberErrors[i]?.dateOfBirth)}
-                              />
-                              {memberErrors[i]?.dateOfBirth && (
-                                <p className="text-xs text-red-500 mt-1">
-                                  {memberErrors[i].dateOfBirth}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
+                      <TogetherWithOthersField
+                        value={maxGroupSize}
+                        answered={togetherAnswered}
+                        onChange={(value) => {
+                          setMaxGroupSizeChoice(value);
+                          setTogetherAnswered(true);
+                          setTogetherError(false);
+                        }}
+                        own={ownGroupSize}
+                        max={maxGroupSizeLimit}
+                        invalid={togetherError}
+                        openEnded={series.maxGroupSizeIsOpenEnded}
+                      />
+                      {togetherError && (
+                        <p role="alert" className="mt-1.5 text-xs text-red-500">
+                          {t("together_required")}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1156,6 +1331,16 @@ export default function EnrollPage() {
                       <p className="text-xs text-gray-500 mb-4">
                         {t("availability_desc")}
                       </p>
+                      {requiredSlots > 0 && (
+                        <p className="text-sm font-medium text-gray-800 mb-4">
+                          {t("min_slots_hint", { count: requiredSlots })}
+                        </p>
+                      )}
+                      {eligibleGroups.length === 0 && participantAges.some((age) => age !== null) && (
+                        <p role="status" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
+                          {tAge("noSlotForAge")}
+                        </p>
+                      )}
 
                       {/* Mobile legend — de bolletjes zijn ook kleurgecodeerd (zie PrefButton),
                           dus deze legende bevestigt enkel de betekenis van de kleuren. */}
@@ -1207,6 +1392,8 @@ export default function EnrollPage() {
                               {/* Uur-groepen voor deze dag */}
                               {day.groups.map((group, si) => {
                                 const slotLabel = `${DAY_NAMES[day.day]} ${group.startTime} — ${group.endTime}`;
+                                const eligible = isGroupEligible(group);
+                                const ageLimits = formatAgeLimits(group.entries[0]);
                                 return (
                                 <div
                                   key={group.key}
@@ -1214,7 +1401,23 @@ export default function EnrollPage() {
                                     si < day.groups.length - 1 ? "border-b border-gray-100" : ""
                                   }
                                 >
+                                  {!eligible && (
+                                    <div
+                                      data-testid="slot-not-for-age"
+                                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-gray-50 px-4 py-3 text-gray-400"
+                                    >
+                                      <div className="text-sm font-medium">
+                                        {group.startTime} — {group.endTime}
+                                      </div>
+                                      <div className="text-xs">
+                                        {tAge("notForYourAge")}
+                                        {ageLimits ? ` (${ageLimits})` : ""}
+                                      </div>
+                                    </div>
+                                  )}
+
                                   {/* Desktop: table row */}
+                                  {eligible && (
                                   <div className="hidden sm:grid grid-cols-[1fr_100px_100px_100px] hover:bg-gray-50/50">
                                     <div className="px-4 py-3 flex items-center">
                                       <div className="text-sm font-medium text-gray-900">
@@ -1250,7 +1453,10 @@ export default function EnrollPage() {
                                     </div>
                                   </div>
 
+                                  )}
+
                                   {/* Mobile: compact layout — just colored circles */}
+                                  {eligible && (
                                   <div className="sm:hidden px-4 py-3 flex items-center justify-between">
                                     <div>
                                       <div className="text-sm font-medium text-gray-900">
@@ -1281,6 +1487,7 @@ export default function EnrollPage() {
                                       />
                                     </div>
                                   </div>
+                                  )}
                                 </div>
                                 );
                               })}
@@ -1288,6 +1495,12 @@ export default function EnrollPage() {
                           ));
                         })()}
                       </div>
+
+                      {slotsError && (
+                        <p role="alert" className="text-sm text-red-600 mt-3">
+                          {slotsError}
+                        </p>
+                      )}
 
                       {/* Legend — desktop only (mobile has inline labels) */}
                       <div className="hidden sm:flex items-center gap-4 mt-3 text-xs text-gray-500">
@@ -1297,16 +1510,16 @@ export default function EnrollPage() {
                   </>
                 )}
 
-                {/* ── Custom form fields ── */}
-                {form && form.fields.length > 0 && (
+                {/* ── Algemene vragen: één keer voor de hele inschrijving ── */}
+                {generalFields.length > 0 && (
                   <>
                     <hr className="border-gray-100" />
-                    <div>
+                    <div id="general-questions">
                       <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                        Extra vragen
+                        {t("general_title")}
                       </h3>
                       <div className="space-y-4">
-                        {form.fields.map((field) => renderCustomField(field))}
+                        {generalFields.map((field) => renderCustomField(field, leaderAnswers))}
                       </div>
                     </div>
                   </>
@@ -1326,6 +1539,16 @@ export default function EnrollPage() {
                 <p className="text-xs text-gray-400 text-center mt-3">
                   Je ontvangt een bevestiging per e-mail
                 </p>
+                {series?.terms && (
+                  <OrganizationTermsAcceptance
+                    terms={series.terms}
+                    checked={acceptedTermsId === series.terms.versionId}
+                    onChange={(checked) => setAcceptedTermsId(checked ? series.terms!.versionId : null)}
+                    isGroup={enrollmentType === "group"}
+                    showError={showTermsError}
+                  />
+                )}
+                <EnrollmentLegalNotice />
               </div>
             </form>
           )}

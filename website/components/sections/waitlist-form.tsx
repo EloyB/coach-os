@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight } from "lucide-react";
 import {
@@ -38,7 +38,7 @@ export function WaitlistForm() {
     },
   });
 
-  const selectedRole = form.watch("role");
+  const selectedRole = useWatch({ control: form.control, name: "role" });
 
   async function onSubmit(values: WaitlistValues) {
     setSubmitting(true);
@@ -50,7 +50,11 @@ export function WaitlistForm() {
         body: JSON.stringify(values),
       });
       if (!res.ok) throw new Error("submit failed");
-      router.push("/bedankt?type=waitlist");
+      const data: { unsubscribeUrl?: unknown } = await res.json();
+      const token = typeof data.unsubscribeUrl === "string"
+        ? /^\/uitschrijven#([a-f0-9]{64})$/.exec(data.unsubscribeUrl)?.[1]
+        : undefined;
+      router.push(`/bedankt?type=waitlist${token ? `#${token}` : ""}`);
     } catch {
       setError("Aanvraag versturen lukte niet. Probeer het opnieuw.");
       setSubmitting(false);

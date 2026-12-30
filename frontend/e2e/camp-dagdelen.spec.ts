@@ -109,6 +109,13 @@ test.describe("Kamp: dagdelen kiezen op het publieke formulier", () => {
     await textboxes.nth(0).fill("Emma"); // voornaam
     await textboxes.nth(1).fill("Peeters"); // achternaam
     await textboxes.nth(2).fill("emma@example.com"); // e-mailadres
+    await page
+      .locator("div")
+      .filter({ has: page.locator('> label:text-is("Telefoonnummer *")') })
+      .locator("> input")
+      .first()
+      .fill("0471234567");
+    await page.locator("#dateOfBirth").fill("2015-03-14");
     await page.getByRole("button", { name: "Inschrijven" }).click();
 
     await expect(page).toHaveURL(/camp-enrollment\/payment/);

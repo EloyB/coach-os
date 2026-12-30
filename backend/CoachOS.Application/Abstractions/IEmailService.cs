@@ -3,6 +3,17 @@ namespace CoachOS.Application.Abstractions;
 
 public interface IEmailService
 {
+    Task SendAccountEmailChangeAsync(string toEmail, string firstName, string confirmationUrl, CancellationToken ct = default);
+
+    /// <summary>Notice to the previous address after an account email change.</summary>
+    Task SendAccountEmailChangedNoticeAsync(string toEmail, string firstName, string newEmail, CancellationToken ct = default);
+
+    /// <summary>Fixed platform waitlist template; never accepts an arbitrary URL/body.</summary>
+    Task SendWebsiteWaitlistAsync(string email, string token, CancellationToken ct = default);
+
+    /// <summary>Interne melding van een nieuw contactbericht naar het vaste websiteadres.</summary>
+    Task SendWebsiteContactNotificationAsync(string toEmail, WebsiteContactNotification notification, CancellationToken ct = default);
+
     Task SendTrainerInviteAsync(string toEmail, string firstName, string inviteUrl, CancellationToken ct = default);
 
     Task SendAdminInviteAsync(string toEmail, string firstName, string organizationName, string inviteUrl, CancellationToken ct = default);
@@ -156,6 +167,20 @@ public interface IEmailService
         DateOnly endDate,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Annulatie van een kampinschrijving: het hele kamp gaat niet door (<paramref name="campCancelled"/>),
+    /// of enkel deze inschrijving is geannuleerd.
+    /// </summary>
+    Task SendCampCancellationAsync(
+        string participantEmail,
+        string participantName,
+        string campName,
+        DateOnly startDate,
+        DateOnly endDate,
+        bool campCancelled,
+        string? reason,
+        CancellationToken ct = default);
+
     /// <summary>Verificatiecode waarmee een nieuwe gebruiker zijn e-mailadres bevestigt.</summary>
     Task SendEmailVerificationAsync(
         string toEmail,
@@ -173,5 +198,66 @@ public interface IEmailService
         int daysRemaining,
         DateOnly trialEndsAt,
         string appUrl,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Waarschuwing dat de organisatie na de bewaartermijn verwijderd wordt, met de datum en een
+    /// link naar de export. <paramref name="finalNotice"/> = de laatste mail (7 dagen vooraf).
+    /// </summary>
+    Task SendOrganizationDeletionNoticeAsync(
+        string toEmail,
+        string organizationName,
+        DateOnly deletionDate,
+        bool finalNotice,
+        string exportUrl,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// De eerder aangekondigde verwijdering van de organisatie gaat niet door (de club wordt
+    /// manueel afgehandeld).
+    /// </summary>
+    Task SendOrganizationDeletionCancelledAsync(
+        string toEmail,
+        string organizationName,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Bevestiging dat een betaald abonnement is afgesloten (Mollie of overschrijving). De
+    /// verlengprijs komt enkel in de mail als die afwijkt van het eerste bedrag.
+    /// </summary>
+    Task SendSubscriptionStartedAsync(
+        string toEmail,
+        string organizationName,
+        string planName,
+        string intervalLabel,
+        decimal amountInclVat,
+        DateOnly periodStart,
+        bool bankTransfer,
+        DateOnly? dueDate,
+        string manageUrl,
+        decimal? renewalAmountInclVat,
+        CancellationToken ct = default);
+
+    /// <summary>Een automatische verlenging is mislukt; bevat een link om alsnog te betalen.</summary>
+    Task SendSubscriptionPaymentFailedAsync(
+        string toEmail,
+        string organizationName,
+        decimal amountInclVat,
+        string paymentUrl,
+        CancellationToken ct = default);
+
+    /// <summary>Uitnodiging aan een bestaande (legacy) klant om een abonnement te kiezen.</summary>
+    Task SendSubscriptionInvitationAsync(
+        string toEmail,
+        string organizationName,
+        string subscribeUrl,
+        CancellationToken ct = default);
+
+    /// <summary>Interne melding aan de superadmin over de facturatie (vrije tekst).</summary>
+    Task SendBillingSuperAdminNoticeAsync(
+        string toEmail,
+        string subject,
+        string body,
+        string? link,
         CancellationToken ct = default);
 }

@@ -13,5 +13,11 @@ public record UpdateCampEnrollmentRequest
 
     /// <summary>Gekozen dagdelen per kampdag; vervangt de bestaande keuze (volledige set).</summary>
     public List<CampDaySelectionDto> Days { get; init; } = new();
+
+    /// <summary>
+    /// Geboortedatum, formaat yyyy-MM-dd. Optioneel: oude inschrijvingen hebben er geen en moeten
+    /// bewerkbaar blijven. Leeg/null laat de bestaande waarde ongemoeid.
+    /// </summary>
+    public string? DateOfBirth { get; init; }
     public List<CampFormResponseValueDto> Responses { get; init; } = new();
 }

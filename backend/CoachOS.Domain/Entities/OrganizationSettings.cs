@@ -61,5 +61,8 @@ public class OrganizationSettings : BaseEntity
     /// </summary>
     public DateTime? TrainerModeChosenAt { get; set; }
 
+    /// <summary>De geldende algemene voorwaarden. Null = geen: het inschrijfformulier vraagt niets.</summary>
+    public Guid? ActiveTermsVersionId { get; set; }
+
     public Organization Organization { get; set; } = null!;
 }

@@ -13,6 +13,9 @@ public record CreateManualCampEnrollmentRequest
     /// <summary>Gekozen dagdelen per kampdag.</summary>
     public List<CampDaySelectionDto> Days { get; init; } = new();
 
+    /// <summary>Geboortedatum, formaat yyyy-MM-dd (verplicht).</summary>
+    public string DateOfBirth { get; init; } = string.Empty;
+
     /// <summary>true = cash al ontvangen (meteen bevestigd); false = nog te betalen (PendingPayment).</summary>
     public bool Paid { get; init; }
 

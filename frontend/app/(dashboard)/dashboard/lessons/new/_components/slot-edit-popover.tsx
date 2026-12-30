@@ -25,6 +25,7 @@ import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
 import { getTrainers, isAssignableTrainer } from "@/lib/api/trainers";
 import { getTrainerAvailabilities } from "@/lib/api/trainerAvailabilities";
 import { inputClass, btnPrimary } from "@/lib/styles";
+import { SlotAgeFields, slotAgeErrorKey, type SlotAgeValue } from "@/components/forms/slot-age-fields";
 import type { WizardSlot } from "../_types";
 
 interface SlotEditPopoverProps {
@@ -49,6 +50,7 @@ export function SlotEditPopover({
   asDialog = false,
 }: SlotEditPopoverProps) {
   const t = useTranslations("lessonWizard");
+  const tAge = useTranslations("slotAge");
 
   const { data: trainers = [] } = useQuery({
     queryKey: ["trainers"],
@@ -66,6 +68,10 @@ export function SlotEditPopover({
   const [endTime, setEndTime] = useState(slot.endTime);
   const [courtName, setCourtName] = useState(slot.courtName ?? "");
   const [maxStudents, setMaxStudents] = useState(slot.maxStudents);
+  const [age, setAge] = useState<SlotAgeValue>({
+    minAge: slot.minAge ?? null,
+    maxAge: slot.maxAge ?? null,
+  });
   const [level, setLevel] = useState(
     slot.level !== null ? String(slot.level) : "none"
   );
@@ -78,6 +84,7 @@ export function SlotEditPopover({
       setEndTime(slot.endTime);
       setCourtName(slot.courtName ?? "");
       setMaxStudents(slot.maxStudents);
+      setAge({ minAge: slot.minAge ?? null, maxAge: slot.maxAge ?? null });
       setLevel(slot.level !== null ? String(slot.level) : "none");
     });
     return () => cancelAnimationFrame(frame);
@@ -89,6 +96,8 @@ export function SlotEditPopover({
     slot.courtName,
     slot.maxStudents,
     slot.level,
+    slot.minAge,
+    slot.maxAge,
   ]);
 
   const availableTrainerIds = new Set(
@@ -119,6 +128,7 @@ export function SlotEditPopover({
     !availableTrainerIds.has(trainerId);
 
   function handleSave() {
+    if (slotAgeErrorKey(age) !== null) return;
     const trainer = trainers.find((tr) => tr.id === trainerId);
     onSave({
       ...slot,
@@ -132,6 +142,8 @@ export function SlotEditPopover({
       courtName: courtName || null,
       maxStudents,
       level: level === "none" ? null : parseInt(level),
+      minAge: age.minAge,
+      maxAge: age.maxAge,
     });
   }
 
@@ -250,9 +262,18 @@ export function SlotEditPopover({
           </div>
         </div>
 
+        {/* Leeftijd (optioneel) */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            {tAge("title")}
+          </label>
+          <SlotAgeFields value={age} onChange={setAge} idPrefix="popover-slot-age" />
+        </div>
+
         {/* Save button */}
         <button
           type="button"
+          disabled={slotAgeErrorKey(age) !== null}
           onClick={handleSave}
           className={"w-full " + btnPrimary}
         >

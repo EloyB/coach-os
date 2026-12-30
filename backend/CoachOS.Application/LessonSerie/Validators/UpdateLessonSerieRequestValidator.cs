@@ -13,6 +13,10 @@ public class UpdateLessonSerieRequestValidator : AbstractValidator<UpdateLessonS
             .MaximumLength(100).WithMessage("Naam mag maximaal 100 karakters zijn.")
             .Must(InputSanitizer.IsFreeOfHtml).WithMessage("Naam mag geen HTML of scripttekens bevatten.");
 
+        // Ruime grens op de ruwe invoer; de echte limiet geldt na het saneren (LessonSerieService).
+        RuleFor(x => x.Description)
+            .MaximumLength(20_000).WithMessage("De omschrijving is te lang.");
+
         RuleFor(x => x.Level)
             .InclusiveBetween(1, 5).WithMessage("Niveau moet tussen 1 en 5 liggen.")
             .When(x => x.Level.HasValue);
@@ -36,6 +40,10 @@ public class UpdateLessonSerieRequestValidator : AbstractValidator<UpdateLessonS
             .Must(x => x.MinAge <= x.MaxAge)
             .WithMessage("Minimumleeftijd mag niet groter zijn dan de maximumleeftijd.")
             .WithName("MinAge");
+
+        RuleFor(x => x.MinimumAvailableSlots)
+            .GreaterThanOrEqualTo(1).WithMessage("Het minimum aantal beschikbare tijdvakken moet minstens 1 zijn.")
+            .LessThanOrEqualTo(50).WithMessage("Het minimum aantal beschikbare tijdvakken is onrealistisch hoog.");
 
         RuleFor(x => x.RegistrationDeadline)
             .NotEmpty().WithMessage("Inschrijvingsdeadline is verplicht.");

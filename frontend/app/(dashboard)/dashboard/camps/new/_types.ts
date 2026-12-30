@@ -18,6 +18,8 @@ export type CampStep1Data = {
   registrationDeadline: string; // yyyy-MM-dd
   /** Standaarduren die nieuwe kampdagen krijgen. */
   defaultParts: CampDayParts;
+  acceptOnlinePayment: boolean;
+  acceptManualPayment: boolean;
 };
 
 /** Voormiddag en namiddag van een kampdag (HH:mm); null = dat dagdeel bestaat niet op die dag. */
@@ -120,13 +122,6 @@ export function toDateOnly(value: string | null | undefined): string {
   return value.split("T")[0] ?? "";
 }
 
-/** Clamp a HH:mm value into [min, max] (lexicographic compare works for HH:mm). */
-export function clampTime(value: string, min: string, max: string): string {
-  if (value < min) return min;
-  if (value > max) return max;
-  return value;
-}
-
 /** Build the API request payload from wizard step-1 data + day drafts. */
 export function buildCampRequest(
   step1: CampStep1Data,
@@ -148,6 +143,8 @@ export function buildCampRequest(
     // would shift the date by the UTC offset and land on the wrong day in CET).
     registrationDeadline: step1.registrationDeadline + "T00:00:00Z",
     maxParticipants: step1.maxParticipants,
+    acceptOnlinePayment: step1.acceptOnlinePayment,
+    acceptManualPayment: step1.acceptManualPayment,
     days: days.map((d) => ({
       id: d.id,
       date: d.date,

@@ -6,7 +6,7 @@ using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
 using CoachOS.Domain.Models;
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using NUnit.Framework;
 
@@ -157,6 +157,19 @@ public class DashboardServiceMyOverviewTests
 
         dto.HoursThisWeek.Should().Be(5.5);    // 1,5 + 1 + 3
         dto.HoursThisMonth.Should().Be(7.5);   // 5,5 + 1 + 1
+    }
+
+    [Test]
+    public async Task GetMyOverview_CampShiftOutsideCampHours_CountsFullShift()
+    {
+        // Kampdag zonder kampuren in deze fixture; shift 8u-18u telt volledig mee (10u).
+        _camps.Setup(r => r.GetTrainerDaysAsync(TrainerId, OrgId, MonthStart, RangeEnd, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([CampDay(new DateOnly(2026, 10, 14), 8, 18)]);
+
+        MyOverviewDto dto = (await _sut.GetMyOverviewAsync(OrgId, TrainerId)).Value!;
+
+        dto.HoursThisWeek.Should().Be(10);
+        dto.HoursThisMonth.Should().Be(10);
     }
 
     [Test]

@@ -4,6 +4,8 @@ using System.Text.Json;
 using CoachOS.Application.Camps.DTOs;
 using CoachOS.Application.Common;
 using CoachOS.Application.MollieConnect;
+using CoachOS.Application.OrganizationTerms;
+using CoachOS.Application.OrganizationTerms.DTOs;
 using CoachOS.Application.MollieConnect.DTOs;
 using CoachOS.Application.Payments;
 using CoachOS.Application.Payments.DTOs;
@@ -19,11 +21,14 @@ public class CampEnrollmentService(
     ICampRepository camps,
     ICampEnrollmentRepository enrollments,
     ICampEnrollmentFormRepository forms,
+    IOrganizationSettingsRepository orgSettings,
+    IOrganizationTermsRepository termsRepo,
     IPaymentService paymentService,
     IPaymentRepository payments,
     IUnitOfWork unitOfWork,
     IMollieConnectService mollieConnect,
     IEmailService emailService,
+    IEmailOrganizationContext mailOrganization,
     ILogger<CampEnrollmentService> logger) : ICampEnrollmentService
 {
     private const string DateFormat = "yyyy-MM-dd";
@@ -46,7 +51,9 @@ public class CampEnrollmentService(
             camp.DayPrice, camp.HalfDayPrice, camp.AllowHalfDays,
             camp.StartDate.ToString(DateFormat), camp.EndDate.ToString(DateFormat),
             camp.RegistrationDeadline, camp.TennisClub?.Name ?? string.Empty,
-            camp.MaxParticipants, participants, days));
+            camp.MaxParticipants, participants, days,
+            PublicTermsDto.From(await termsRepo.GetActiveAsync(camp.OrganizationId, ct)),
+            camp.CancelledAt is not null));
     }
 
     public async Task<Result<CampEnrollmentFormDto?>> GetPublicFormAsync(Guid campId, CancellationToken ct = default)
@@ -72,8 +79,20 @@ public class CampEnrollmentService(
         if (camp is null)
             return Result<SubmitCampEnrollmentResultDto>.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
 
+        // Publiek formulier zonder tenant: de bevestigingsmail hoort bij de club van het kamp.
+        mailOrganization.Use(camp.OrganizationId);
+
+        if (camp.CancelledAt is not null)
+            return Result<SubmitCampEnrollmentResultDto>.Fail(CampErrors.Cancelled);
+
         if (DateTime.UtcNow > camp.RegistrationDeadline)
             return Result<SubmitCampEnrollmentResultDto>.Fail(new Error(ErrorCodes.Validation, "De inschrijvingsdeadline is verstreken."));
+
+        Guid? termsVersionId =
+            (await orgSettings.GetByOrganizationReadOnlyAsync(camp.OrganizationId, ct))?.ActiveTermsVersionId;
+        if (OrganizationTermsRules.Check(termsVersionId, request.AcceptedTermsVersionId) is { } terms)
+            return Result<SubmitCampEnrollmentResultDto>.Fail(terms);
+        DateTime? termsAcceptedAt = termsVersionId is null ? null : DateTime.UtcNow;
 
         CampEnrollmentForm? form = await forms.GetByCampIdReadOnlyAsync(campId, ct);
         // Altijd valideren, ook zonder formulier: dan is de veldenset leeg en wordt elk antwoord
@@ -88,6 +107,11 @@ public class CampEnrollmentService(
         if (selectionError is not null)
             return Result<SubmitCampEnrollmentResultDto>.Fail(selectionError);
         decimal amount = CampPricing.AmountFor(camp, request.Days);
+
+        // Elk groepslid beantwoordt dezelfde vragen als de leider (zelfde verplicht-regels).
+        Error? memberFormError = ValidateGroupMemberResponses(form, request);
+        if (memberFormError is not null)
+            return Result<SubmitCampEnrollmentResultDto>.Fail(memberFormError);
 
         int groupSize = request.EnrollmentType == "group" && request.GroupMembers is not null
             ? request.GroupMembers.Count + 1
@@ -145,11 +169,14 @@ public class CampEnrollmentService(
                 CampId = camp.Id,
                 ParticipantName = request.ParticipantName,
                 ParticipantEmail = request.ParticipantEmail,
+                DateOfBirth = DateOfBirthRules.ParseOrNull(request.DateOfBirth),
                 ParticipantPhone = request.ParticipantPhone,
                 Status = initialStatus,
                 EnrolledAt = DateTime.UtcNow,
                 TotalAmount = amount,
                 Days = CampCapacity.BuildEnrollmentDays(camp.OrganizationId, request.Days),
+                AcceptedTermsVersionId = termsVersionId,
+                TermsAcceptedAt = termsAcceptedAt,
             };
             await enrollments.AddAsync(enrollment, ct);
 
@@ -184,12 +211,15 @@ public class CampEnrollmentService(
                         CampId = camp.Id,
                         ParticipantName = member.ParticipantName,
                         ParticipantEmail = member.ParticipantEmail,
+                        DateOfBirth = DateOfBirthRules.ParseOrNull(member.DateOfBirth),
                         ParticipantPhone = member.ParticipantPhone,
                         Status = initialStatus,
                         EnrolledAt = DateTime.UtcNow,
                         CampEnrollmentGroupId = group.Id,
                         TotalAmount = amount,
                         Days = CampCapacity.BuildEnrollmentDays(camp.OrganizationId, request.Days),
+                        AcceptedTermsVersionId = termsVersionId,
+                        TermsAcceptedAt = termsAcceptedAt,
                     };
                     await enrollments.AddAsync(memberEnrollment, ct);
 
@@ -226,6 +256,30 @@ public class CampEnrollmentService(
             new SubmitCampEnrollmentResultDto(enrollment.Id, RequiresPayment: isPaid));
     }
 
+    /// <summary>
+    /// Valideert de antwoorden van elk groepslid tegen de velden van het kampformulier, net als die van
+    /// de leider. Enkel bij een groepsinschrijving; bij solo worden meegestuurde leden genegeerd.
+    /// </summary>
+    private static Error? ValidateGroupMemberResponses(CampEnrollmentForm? form, SubmitCampEnrollmentRequest request)
+    {
+        if (request.EnrollmentType != "group" || request.GroupMembers is null)
+            return null;
+
+        List<(Guid Id, bool IsRequired, string Label)> fields =
+            (form?.Fields ?? []).Select(f => (f.Id, f.IsRequired, f.Label)).ToList();
+
+        foreach (CampGroupMemberDto member in request.GroupMembers)
+        {
+            Error? error = FormResponseValidator.Validate(
+                fields,
+                (member.Responses ?? []).Select(r => (r.CampFormFieldId, r.Value)));
+            if (error is not null)
+                return new Error(error.Code, $"{member.ParticipantName}: {error.Message}");
+        }
+
+        return null;
+    }
+
     public async Task<Result<Guid>> CreateManualAsync(
         Guid campId, Guid organizationId, CreateManualCampEnrollmentRequest request,
         CancellationToken ct = default)
@@ -234,6 +288,8 @@ public class CampEnrollmentService(
         Camp? camp = await camps.GetByIdPublicAsync(campId, ct);
         if (camp is null || camp.OrganizationId != organizationId)
             return Result<Guid>.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
+        if (camp.CancelledAt is not null)
+            return Result<Guid>.Fail(CampErrors.Cancelled);
 
         CampEnrollmentForm? form = await forms.GetByCampIdReadOnlyAsync(campId, ct);
         // Altijd valideren, ook zonder formulier: dan is de veldenset leeg en wordt elk antwoord
@@ -277,6 +333,7 @@ public class CampEnrollmentService(
                 CampId = campId,
                 ParticipantName = request.ParticipantName.Trim(),
                 ParticipantEmail = email,
+                DateOfBirth = DateOfBirthRules.ParseOrNull(request.DateOfBirth),
                 ParticipantPhone = string.IsNullOrWhiteSpace(request.ParticipantPhone)
                     ? null
                     : request.ParticipantPhone.Trim(),
@@ -348,7 +405,8 @@ public class CampEnrollmentService(
         IEnumerable<CampEnrollment> participants = enrollment.Group is not null ? enrollment.Group.Members : [enrollment];
 
         Result<MollieConnectionStatusDto> statusResult = await mollieConnect.GetStatusAsync(camp.OrganizationId, ct);
-        bool onlineAvailable = statusResult.Value?.Connected ?? false;
+        // Online betalen: het kamp moet het aanbieden én Mollie moet gekoppeld zijn.
+        bool onlineAvailable = camp.AcceptOnlinePayment && (statusResult.Value?.Connected ?? false);
         if (!statusResult.IsSuccess)
         {
             logger.LogWarning(
@@ -357,7 +415,8 @@ public class CampEnrollmentService(
             onlineAvailable = false;
         }
 
-        return Result<CampPaymentOptionsDto>.Ok(new CampPaymentOptionsDto(CampPricing.Total(participants), onlineAvailable));
+        return Result<CampPaymentOptionsDto>.Ok(
+            new CampPaymentOptionsDto(CampPricing.Total(participants), onlineAvailable, camp.AcceptManualPayment));
     }
 
     public async Task<Result<ChooseCampPaymentResultDto>> ChoosePaymentAsync(
@@ -369,6 +428,10 @@ public class CampEnrollmentService(
 
         if (enrollment.Status == EnrollmentStatus.Confirmed)
             return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Conflict, "Al bevestigd."));
+
+        // Geannuleerde inschrijving (los of via kamp annuleren): niet meer laten betalen.
+        if (enrollment.Status == EnrollmentStatus.Cancelled)
+            return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Conflict, "Deze inschrijving is geannuleerd."));
 
         // Voorkom dubbele betalingen: als er al een lopende (Pending) of geslaagde
         // (Paid) betaling bestaat, weiger een nieuwe keuze. Failed mag opnieuw.
@@ -382,6 +445,15 @@ public class CampEnrollmentService(
             return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Validation, "Ongeldige betaalmethode."));
 
         PaymentMethod chosen = (PaymentMethod)method;
+
+        // De gekozen methode moet door het kamp aangeboden worden (de pagina toont enkel die, dit is de server-kant).
+        Camp? camp = await camps.GetByIdPublicAsync(enrollment.CampId, ct);
+        if (camp is not null
+            && ((chosen == PaymentMethod.Online && !camp.AcceptOnlinePayment)
+                || (chosen == PaymentMethod.Cash && !camp.AcceptManualPayment)))
+            return Result<ChooseCampPaymentResultDto>.Fail(new Error(ErrorCodes.Validation,
+                "Deze betaalmethode is voor dit kamp niet beschikbaar."));
+
         if (chosen == PaymentMethod.Online)
         {
             Result<CreatePaymentResultDto> paymentResult = await paymentService.CreatePaymentForCampEnrollmentAsync(

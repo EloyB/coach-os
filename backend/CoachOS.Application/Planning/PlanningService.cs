@@ -52,7 +52,8 @@ public class PlanningService(
             return Result<PlanningOverviewDto>.Fail(
                 new Error(ErrorCodes.Validation, "Er zijn nog geen tijdslots aangemaakt."));
 
-        var prefsByEnrollment = PlanningProposalBuilder.BuildPreferencesLookup(preferences);
+        var prefsByEnrollment = PlanningProposalBuilder.ApplyAgeLimits(
+            PlanningProposalBuilder.BuildPreferencesLookup(preferences), activeEnrollments, slots, series.StartDate);
 
         // Lock = "deze plek staat vast, niet aanraken bij hergenerate":
         //   1. Manueel locked Proposed assignments (admin heeft slot vastgezet)
@@ -86,10 +87,19 @@ public class PlanningService(
         var (units, _) = PlanningProposalBuilder.BuildUnits(
             activeEnrollments, groups, prefsByEnrollment, lockedGroupIds, lockedEnrollmentIds);
 
+        // Wie er al vastligt bepaalt ook hoe groot het slot nog mag worden: het kleinste maximum telt.
+        var ceilingBySlot = lockedAssignments
+            .GroupBy(a => a.WeeklyTemplateEntryId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Min(PlanningProposalBuilder.GetAssignmentMaxGroupSize));
+
         var slotInfos = slots
             .Select(s => new SlotInfo(
                 s.Id,
-                Math.Max(0, s.MaxStudents - capacityUsedBySlot.GetValueOrDefault(s.Id, 0))))
+                Math.Max(0, s.MaxStudents - capacityUsedBySlot.GetValueOrDefault(s.Id, 0)),
+                capacityUsedBySlot.GetValueOrDefault(s.Id, 0),
+                ceilingBySlot.GetValueOrDefault(s.Id, int.MaxValue)))
             .ToList();
         var input = new SchedulingInput(units, slotInfos);
 
@@ -137,7 +147,9 @@ public class PlanningService(
             .Where(e => e.Status is EnrollmentStatus.Confirmed or EnrollmentStatus.Pending or EnrollmentStatus.PendingPayment)
             .ToList();
 
-        var prefsRawByEnrollment = PlanningProposalBuilder.BuildPreferencesLookup(preferences);
+        var prefsRawByEnrollment = PlanningProposalBuilder.ApplyAgeLimits(
+            PlanningProposalBuilder.BuildPreferencesLookup(preferences),
+            activeEnrollments, series.WeeklyTemplate.ToList(), series.StartDate);
         var prefsByEnrollment = prefsRawByEnrollment
             .ToDictionary(
                 kv => kv.Key,
@@ -167,6 +179,8 @@ public class PlanningService(
                     ? trainerNames.GetValueOrDefault(slot.TrainerId.Value)
                     : null,
                 MaxCapacity = slot.MaxStudents,
+                MinAge = slot.MinAge,
+                MaxAge = slot.MaxAge,
             })
             .ToList();
 
@@ -177,8 +191,9 @@ public class PlanningService(
                 StudentName = e.StudentName,
                 StudentEmail = e.ContactEmail,
                 StudentPhone = e.StudentPhone,
-                IsOpenToGrouping = e.IsOpenToGrouping,
+                MaxGroupSize = e.MaxGroupSize,
                 GroupId = e.EnrollmentGroupId,
+                Age = SlotAgeChecks.AgeOn(e.DateOfBirth, series.StartDate),
                 Preferences = prefsByEnrollment.GetValueOrDefault(e.Id, new()),
             })
             .ToList();
@@ -214,7 +229,7 @@ public class PlanningService(
             : null;
 
         var conflicts = PlanningProposalBuilder.BuildConflicts(
-            activeEnrollments, assignments, series.WeeklyTemplate.ToList(), prefsRawByEnrollment);
+            activeEnrollments, assignments, series.WeeklyTemplate.ToList(), prefsRawByEnrollment, series.StartDate);
 
         return Result<PlanningOverviewDto>.Ok(new PlanningOverviewDto
         {

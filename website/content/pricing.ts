@@ -20,6 +20,8 @@ export interface PricingTier {
   priceMonthly: number;
   /** €/jaar (2 maanden gratis t.o.v. de maandprijs). */
   priceYearly: number;
+  /** Tijdelijke actie op het eerste jaar, getoond bij jaarbetaling. */
+  yearlyOffer?: string;
   /** Korte limiet-regel onder de prijs, bv. "tot 60 leerlingen". */
   studentLimit: string;
   /** CTA-knop op de kaart. */
@@ -30,7 +32,7 @@ export interface PricingTier {
 
 export const PRICING_HEADING = "Eerlijke tarieven, voor elke clubmaat";
 export const PRICING_SUB =
-  "Je betaalt per actieve leerling, met een onbeperkt aantal trainers. Geen jaarcontract: maandelijks opzegbaar, of betaal per jaar en krijg 2 maanden gratis.";
+  "Je kiest een vast plan op basis van je aantal actieve leerlingen (tot 60, 200 of 500), met een onbeperkt aantal trainers. Geen jaarcontract: maandelijks opzegbaar, of betaal per jaar en krijg 2 maanden gratis.";
 
 /** Voorlopig geen online aanmelding: elke club start persoonlijk op via contact. */
 export const PRICING_ONBOARDING_NOTE =
@@ -76,6 +78,10 @@ export const PRICING_TIERS: PricingTier[] = [
     tagline: "Voor grote clubs met een druk lesseizoen.",
     priceMonthly: 89,
     priceYearly: 890,
+    // shortcut: statische tekst, met de hand verwijderen na 30/06/2027. Bedrag en datum
+    // staan ook in backend SubscriptionPlanCatalog.
+    yearlyOffer:
+      "Eerste jaar €800, daarna €890 per jaar. Voor nieuwe abonnees die afsluiten tot en met 30/06/2027.",
     studentLimit: "tot 500 actieve leerlingen",
     cta: { label: "Neem contact op", href: CONTACT_HREF },
     features: [
@@ -91,7 +97,7 @@ export const PRICING_TIERS: PricingTier[] = [
 export const PRICING_EXPLAINER_HEADING = "Hoe werkt de prijs?";
 export const PRICING_EXPLAINER: Array<{ title: string; body: string }> = [
   {
-    title: "Per actieve leerling, niet per trainer",
+    title: "Een vast plan per groep actieve leerlingen, niet per trainer",
     body: "Je plan hangt af van het aantal unieke leerlingen met een bevestigde inschrijving binnen het jaar. Trainers en jobstudenten voeg je onbeperkt toe, zonder meerkost.",
   },
   {
@@ -194,7 +200,8 @@ export interface PricingFaqEntry {
   a: string;
 }
 
-export const PRICING_FAQ_HEADING = "Veelgestelde vragen over de prijs van CoachOS";
+export const PRICING_FAQ_HEADING =
+  "Veelgestelde vragen over de prijs van CoachOS";
 export const PRICING_FAQ: PricingFaqEntry[] = [
   {
     q: "Wat kost lessenplanning-software voor een tennis- of padelclub?",
@@ -210,7 +217,7 @@ export const PRICING_FAQ: PricingFaqEntry[] = [
   },
   {
     q: "Betaal ik per trainer?",
-    a: "Nee. Het aantal trainers is altijd onbeperkt. Je betaalt enkel op basis van het aantal actieve leerlingen. Zo kan je gerust met part-time trainers en jobstudenten werken zonder accounts te delen.",
+    a: "Nee. Het aantal trainers is altijd onbeperkt. Je plan hangt enkel af van het aantal actieve leerlingen. Zo kan je gerust met part-time trainers en jobstudenten werken zonder accounts te delen.",
   },
   {
     q: "Maandelijks of jaarlijks?",

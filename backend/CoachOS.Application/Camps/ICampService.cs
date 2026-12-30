@@ -51,4 +51,11 @@ public interface ICampService
     /// </summary>
     Task<Result> CancelGroupAsync(
         Guid campId, Guid groupId, Guid organizationId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Annuleert het hele kamp: inschrijving sluit, alle actieve inschrijvingen worden
+    /// geannuleerd en elke deelnemer krijgt een annulatiemail.
+    /// </summary>
+    Task<Result> CancelAsync(
+        Guid id, Guid organizationId, CancelCampRequest request, CancellationToken ct = default);
 }

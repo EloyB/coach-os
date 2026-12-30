@@ -4,6 +4,7 @@ using System.Text;
 using CoachOS.Application.Pricing;
 using CoachOS.Application.StudentConfirmation.DTOs;
 using CoachOS.Domain.Common;
+using CoachOS.Application.Planning;
 using CoachOS.Domain.Entities;
 using CoachOS.Domain.Enums;
 using CoachOS.Domain.Interfaces;
@@ -22,6 +23,8 @@ public class StudentConfirmationService(
     IEnrollmentRepository enrollmentRepo,
     IUnitOfWork unitOfWork,
     IEmailService emailService,
+    IEmailOrganizationContext mailOrganization,
+    Planning.IConfirmationOrchestrationService confirmationOrchestration,
     ILogger<StudentConfirmationService> logger,
     TimeProvider timeProvider) : IStudentConfirmationService
 {
@@ -89,7 +92,7 @@ public class StudentConfirmationService(
             await AddPerMemberCashPaymentsAsync(
                 cashPerMember!, token.OrganizationId, series.Name, ct);
 
-            ConfirmEnrollmentStatuses(assignment, EnrollmentStatus.PendingPayment);
+            ConfirmEnrollmentStatuses(assignment, EnrollmentStatus.PendingPayment, timeProvider.GetUtcNow().UtcDateTime);
             await unitOfWork.SaveChangesAsync(ct);
 
             try
@@ -115,7 +118,7 @@ public class StudentConfirmationService(
         // Online: enrollment(s) op PendingPayment zetten en Mollie payment maken.
         // De webhook (of de status-poll vanuit de thank-you-page) flipt enrollment
         // naar Confirmed bij geslaagde betaling.
-        ConfirmEnrollmentStatuses(assignment, EnrollmentStatus.PendingPayment);
+        ConfirmEnrollmentStatuses(assignment, EnrollmentStatus.PendingPayment, timeProvider.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(ct);
 
         var paymentResult = await paymentService.CreatePaymentForEnrollmentAsync(
@@ -208,20 +211,28 @@ public class StudentConfirmationService(
         if (targetSlot is null)
             return Result<ConfirmResultDto>.Fail(new Error(ErrorCodes.NotFound, "Tijdslot niet gevonden."));
 
+        var participants = ResolveParticipants(oldAssignment, token.Enrollment);
         var groupSize = oldAssignment.EnrollmentGroupId.HasValue && oldAssignment.EnrollmentGroup is not null
             ? oldAssignment.EnrollmentGroup.Members.Count
             : 1;
 
-        // Capacity check
+        // Leeftijdsgrenzen van het slot (#418): voor een groep moet het slot voor elk lid passen.
+        Error? ageError = SlotAgeChecks.Check(targetSlot, AgePeople(participants), series.StartDate);
+        if (ageError is not null)
+            return Result<ConfirmResultDto>.Fail(ageError);
+
+        // Capacity check + maximum aantal personen (#387) van de keuzer en van wie er al zit.
         var existing = await assignmentRepo.GetBySeriesAsync(oldAssignment.LessonSerieId, token.OrganizationId, ct);
-        var currentCount = existing
-            .Where(a => a.WeeklyTemplateEntryId == targetSlot.Id
-                && a.Status != ScheduleAssignmentStatus.Declined)
-            .Sum(a => a.EnrollmentGroup?.Members.Count ?? 1);
-        if (currentCount + groupSize > targetSlot.MaxStudents)
+        var occupancy = BuildSlotOccupancy(existing);
+        var occupant = occupancy.GetValueOrDefault(targetSlot.Id, SlotOccupancy.Empty);
+        if (occupant.Count + groupSize > targetSlot.MaxStudents)
             return Result<ConfirmResultDto>.Fail(
                 new Error(ErrorCodes.Validation,
-                    $"Tijdslot heeft geen plaats meer ({currentCount}/{targetSlot.MaxStudents})."));
+                    $"Tijdslot heeft geen plaats meer ({occupant.Count}/{targetSlot.MaxStudents})."));
+        if (!FitsMaxGroupSize(occupant, groupSize, OwnMaxGroupSize(participants, groupSize)))
+            return Result<ConfirmResultDto>.Fail(
+                new Error(ErrorCodes.Validation,
+                    "Dit tijdslot past niet bij het maximum aantal personen waarmee jij of iemand in het slot wil spelen."));
 
         // Idem als ConfirmAsync: prijs bepalen vóór de claim.
         IReadOnlyDictionary<Guid, decimal>? cashPerMember = null;
@@ -274,7 +285,7 @@ public class StudentConfirmationService(
                 cashPerMember!, token.OrganizationId, series.Name, ct,
                 descriptionSuffix: " (alternatief)");
 
-            ConfirmEnrollmentStatuses(oldAssignment, EnrollmentStatus.PendingPayment);
+            ConfirmEnrollmentStatuses(oldAssignment, EnrollmentStatus.PendingPayment, timeProvider.GetUtcNow().UtcDateTime);
             await unitOfWork.SaveChangesAsync(ct);
 
             try
@@ -298,7 +309,7 @@ public class StudentConfirmationService(
         }
 
         // Online: zelfde flow als ConfirmAsync — PendingPayment + Mollie checkout.
-        ConfirmEnrollmentStatuses(oldAssignment, EnrollmentStatus.PendingPayment);
+        ConfirmEnrollmentStatuses(oldAssignment, EnrollmentStatus.PendingPayment, timeProvider.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(ct);
 
         var paymentResult = await paymentService.CreatePaymentForEnrollmentAsync(
@@ -398,8 +409,19 @@ public class StudentConfirmationService(
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         bool settled = await TrySettleMemberPaymentAsync(enrollmentId, organizationId, now, ct);
         if (!settled)
-            return Result.Fail(new Error(
+        {
+            // Nog geen betaling: de leerling heeft het aangeboden lesmoment niet zelf
+            // bevestigd. Wie de betaling draagt (solo of groepsleider), mag dan namens de
+            // leerling bevestigd worden. Een gewoon groepslid niet: dat zou ongemerkt de
+            // hele groep bevestigen.
+            var ownsPayment = enrollment.EnrollmentGroupId is null
+                || enrollment.EnrollmentGroup?.LeaderEnrollmentId == enrollment.Id;
+            var adminConfirmed = ownsPayment
+                ? await TryConfirmAwaitingAssignmentAsPaidAsync(enrollment, organizationId, ct)
+                : null;
+            return adminConfirmed ?? Result.Fail(new Error(
                 ErrorCodes.NotFound, "Geen openstaande betaling gevonden voor deze inschrijving."));
+        }
 
         if (enrollment.Status != EnrollmentStatus.Confirmed)
             enrollment.Status = EnrollmentStatus.Confirmed;
@@ -439,13 +461,23 @@ public class StudentConfirmationService(
         {
             if (await TrySettleMemberPaymentAsync(m.Id, organizationId, now, ct))
                 anyPaid = true;
-            if (m.Status != EnrollmentStatus.Confirmed)
-                m.Status = EnrollmentStatus.Confirmed;
         }
 
         if (!anyPaid)
-            return Result.Fail(new Error(
+        {
+            // Nog geen betaling: de groep heeft het aangeboden lesmoment niet zelf
+            // bevestigd. Bevestig namens de groep met één betaalde cash-betaling.
+            var adminConfirmed = await TryConfirmAwaitingAssignmentAsPaidAsync(
+                enrollment, organizationId, ct);
+            return adminConfirmed ?? Result.Fail(new Error(
                 ErrorCodes.NotFound, "Geen openstaande betaling gevonden voor deze groep."));
+        }
+
+        foreach (Enrollment m in members)
+        {
+            if (m.Status != EnrollmentStatus.Confirmed)
+                m.Status = EnrollmentStatus.Confirmed;
+        }
 
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -454,6 +486,48 @@ public class StudentConfirmationService(
 
         await SendConfirmationEmailSafeAsync(
             enrollment, organizationId, members.Select(m => m.StudentName).ToList(), ct);
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// "Markeer als betaald" voor een inschrijving die nog geen betaling heeft omdat de
+    /// leerling het aangeboden lesmoment nog niet bevestigde. Zoekt de toewijzing die op
+    /// bevestiging wacht en bevestigt die namens de leerling, met een betaalde cash-
+    /// betaling: exact wat "Bevestig namens leerling" op de planningspagina doet.
+    /// Geeft <c>null</c> wanneer er geen wachtende toewijzing is (niets te bevestigen).
+    /// </summary>
+    private async Task<Result?> TryConfirmAwaitingAssignmentAsPaidAsync(
+        Enrollment enrollment, Guid organizationId, CancellationToken ct)
+    {
+        if (enrollment.LessonSerieId is not { } serieId)
+            return null;
+
+        if (enrollment.Status == EnrollmentStatus.Cancelled)
+            return Result.Fail(new Error(
+                ErrorCodes.Validation, "Deze inschrijving is geannuleerd en kan niet als betaald gemarkeerd worden."));
+
+        // Een groep heeft één toewijzing op groepsniveau; solo een op de inschrijving zelf.
+        var participantId = enrollment.EnrollmentGroupId ?? enrollment.Id;
+        var assignments = await assignmentRepo.GetBySeriesAsync(serieId, organizationId, ct);
+        var awaiting = assignments.FirstOrDefault(a =>
+            a.Status == ScheduleAssignmentStatus.AwaitingConfirmation
+            && (a.EnrollmentGroupId ?? a.EnrollmentId) == participantId);
+        if (awaiting is null)
+            return null;
+
+        var confirmed = await confirmationOrchestration.AdminConfirmAssignmentAsync(
+            serieId, awaiting.Id, organizationId, ct);
+        if (!confirmed.IsSuccess)
+            return Result.Fail(confirmed.Errors);
+
+        List<string> participantNames =
+            enrollment.EnrollmentGroup is { Members.Count: > 0 } group
+                ? group.Members
+                    .Where(m => m.Status != EnrollmentStatus.Cancelled)
+                    .Select(m => m.StudentName)
+                    .ToList()
+                : [enrollment.StudentName];
+        await SendConfirmationEmailSafeAsync(enrollment, organizationId, participantNames, ct);
         return Result.Ok();
     }
 
@@ -500,6 +574,8 @@ public class StudentConfirmationService(
         if (token.ExpiresAt < timeProvider.GetUtcNow().UtcDateTime)
             return (null, new Error(ErrorCodes.Validation, "Deze link is verlopen."));
 
+        // Publieke link zonder tenant: mails die deze flow inplant, horen bij de club van de link.
+        mailOrganization.Use(token.OrganizationId);
         return (token, null);
     }
 
@@ -602,6 +678,8 @@ public class StudentConfirmationService(
                 OrganizationId = organizationId,
                 EnrollmentId = enrollmentId,
                 Amount = failed.Amount,
+                // Zelfde valuta als de mislukte poging; anders valt de rij terug op EUR.
+                Currency = failed.Currency,
                 Status = PaymentStatus.Paid,
                 Method = PaymentMethod.Transfer,
                 PaidAt = now,
@@ -646,22 +724,24 @@ public class StudentConfirmationService(
             : 1;
 
         var existing = await assignmentRepo.GetBySeriesAsync(assignment.LessonSerieId, token.OrganizationId, ct);
-        var countBySlot = existing
-            .Where(a => a.Status != ScheduleAssignmentStatus.Declined)
-            .GroupBy(a => a.WeeklyTemplateEntryId)
-            .ToDictionary(g => g.Key, g => g.Sum(a => a.EnrollmentGroup?.Members.Count ?? 1));
+        var occupancy = BuildSlotOccupancy(existing);
+        var participants = ResolveParticipants(assignment, token.Enrollment);
+        var ownMax = OwnMaxGroupSize(participants, groupSize);
+        var agePeople = AgePeople(participants).ToList();
 
         return series.WeeklyTemplate
             // Het huidige (geweigerde) slot niet als alternatief aanbieden: de bestaande
             // toewijzing bezet de unieke tuple nog, dus opnieuw kiezen zou op de DB unique
             // index stuklopen. PickAlternativeAsync weigert het slot ook expliciet.
             .Where(s => s.Id != assignment.WeeklyTemplateEntryId)
+            // Slots buiten de leeftijd van een deelnemer (#418) worden niet aangeboden.
+            .Where(s => SlotAgeChecks.Check(s, agePeople, series.StartDate) is null)
             .Select(s =>
             {
-                var used = countBySlot.GetValueOrDefault(s.Id, 0);
-                return new { Slot = s, Remaining = s.MaxStudents - used };
+                var occupant = occupancy.GetValueOrDefault(s.Id, SlotOccupancy.Empty);
+                return new { Slot = s, Occupant = occupant, Remaining = s.MaxStudents - occupant.Count };
             })
-            .Where(x => x.Remaining >= groupSize)
+            .Where(x => x.Remaining >= groupSize && FitsMaxGroupSize(x.Occupant, groupSize, ownMax))
             .OrderBy(x => x.Slot.DayOfWeek)
             .ThenBy(x => x.Slot.StartTime)
             .Select(x => new AvailableSlotDto
@@ -672,8 +752,46 @@ public class StudentConfirmationService(
                 EndTime = x.Slot.EndTime.ToString("HH:mm"),
                 CourtName = x.Slot.CourtName,
                 RemainingCapacity = x.Remaining,
+                CurrentCount = x.Occupant.Count,
             })
             .ToList();
+    }
+
+    /// <summary>Bezetting van een slot: aantal personen en het strengste maximum (#387) van wie er zit.</summary>
+    private sealed record SlotOccupancy(int Count, int StrictestMax)
+    {
+        public static readonly SlotOccupancy Empty = new(0, int.MaxValue);
+    }
+
+    private static Dictionary<Guid, SlotOccupancy> BuildSlotOccupancy(IEnumerable<ScheduleAssignment> existing)
+        => existing
+            .Where(a => a.Status != ScheduleAssignmentStatus.Declined)
+            .GroupBy(a => a.WeeklyTemplateEntryId)
+            .ToDictionary(
+                g => g.Key,
+                g => new SlotOccupancy(
+                    g.Sum(a => a.EnrollmentGroup?.Members.Count ?? 1),
+                    g.Min(a =>
+                    {
+                        IReadOnlyCollection<Enrollment> members = a.EnrollmentGroup?.Members.Count > 0
+                            ? a.EnrollmentGroup.Members.ToList()
+                            : a.Enrollment is not null ? [a.Enrollment] : [];
+                        return members.Count == 0
+                            ? int.MaxValue
+                            : OwnMaxGroupSize(members, a.EnrollmentGroup?.Members.Count ?? 1);
+                    })));
+
+    private static IEnumerable<(string Name, DateOnly? DateOfBirth)> AgePeople(IEnumerable<Enrollment> participants)
+        => participants.Select(e => (e.StudentName, e.DateOfBirth));
+
+    /// <summary>Strengste maximum van de deelnemers, nooit lager dan de eigen groepsgrootte.</summary>
+    private static int OwnMaxGroupSize(IEnumerable<Enrollment> participants, int groupSize)
+        => Math.Max(participants.Min(e => GroupSizeRules.Effective(e.MaxGroupSize)), groupSize);
+
+    private static bool FitsMaxGroupSize(SlotOccupancy occupant, int groupSize, int ownMax)
+    {
+        int total = occupant.Count + groupSize;
+        return total <= occupant.StrictestMax && total <= ownMax;
     }
 
     private async Task TryFinalizeSeriesAsync(
@@ -727,16 +845,24 @@ public class StudentConfirmationService(
         }
     }
 
-    private static void ConfirmEnrollmentStatuses(ScheduleAssignment assignment, EnrollmentStatus newStatus)
+    /// <summary>
+    /// De leerling heeft via de mail-link bevestigd: status bijwerken en vanaf nu telt de persoon mee als
+    /// actieve leerling (ActiveSince, eenmalig gezet), los van wanneer er betaald wordt.
+    /// </summary>
+    private static void ConfirmEnrollmentStatuses(ScheduleAssignment assignment, EnrollmentStatus newStatus, DateTime confirmedAt)
     {
         if (assignment.EnrollmentGroupId.HasValue && assignment.EnrollmentGroup is not null)
         {
             foreach (var member in assignment.EnrollmentGroup.Members)
+            {
                 member.Status = newStatus;
+                member.ActiveSince ??= confirmedAt;
+            }
         }
         else if (assignment.Enrollment is not null)
         {
             assignment.Enrollment.Status = newStatus;
+            assignment.Enrollment.ActiveSince ??= confirmedAt;
         }
     }
 

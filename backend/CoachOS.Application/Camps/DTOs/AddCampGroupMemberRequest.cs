@@ -7,5 +7,8 @@ public record AddCampGroupMemberRequest
     public string ParticipantEmail { get; init; } = string.Empty;
     public string? ParticipantPhone { get; init; }
 
+    /// <summary>Geboortedatum, formaat yyyy-MM-dd (verplicht).</summary>
+    public string DateOfBirth { get; init; } = string.Empty;
+
     public List<CampFormResponseValueDto> Responses { get; init; } = new();
 }

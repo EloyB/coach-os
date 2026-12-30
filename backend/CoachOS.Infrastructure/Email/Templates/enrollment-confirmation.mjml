@@ -34,7 +34,7 @@
         </mj-section>
 
         <mj-text mj-class="fine" padding-top="24px">
-          Vragen? Neem contact op met je trainer of club.
+          {{contactLine}}
         </mj-text>
       </mj-column>
     </mj-section>
@@ -42,8 +42,7 @@
     <mj-section css-class="cos-info" background-color="#FAFAF8" padding="24px 40px">
       <mj-column>
         <mj-text mj-class="fine" align="center">
-          Verstuurd door CoachOS — vragen?
-          <a href="mailto:info@coach-os.be" style="color:#2D5016;text-decoration:none;font-weight:600">info@coach-os.be</a>
+          Verstuurd door CoachOS{{footerContact}}
         </mj-text>
         <mj-text font-size="11px" color="#d1d5db" align="center" padding-top="8px">
           © {{year}} CoachOS

@@ -16,6 +16,9 @@ export type WizardSlot = {
   courtName: string | null;
   maxStudents: number;
   level: number | null;
+  /** Optionele leeftijdsgrenzen van het slot (#418). */
+  minAge?: number | null;
+  maxAge?: number | null;
 };
 
 export type WeekOverride = {
@@ -30,6 +33,7 @@ export type Step1Data = {
   maxRegistrations: number;
   minAge: number;
   maxAge: number;
+  minimumAvailableSlots: number;
   tennisClubId: string;
   startDate: string;
   endDate: string;

@@ -1,9 +1,8 @@
 # Privacyverklaring CoachOS
 
-**Versie:** concept 2026-10 (nog niet in werking)
-**Laatst bijgewerkt:** [DATUM INWERKINGTREDING]
-
-> ⚠️ **Concept — na te lezen door een advocaat (privacyrecht).** Wat nog in de software gebouwd moet worden, staat als **[TE BOUWEN]**.
+**Versie:** 2026-12-01
+**In werking vanaf:** 01/12/2026
+**Laatst bijgewerkt:** 01/12/2026
 
 ## 1. Wie is verantwoordelijk?
 
@@ -23,8 +22,9 @@ Hoe de club je gegevens gebruikt, lees je in de privacyverklaring van de club en
 |---|---|---|---|---|
 | **Clubs en hun gebruikers** (beheerders, trainers) | Naam, e-mailadres, telefoon, naam en adres van de organisatie, rol, inloggegevens (wachtwoord enkel versleuteld), aanvaarde versie van onze voorwaarden | Het account aanmaken en beheren, de dienst leveren, service-e-mails sturen (verificatie, uitnodigingen, herinneringen over de proefperiode) | Uitvoering van de overeenkomst (art. 6.1.b AVG) | Zolang het account bestaat, daarna zoals in artikel 14 van de algemene voorwaarden (export tot 30 dagen, verwijdering na 90 dagen) |
 | **Klanten met een abonnement** | Facturatiegegevens: naam en adres van de organisatie, btw-nummer, contactpersoon, betaalhistoriek | Facturen opmaken en betalingen opvolgen | Uitvoering van de overeenkomst en wettelijke verplichting (boekhouding) | 10 jaar, zoals de boekhoud- en btw-wetgeving vereist |
-| **Wie ons mailt of het contactformulier gebruikt** | Naam, e-mailadres, organisatie en je bericht | Je vraag beantwoorden en je demo of contact opvolgen | Gerechtvaardigd belang (art. 6.1.f AVG): je vraag beantwoorden | Tot 12 maanden na het laatste contact **[TE BOUWEN: formulierdata worden nu zonder einddatum bewaard, met IP-adres; IP niet meer opslaan + automatisch verwijderen na 12 maanden]** |
-| **Inschrijvers op de wachtlijst** | E-mailadres en eventueel naam en organisatie | Je verwittigen wanneer CoachOS beschikbaar is | Toestemming (art. 6.1.a AVG); je kan die altijd intrekken | Tot je je uitschrijft, en uiterlijk tot 6 maanden na de lancering **[TE BOUWEN, zie hierboven]** |
+| **Wie het contactformulier gebruikt** | Naam, e-mailadres, organisatie en je bericht | Je vraag beantwoorden en je demo of contact opvolgen | Gerechtvaardigd belang (art. 6.1.f AVG): je vraag beantwoorden | Tot 12 maanden na ontvangst van de formulierinzending; daarna worden ze automatisch verwijderd. Mailen we daarna verder, dan geldt voor die mails de termijn hieronder |
+| **Wie ons rechtstreeks mailt** | Naam, e-mailadres, organisatie en bericht | Je vraag beantwoorden en contact opvolgen | Gerechtvaardigd belang (art. 6.1.f AVG): je vraag beantwoorden | Tot 12 maanden na de laatste uitwisseling. Mails die bij een contract, factuur of betaling horen, bewaren we zolang de wettelijke boekhoudkundige bewaarplicht loopt (10 jaar) |
+| **Inschrijvers op de wachtlijst** | E-mailadres en eventueel naam en organisatie | Je verwittigen wanneer CoachOS beschikbaar is | Toestemming (art. 6.1.a AVG); je kan die altijd intrekken | Tot je je uitschrijft (via de persoonlijke link in je bevestigingsmail), en uiterlijk tot 15/05/2027, zes maanden na de lancering. Daarna wordt de volledige wachtlijst automatisch verwijderd |
 | **Bezoekers van coach-os.be en app.coach-os.be** | IP-adres, browsertype, opgevraagde pagina, tijdstip | Beveiliging, misbruik tegengaan (zoals beperking van het aantal aanvragen) en foutopsporing | Gerechtvaardigd belang (art. 6.1.f AVG): een veilige en werkende dienst | 7 dagen in onze logs |
 
 We verkopen je gegevens niet en gebruiken ze niet voor reclame.
@@ -41,11 +41,11 @@ We werken met deze dienstverleners, die gegevens alleen in onze opdracht verwerk
 
 | Dienstverlener | Waarvoor | Waar |
 |---|---|---|
-| Scaleway SAS | Hosting, database, versturen van e-mails | Frankrijk (EU) |
+| Scaleway SAS | Hosting, database, versturen van e-mails, versleutelde back-ups | Frankrijk (EU); back-ups in Nederland (EU) |
 | Google Ireland Ltd (Google Workspace) | Onze mailbox | EU/wereldwijd. Bij doorgifte buiten de EER gelden standaardcontractbepalingen en het EU-US Data Privacy Framework. |
 | Mollie B.V. | Betaling van abonnementen **[vanaf de start van betaalde abonnementen]** | Nederland (EU) |
 | Billit NV | Facturatie en verzending van facturen via Peppol **[vanaf de start van betaalde abonnementen]** | België (EU) |
-| GitHub Inc. | Ontwikkeling en uitrol van nieuwe versies | VS (standaardcontractbepalingen, EU-US Data Privacy Framework) **[wordt geschrapt na issue #260]** |
+| GitHub Inc. | Ontwikkeling en uitrol van nieuwe versies, inclusief database-updates (tijdens die stap is er technische toegang tot de database, er worden geen gegevens gekopieerd) | VS (standaardcontractbepalingen, EU-US Data Privacy Framework) |
 
 Daarnaast geven we gegevens alleen door als de wet ons daartoe verplicht, bijvoorbeeld op vraag van een gerechtelijke instantie.
 
