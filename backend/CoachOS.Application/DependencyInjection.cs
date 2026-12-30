@@ -10,6 +10,7 @@ using CoachOS.Application.LessonSerie;
 using CoachOS.Application.Mappings;
 using CoachOS.Application.Onboarding;
 using CoachOS.Application.OrganizationSettings;
+using CoachOS.Application.AgeGroups;
 using CoachOS.Application.OrganizationTerms;
 using CoachOS.Application.Payments;
 using CoachOS.Application.Planning;
@@ -60,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<IInvitationPublicService, InvitationPublicService>();
         services.AddScoped<IOrganizationSettingsService, OrganizationSettingsService>();
         services.AddScoped<IOrganizationTermsService, OrganizationTermsService>();
+        services.AddScoped<IAgeGroupService, AgeGroupService>();
         services.AddScoped<IOnboardingService, OnboardingService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();

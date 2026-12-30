@@ -5,7 +5,8 @@ import { Ban } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getAvatarColor, getInitials } from "@/lib/planning-avatars";
 import type { SlotAgeLimits } from "@/lib/slot-age";
-import { SlotAgeBand, slotAgeFrameClass } from "./slot-age-band";
+import { SlotAgeBand } from "./slot-age-band";
+import { useAgeGroups } from "@/lib/hooks/use-age-groups";
 import { slotFrameClass, type SlotAssignMode } from "./slot-assign-mode";
 import { SlotCapacity } from "./slot-capacity";
 import { pillCapacity, shortName, splitPeople } from "./slot-people";
@@ -171,12 +172,13 @@ export function SlotCard({
   onClick,
   ...content
 }: Omit<SlotCardContentProps, "isNarrow"> & { onClick: () => void }) {
+  const { frameClass } = useAgeGroups();
   return (
     <div
       role="button"
       tabIndex={0}
       onClick={onClick}
-      className={`overflow-hidden rounded-xl border transition-shadow ${slotFrameClass(content.assignMode ?? null, slotAgeFrameClass(content.slot))}`}
+      className={`overflow-hidden rounded-xl border transition-shadow ${slotFrameClass(content.assignMode ?? null, frameClass(content.slot))}`}
     >
       <SlotCardContent {...content} />
     </div>

@@ -54,7 +54,7 @@ import { slotFitsAll } from "@/lib/slot-age";
 import { SLOT_ROW_HEIGHT_WITH_PEOPLE, SlotCard, SlotCardContent } from "@/components/slots/slot-card";
 import { SlotLegend } from "@/components/slots/slot-legend";
 import { getSlotStatus } from "@/components/slots/slot-status";
-import { slotAgeFrameClass } from "@/components/slots/slot-age-band";
+import { useAgeGroups } from "@/lib/hooks/use-age-groups";
 import { slotFrameClass } from "@/components/slots/slot-assign-mode";
 import {
   getLessonSeriesEnrollments,
@@ -103,6 +103,7 @@ export default function PlanningPage({
   const t = useTranslations("planning");
   const te = useTranslations("enrollmentsTable");
   const tAge = useTranslations("slotAge");
+  const { frameClass } = useAgeGroups();
   const router = useRouter();
   const queryClient = useQueryClient();
   // Hoofdtrainer = read-only: enkel de planning raadplegen, geen bewerkacties.
@@ -1196,7 +1197,7 @@ export default function PlanningPage({
                     return (
                       <div
                         key={slot.id}
-                        className={`absolute z-10 overflow-hidden rounded-lg border shadow-sm transition-shadow ${slotFrameClass(assignMode, slotAgeFrameClass(slot))}`}
+                        className={`absolute z-10 overflow-hidden rounded-lg border shadow-sm transition-shadow ${slotFrameClass(assignMode, frameClass(slot))}`}
                         style={{
                           top: pos.top,
                           height: pos.height,

@@ -161,6 +161,61 @@ public class LessonSlotScopeUpdateTests
         sibling.EndTime.Should().Be(new TimeOnly(19, 0));
     }
 
+    [Test]
+    public async Task UpdateLessonAsync_SlotScope_WithSlotAge_SetsTheAgeOnTheTemplate()
+    {
+        (LessonSerie series, Lesson edited, _, _, WeeklyTemplateEntry entry) = BuildSlotScenario();
+        UpdateLessonRequest request = new() { ApplyTo = "slot", SlotAge = new LessonSlotAgeDto(5, 7) };
+
+        Result<LessonDto> result = await _service.UpdateLessonAsync(series.Id, edited.Id, OrgId, request, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        entry.MinAge.Should().Be(5);
+        entry.MaxAge.Should().Be(7);
+    }
+
+    [Test]
+    public async Task UpdateLessonAsync_SlotScope_WithEmptySlotAge_ClearsTheLimits()
+    {
+        (LessonSerie series, Lesson edited, _, _, WeeklyTemplateEntry entry) = BuildSlotScenario();
+        entry.MinAge = 5;
+        entry.MaxAge = 7;
+        UpdateLessonRequest request = new() { ApplyTo = "slot", SlotAge = new LessonSlotAgeDto(null, null) };
+
+        Result<LessonDto> result = await _service.UpdateLessonAsync(series.Id, edited.Id, OrgId, request, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        entry.MinAge.Should().BeNull();
+        entry.MaxAge.Should().BeNull();
+    }
+
+    [Test]
+    public async Task UpdateLessonAsync_LessonScope_WithSlotAge_IsRefused()
+    {
+        (LessonSerie series, Lesson edited, _, _, WeeklyTemplateEntry entry) = BuildSlotScenario();
+        UpdateLessonRequest request = new() { ApplyTo = "lesson", SlotAge = new LessonSlotAgeDto(5, 7) };
+
+        Result<LessonDto> result = await _service.UpdateLessonAsync(series.Id, edited.Id, OrgId, request, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        entry.MinAge.Should().BeNull();
+    }
+
+    [Test]
+    public async Task UpdateLessonAsync_SlotAge_BySomeoneElseThanAnAdmin_IsRefused()
+    {
+        (LessonSerie series, Lesson edited, _, _, WeeklyTemplateEntry entry) = BuildSlotScenario();
+        Guid trainerId = Guid.NewGuid();
+        edited.TrainerId = trainerId;
+        UpdateLessonRequest request = new() { ApplyTo = "slot", SlotAge = new LessonSlotAgeDto(5, 7) };
+
+        Result<LessonDto> result = await _service.UpdateLessonAsync(
+            series.Id, edited.Id, OrgId, request, CancellationToken.None, actingTrainerId: trainerId);
+
+        result.IsSuccess.Should().BeFalse();
+        entry.MinAge.Should().BeNull();
+    }
+
     // ── UpdateWeekSlotAsync (vanuit planning-view) ────────────────────────────
 
     [Test]

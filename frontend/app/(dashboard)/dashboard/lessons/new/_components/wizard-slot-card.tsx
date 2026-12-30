@@ -1,12 +1,6 @@
 import { LESSON_LEVELS } from "@/lib/api/lessonSeries";
 import { SlotCardContent } from "@/components/slots/slot-card";
-import { slotAgeFrameClass } from "@/components/slots/slot-age-band";
 import type { WizardSlot } from "../_types";
-
-/** Tint van een slot in de wizard: dezelfde leeftijdskleur als in de planning en de lesmomenten. */
-export function wizardSlotFrameClass(slot: WizardSlot): string {
-  return slotAgeFrameClass(slot);
-}
 
 /** Een wizard-slot als slotkaart: leeftijdsband, tijd, max. aantal, baan · trainer en het niveau. Geen status of spelers. */
 export function WizardSlotCardContent({ slot, isNarrow = false }: { slot: WizardSlot; isNarrow?: boolean }) {

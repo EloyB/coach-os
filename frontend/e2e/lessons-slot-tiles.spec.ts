@@ -21,8 +21,8 @@ const lesson = (id: string, date: string, entryId: string, extra: Partial<Lesson
 const series: LessonSeriesDto = {
   ...TEST_SERIES[0],
   weeklyTemplate: [
-    entry(KIDS_ENTRY, 0, { minAge: 3, maxAge: 6 }),
-    entry(ADULT_ENTRY, 1, { minAge: 16 }),
+    entry(KIDS_ENTRY, 0, { minAge: 3, maxAge: 5 }),
+    entry(ADULT_ENTRY, 1, { minAge: 12 }),
     entry(OPEN_ENTRY, 2),
   ],
   lessons: [
@@ -47,8 +47,8 @@ test.describe("Lesreeks: lesmomenten", () => {
   test("toont per les een tegel met leeftijdsband, zonder status of spelers", async ({ page }) => {
     const bands = visibleBands(page);
     await expect(bands).toHaveCount(3);
-    await expect(bands.nth(0)).toContainText("3–6 jaar");
-    await expect(bands.nth(1)).toContainText("16+ jaar");
+    await expect(bands.nth(0)).toContainText("3–5 jaar");
+    await expect(bands.nth(1)).toContainText("12+ jaar");
     await expect(bands.nth(2)).toContainText("Iedereen");
 
     // Geen planning-status en geen spelers op een lesmoment.
@@ -65,8 +65,8 @@ test.describe("Lesreeks: lesmomenten", () => {
   });
 
   test("de legenda toont de leeftijdsgroepen maar geen status", async ({ page }) => {
-    await expect(page.getByText("Jeugd", { exact: true })).toBeVisible();
-    await expect(page.getByText("Volwassenen", { exact: true })).toBeVisible();
+    await expect(page.getByText("Wit", { exact: true })).toBeVisible();
+    await expect(page.getByText("Geel", { exact: true })).toBeVisible();
     await expect(page.getByText("Aangeboden", { exact: true })).toHaveCount(0);
   });
 
@@ -77,6 +77,6 @@ test.describe("Lesreeks: lesmomenten", () => {
     });
     await page.reload();
     await expect(visibleBands(page).first()).toContainText("Iedereen");
-    await expect(page.getByText("Jeugd", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Wit", { exact: true })).toHaveCount(0);
   });
 });

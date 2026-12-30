@@ -1,15 +1,9 @@
 import { useTranslations } from "next-intl";
-import { slotAgeGroup, type SlotAgeGroup, type SlotAgeLimits } from "@/lib/slot-age";
-import { AGE_GROUP_TONE } from "./slot-age-band";
+import { useAgeGroups, type SlotAgeLabel } from "@/lib/hooks/use-age-groups";
+import type { SlotAgeLimits } from "@/lib/slot-age";
+import { AGE_COLOR_TONE } from "@/lib/slot-age-colors";
 import { SLOT_STATUS_STYLE, type SlotStatus } from "./slot-status";
 
-const AGE_GROUP_ORDER: SlotAgeGroup[] = ["kids", "teens", "adults", "open"];
-const AGE_GROUP_LABEL_KEY = {
-  kids: "groupKids",
-  teens: "groupTeens",
-  adults: "groupAdults",
-  open: "groupOpen",
-} as const;
 const STATUS_ORDER: SlotStatus[] = ["concept", "offered", "confirmed", "empty"];
 
 /**
@@ -18,18 +12,25 @@ const STATUS_ORDER: SlotStatus[] = ["concept", "offered", "confirmed", "empty"];
  */
 export function SlotLegend({ slots, showStatus = true }: { slots: SlotAgeLimits[]; showStatus?: boolean }) {
   const t = useTranslations("planning");
-  const tAge = useTranslations("slotAge");
+  const { groups: orgGroups, labelOf } = useAgeGroups();
 
-  const present = new Set(slots.map(slotAgeGroup));
-  const hasAgeLimits = present.size > 1 || !present.has("open");
-  const groups = hasAgeLimits ? AGE_GROUP_ORDER.filter((g) => present.has(g)) : [];
+  // Enkel de groepen die in deze reeks voorkomen, in de volgorde van de lijst: eerst de groepen,
+  // dan "Andere leeftijd" en "Iedereen". Zonder één slot met grenzen is er niets over leeftijd te zeggen.
+  const found = new Map<string, SlotAgeLabel>();
+  for (const slot of slots) {
+    const entry = labelOf(slot);
+    if (!found.has(entry.key)) found.set(entry.key, entry);
+  }
+  const hasAgeLimits = [...found.keys()].some((k) => k !== "open");
+  const order = [...orgGroups.map((g) => g.key), "other", "open"];
+  const groups = hasAgeLimits ? [...found.values()].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)) : [];
 
   return (
     <>
       {groups.map((group) => (
-        <div key={group} className="flex shrink-0 items-center gap-1.5">
-          <span className={`h-3 w-4 rounded ${AGE_GROUP_TONE[group]}`} />
-          {tAge(AGE_GROUP_LABEL_KEY[group])}
+        <div key={group.key} className="flex shrink-0 items-center gap-1.5">
+          <span className={`h-3 w-4 rounded ${AGE_COLOR_TONE[group.color]}`} />
+          {group.label}
         </div>
       ))}
       {showStatus && groups.length > 0 && <span className="hidden h-3 w-px bg-gray-200 sm:block" />}

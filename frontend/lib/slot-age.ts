@@ -3,6 +3,8 @@
  * optioneel en inclusief, en een onbekende leeftijd past altijd. De leeftijd geldt op de startdatum
  * van de reeks.
  */
+import type { AgeGroupColor, SlotColor } from "./slot-age-colors";
+
 export interface SlotAgeLimits {
   minAge?: number | null;
   maxAge?: number | null;
@@ -34,25 +36,44 @@ export function formatAgeLimits(slot: SlotAgeLimits): string | null {
   return `tot ${maxAge} jaar`;
 }
 
-export type SlotAgeGroup = "kids" | "teens" | "adults" | "open";
-
-/**
- * Indeling voor de kleur van een slot, afgeleid uit de grenzen zelf (niet instelbaar):
- * tot en met 12 jaar jeugd, tot en met 17 tieners, vanaf 16 jaar volwassenen. Zonder grenzen of een
- * gemengde range (bv. 8–20) is het slot "open"; de exacte cijfers staan altijd in het label.
- */
-export function slotAgeGroup(slot: SlotAgeLimits): SlotAgeGroup {
-  const { minAge, maxAge } = slot;
-  if (maxAge != null && maxAge <= 12) return "kids";
-  if (maxAge != null && maxAge <= 17) return "teens";
-  if (minAge != null && minAge >= 16) return "adults";
-  return "open";
+/** Een leeftijdsgroep van de organisatie: een sjabloon voor nieuwe sloten, met de kleur die bij die leeftijden hoort. */
+export interface AgeGroup {
+  name: string;
+  minAge: number | null;
+  maxAge: number | null;
+  color: AgeGroupColor;
 }
 
-/** Vaste leeftijdssjablonen voor nieuwe sloten in de wizard. De groep volgt uit de grenzen (zie slotAgeGroup). */
-export const SLOT_AGE_PRESETS: readonly (SlotAgeLimits & { group: SlotAgeGroup })[] = [
-  { group: "kids", minAge: 3, maxAge: 6 },
-  { group: "teens", minAge: 13, maxAge: 17 },
-  { group: "adults", minAge: 16, maxAge: null },
-  { group: "open", minAge: null, maxAge: null },
-];
+/**
+ * De groepen voor een organisatie die er zelf geen instelde: de kleuren van de tennisladder voor jeugd.
+ * Namen staan onder "slotAge" in nl.json.
+ */
+export const DEFAULT_AGE_GROUPS = [
+  { key: "white", nameKey: "groupWhite", minAge: 3, maxAge: 5, color: "white" },
+  { key: "blue", nameKey: "groupBlue", minAge: 5, maxAge: 7, color: "blue" },
+  { key: "red", nameKey: "groupRed", minAge: 7, maxAge: 9, color: "red" },
+  { key: "orange", nameKey: "groupOrange", minAge: 9, maxAge: 10, color: "orange" },
+  { key: "green", nameKey: "groupGreen", minAge: 10, maxAge: 12, color: "green" },
+  { key: "yellow", nameKey: "groupYellow", minAge: 12, maxAge: null, color: "yellow" },
+] as const;
+
+/**
+ * De groep met precies dezelfde grenzen als het slot, of undefined. Een groep is enkel een sjabloon:
+ * het slot bewaart zijn eigen grenzen en verwijst niet naar de groep.
+ */
+export function matchingAgeGroup<T extends { minAge: number | null; maxAge: number | null }>(
+  slot: SlotAgeLimits,
+  groups: readonly T[],
+): T | undefined {
+  return groups.find((g) => g.minAge === (slot.minAge ?? null) && g.maxAge === (slot.maxAge ?? null));
+}
+
+/**
+ * Kleur van een slot: die van de groep met dezelfde grenzen, grijs als er geen is. Heeft de organisatie
+ * geen eigen groepen, dan gelden de standaardgroepen.
+ */
+export function slotColor(slot: SlotAgeLimits, customGroups: readonly AgeGroup[]): SlotColor {
+  const groups: readonly { minAge: number | null; maxAge: number | null; color: SlotColor }[] =
+    customGroups.length > 0 ? customGroups : DEFAULT_AGE_GROUPS;
+  return matchingAgeGroup(slot, groups)?.color ?? "grey";
+}

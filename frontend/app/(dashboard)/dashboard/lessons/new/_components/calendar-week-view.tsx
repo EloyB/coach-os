@@ -17,7 +17,8 @@ import {
 import { SLOT_ROW_HEIGHT_COMPACT } from "@/components/slots/slot-card";
 import type { WizardSlot } from "../_types";
 import { SlotEditPopover } from "./slot-edit-popover";
-import { WizardSlotCardContent, wizardSlotFrameClass } from "./wizard-slot-card";
+import { WizardSlotCardContent } from "./wizard-slot-card";
+import { useAgeGroups } from "@/lib/hooks/use-age-groups";
 import { localId } from "@/lib/local-id";
 
 const DRAG_THRESHOLD = 5;
@@ -66,6 +67,7 @@ export function CalendarWeekView({
   tennisClubId,
 }: CalendarWeekViewProps) {
   const t = useTranslations("lessonWizard");
+  const { frameClass } = useAgeGroups();
   const gridBodyRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -377,7 +379,7 @@ export function CalendarWeekView({
               key={slot.id}
               data-slot-id={slot.id}
               onClick={(e) => handleSlotClick(slot as CalendarSlot, e)}
-              className={`group relative cursor-pointer overflow-hidden rounded-xl border ${wizardSlotFrameClass(slot)}`}
+              className={`group relative cursor-pointer overflow-hidden rounded-xl border ${frameClass(slot)}`}
             >
               <WizardSlotCardContent slot={slot} />
               <button
@@ -451,7 +453,7 @@ export function CalendarWeekView({
           const slot = slots.find((s) => s.id === calendarSlot.id);
           if (!slot) return null;
           return {
-            frameClass: wizardSlotFrameClass(slot),
+            frameClass: frameClass(slot),
             content: <WizardSlotCardContent slot={slot} isNarrow={isNarrow} />,
           };
         }}
@@ -549,7 +551,7 @@ export function CalendarWeekView({
           return (
             <div
               data-testid="slot-drag-ghost"
-              className={`absolute pointer-events-none z-30 overflow-hidden rounded-lg border opacity-90 shadow-lg ring-2 ring-tennis-green/40 ${wizardSlotFrameClass(ghostSlot)}`}
+              className={`absolute pointer-events-none z-30 overflow-hidden rounded-lg border opacity-90 shadow-lg ring-2 ring-tennis-green/40 ${frameClass(ghostSlot)}`}
               style={ghostStyle}
             >
               <WizardSlotCardContent slot={ghostSlot} />
