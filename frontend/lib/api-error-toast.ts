@@ -5,7 +5,7 @@ interface ApiErrorToastOptions {
   suppressForbidden?: boolean;
 }
 
-function extractApiErrorMessage(data: unknown): string {
+export function extractApiErrorMessage(data: unknown): string {
   if (Array.isArray(data)) {
     return data.join("\n");
   }

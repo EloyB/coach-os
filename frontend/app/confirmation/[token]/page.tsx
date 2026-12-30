@@ -19,6 +19,7 @@ import type {
   AssignmentDetailsDto,
   AvailableSlotDto,
 } from "@/lib/api/confirmation";
+import { extractApiErrorMessage } from "@/lib/api-error-toast";
 import { LogoMark } from "@/components/ui/logo-mark";
 import { Mono } from "@/components/ui/mono";
 import { SlashLabel } from "@/components/ui/slash-label";
@@ -107,8 +108,7 @@ export default function ConfirmationPage({
       }
       if (result.isConfirmed) setStep("success");
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setSubmitError(msg ?? "Er ging iets mis.");
+      setSubmitError(extractApiErrorMessage((err as { response?: { data?: unknown } })?.response?.data));
     } finally {
       setSubmitting(false);
     }
@@ -122,8 +122,7 @@ export default function ConfirmationPage({
       setAvailableSlots(result.availableSlots);
       setStep("decline");
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setSubmitError(msg ?? "Er ging iets mis.");
+      setSubmitError(extractApiErrorMessage((err as { response?: { data?: unknown } })?.response?.data));
     } finally {
       setSubmitting(false);
     }
@@ -145,8 +144,7 @@ export default function ConfirmationPage({
         setStep("moved");
       }
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setSubmitError(msg ?? "Er ging iets mis.");
+      setSubmitError(extractApiErrorMessage((err as { response?: { data?: unknown } })?.response?.data));
     } finally {
       setSubmitting(false);
     }
