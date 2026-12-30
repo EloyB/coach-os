@@ -74,6 +74,12 @@ public class StudentConfirmationService(
             cashPerMember = priceResult.Value!;
             cashTotal = cashPerMember.Values.Sum();
         }
+        else
+        {
+            var payable = await EnsureOnlinePayableAsync(assignment, token.Enrollment, ct);
+            if (!payable.IsSuccess)
+                return Result<ConfirmResultDto>.Fail(payable.Errors);
+        }
 
         // Atomisch de token claimen: voorkomt dubbele bevestiging als de student
         // twee keer op "Bevestigen" tikt (dubbele Payment row anders gemaakt).
@@ -247,6 +253,12 @@ public class StudentConfirmationService(
 
             cashPerMember = priceResult.Value!;
             cashTotal = cashPerMember.Values.Sum();
+        }
+        else
+        {
+            var payable = await EnsureOnlinePayableAsync(oldAssignment, token.Enrollment, ct);
+            if (!payable.IsSuccess)
+                return Result<ConfirmResultDto>.Fail(payable.Errors);
         }
 
         // Atomisch de token-response flippen VOOR het aanmaken van assignment/payment.
@@ -624,6 +636,26 @@ public class StudentConfirmationService(
             AcceptOnlinePayment = series.AcceptOnlinePayment,
             AcceptManualPayment = series.AcceptManualPayment,
         });
+    }
+
+    /// <summary>
+    /// Online betalen kan niet met een totaal van €0. Vóór de token-claim controleren, zodat de club
+    /// de prijs nog kan aanpassen en dezelfde link blijft werken. Niet stilzwijgend als gratis
+    /// bevestigen: €0 kan een tijdelijke prijs zijn tot de club de juiste prijsoptie koppelt.
+    /// </summary>
+    private async Task<Result> EnsureOnlinePayableAsync(
+        ScheduleAssignment assignment, Enrollment fallback, CancellationToken ct)
+    {
+        var priceResult = await pricingService.CalculateForGroupAsync(
+            assignment.LessonSerieId, ResolveParticipants(assignment, fallback), ct);
+        if (!priceResult.IsSuccess)
+            return Result.Fail(priceResult.Errors);
+
+        return priceResult.Value!.Total > 0m
+            ? Result.Ok()
+            : Result.Fail(new Error(
+                ErrorCodes.Validation,
+                "Online betalen lukt nog niet omdat er geen prijs is ingesteld. Neem contact op met de club; daarna kan je deze link opnieuw gebruiken."));
     }
 
     /// <summary>
