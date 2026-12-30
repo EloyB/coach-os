@@ -25,6 +25,7 @@ public class LessonSerieDto
     public Guid TennisClubId { get; set; }
     public bool AllowSoloEnrollment { get; set; }
     public bool AllowGroupEnrollment { get; set; }
+    public bool ShowEnrollmentCount { get; set; }
     public bool AcceptOnlinePayment { get; set; }
     public bool AcceptManualPayment { get; set; }
     public List<WeeklyTemplateEntryDto> WeeklyTemplate { get; set; } = [];

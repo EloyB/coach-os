@@ -74,6 +74,37 @@ public class CampEnrollmentServiceTests
         _enrollments.Setup(r => r.IsDuplicateAsync(_campId, "emma@example.com", It.IsAny<CancellationToken>())).ReturnsAsync(false);
     }
 
+    [TestCase(true, 5, 5, 20, false)]
+    [TestCase(true, 20, 20, 20, true)]
+    [TestCase(false, 5, null, null, false)]
+    [TestCase(false, 20, null, null, true)]
+    public async Task GetPublicCamp_SendsCountOnlyWhenVisible_AndAlwaysWhetherFull(
+        bool visible, int enrolled, int? expectedCount, int? expectedMax, bool expectedFull)
+    {
+        var camp = BuildCamp(0m);
+        camp.ShowParticipantCount = visible;
+        _camps.Setup(r => r.GetByIdPublicAsync(_campId, It.IsAny<CancellationToken>())).ReturnsAsync(camp);
+        _enrollments.Setup(r => r.CountActiveByCampAsync(_campId, It.IsAny<CancellationToken>())).ReturnsAsync(enrolled);
+
+        var result = await _sut.GetPublicCampAsync(_campId);
+
+        result.Value!.ParticipantCount.Should().Be(expectedCount);
+        result.Value.MaxParticipants.Should().Be(expectedMax);
+        result.Value.IsFull.Should().Be(expectedFull);
+    }
+
+    [Test]
+    public async Task GetPublicCamp_WithoutMaximum_IsNeverFull()
+    {
+        var camp = BuildCamp(0m);
+        camp.MaxParticipants = null;
+        _camps.Setup(r => r.GetByIdPublicAsync(_campId, It.IsAny<CancellationToken>())).ReturnsAsync(camp);
+
+        var result = await _sut.GetPublicCampAsync(_campId);
+
+        result.Value!.IsFull.Should().BeFalse();
+    }
+
     // ── Algemene voorwaarden van de organisatie ──────────────────────────────
 
     private Guid ActiveTerms()

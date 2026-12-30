@@ -235,6 +235,7 @@ public class LessonSerieService(
         series.TennisClubId = request.TennisClubId;
         series.AllowSoloEnrollment = request.AllowSoloEnrollment;
         series.AllowGroupEnrollment = request.AllowGroupEnrollment;
+        series.ShowEnrollmentCount = request.ShowEnrollmentCount ?? series.ShowEnrollmentCount;
         series.AcceptOnlinePayment = request.AcceptOnlinePayment;
         series.AcceptManualPayment = request.AcceptManualPayment;
 

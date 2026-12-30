@@ -224,6 +224,11 @@ namespace CoachOS.Infrastructure.Migrations
                     b.Property<DateTime>("RegistrationDeadline")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("ShowParticipantCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
 
@@ -1131,6 +1136,11 @@ namespace CoachOS.Infrastructure.Migrations
 
                     b.Property<DateTime>("RegistrationDeadline")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("ShowEnrollmentCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");

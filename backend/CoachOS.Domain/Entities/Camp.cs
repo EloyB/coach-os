@@ -39,6 +39,12 @@ public class Camp : BaseEntity
     /// <summary>Max. aantal deelnemers; null = onbeperkt.</summary>
     public int? MaxParticipants { get; set; }
 
+    /// <summary>
+    /// False = de publieke inschrijfpagina krijgt geen aantal, maximum of vrije plekken, enkel of het kamp volzet is.
+    /// Het beheer ziet het aantal altijd.
+    /// </summary>
+    public bool ShowParticipantCount { get; set; } = true;
+
     /// <summary>Soft delete / concept-vlag.</summary>
     public bool IsActive { get; set; } = true;
 

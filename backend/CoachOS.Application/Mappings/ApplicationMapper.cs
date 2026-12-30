@@ -34,6 +34,7 @@ public partial class ApplicationMapper
             IsActive = true,
             AllowSoloEnrollment = request.AllowSoloEnrollment,
             AllowGroupEnrollment = request.AllowGroupEnrollment,
+            ShowEnrollmentCount = request.ShowEnrollmentCount,
             AcceptOnlinePayment = request.AcceptOnlinePayment,
             AcceptManualPayment = request.AcceptManualPayment,
         };
@@ -69,6 +70,7 @@ public partial class ApplicationMapper
             TennisClubAddress = ls.TennisClub?.Address ?? string.Empty,
             AllowSoloEnrollment = ls.AllowSoloEnrollment,
             AllowGroupEnrollment = ls.AllowGroupEnrollment,
+            ShowEnrollmentCount = ls.ShowEnrollmentCount,
             AcceptOnlinePayment = ls.AcceptOnlinePayment,
             AcceptManualPayment = ls.AcceptManualPayment,
         };

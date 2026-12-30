@@ -15,6 +15,9 @@ public record UpdateLessonSerieRequest
     public Guid TennisClubId { get; init; }
     public bool AllowSoloEnrollment { get; init; } = true;
     public bool AllowGroupEnrollment { get; init; } = true;
+
+    /// <summary>Null = ongewijzigd, zodat een client die het veld niet kent een verborgen aantal niet weer publiek maakt.</summary>
+    public bool? ShowEnrollmentCount { get; init; }
     public bool AcceptOnlinePayment { get; init; } = true;
     public bool AcceptManualPayment { get; init; }
 }

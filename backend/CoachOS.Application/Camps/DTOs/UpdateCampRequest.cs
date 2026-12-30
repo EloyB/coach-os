@@ -14,4 +14,5 @@ public record UpdateCampRequest(
     List<CreateCampDayRequest> Days,
     List<SaveCampPriceRequest>? Prices = null,
     bool? AcceptOnlinePayment = null,
-    bool? AcceptManualPayment = null);
+    bool? AcceptManualPayment = null,
+    bool? ShowParticipantCount = null);
