@@ -34,12 +34,13 @@ public class CampService(
     {
         IReadOnlyList<Camp> list = await camps.GetByOrganizationAsync(organizationId, ct);
         Dictionary<Guid, int> counts = await enrollments.CountActiveByCampsAsync(list.Select(c => c.Id), ct);
+        Dictionary<Guid, int> peaks = await enrollments.PeakPartCountByCampsAsync(list.Select(c => c.Id), ct);
         List<CampDto> dtos = list.Select(c => new CampDto(
             c.Id, c.Name, c.TennisClubId, c.TennisClub?.Name ?? string.Empty,
             c.Level.HasValue ? (int)c.Level.Value : null, c.DayPrice, c.HalfDayPrice, c.AllowHalfDays,
             c.StartDate.ToString(DateFormat), c.EndDate.ToString(DateFormat),
             c.MaxParticipants, counts.GetValueOrDefault(c.Id, 0), c.Days.Count, c.IsActive,
-            c.CancelledAt is not null)).ToList();
+            c.CancelledAt is not null, peaks.GetValueOrDefault(c.Id, 0))).ToList();
         return Result<List<CampDto>>.Ok(dtos);
     }
 
@@ -50,6 +51,7 @@ public class CampService(
             return Result<CampDetailDto>.Fail(new Error(ErrorCodes.NotFound, "Kamp niet gevonden."));
 
         int participants = await enrollments.CountActiveByCampAsync(camp.Id, ct);
+        Dictionary<Guid, int> peak = await enrollments.PeakPartCountByCampsAsync([camp.Id], ct);
         List<CampDayDto> days = await BuildDayDtosAsync(camp, organizationId, ct);
 
         return Result<CampDetailDto>.Ok(new CampDetailDto(
@@ -59,7 +61,7 @@ public class CampService(
             DateTime.SpecifyKind(camp.RegistrationDeadline, DateTimeKind.Utc),
             camp.MaxParticipants, participants, camp.IsActive, days,
             camp.CancelledAt is not null, camp.CancellationReason,
-            camp.AcceptOnlinePayment, camp.AcceptManualPayment));
+            camp.AcceptOnlinePayment, camp.AcceptManualPayment, peak.GetValueOrDefault(camp.Id, 0)));
     }
 
     public async Task<Result<Guid>> CreateAsync(Guid organizationId, CreateCampRequest request, CancellationToken ct = default)

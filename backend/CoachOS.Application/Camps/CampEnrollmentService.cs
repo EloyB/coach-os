@@ -249,7 +249,7 @@ public class CampEnrollmentService(
         {
             await SafeSendAsync(() => emailService.SendCampEnrollmentConfirmedAsync(
                 request.ParticipantEmail, request.ParticipantName, camp.Name,
-                camp.StartDate, camp.EndDate, ct), enrollment.Id);
+                camp.StartDate, camp.EndDate, CampDaySummary.Describe(enrollment.Days, camp.Days), null, ct), enrollment.Id);
         }
 
         return Result<SubmitCampEnrollmentResultDto>.Ok(
@@ -378,7 +378,7 @@ public class CampEnrollmentService(
         {
             await SafeSendAsync(() => emailService.SendCampEnrollmentConfirmedAsync(
                 enrollment.ParticipantEmail, enrollment.ParticipantName, camp.Name,
-                camp.StartDate, camp.EndDate, ct), enrollment.Id);
+                camp.StartDate, camp.EndDate, CampDaySummary.Describe(enrollment.Days, camp.Days), null, ct), enrollment.Id);
         }
         else if (request.Paid)
         {

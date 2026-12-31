@@ -6,6 +6,8 @@ interface OccupancyBarProps {
   capacity: number;
   showLabel?: boolean;
   className?: string;
+  /** Uitleg bij hover, bv. dat de bezetting van het drukste dagdeel getoond wordt. */
+  title?: string;
 }
 
 export function OccupancyBar({
@@ -13,12 +15,13 @@ export function OccupancyBar({
   capacity,
   showLabel = true,
   className,
+  title,
 }: OccupancyBarProps) {
   const pct = capacity > 0 ? Math.round((filled / capacity) * 100) : 0;
   const isLow = pct < 60;
 
   return (
-    <div className={cn("space-y-1", className)}>
+    <div className={cn("space-y-1", className)} title={title}>
       {showLabel && (
         <div className="flex items-baseline gap-1.5">
           <Mono className="font-bold text-ink">

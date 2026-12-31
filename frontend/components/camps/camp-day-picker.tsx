@@ -23,6 +23,8 @@ interface CampDayPickerProps {
   onChange: (value: CampDaySelection[]) => void;
   /** Toon het live totaalbedrag onderaan (standaard aan). */
   showTotal?: boolean;
+  /** Aantal personen dat dezelfde keuze volgt (groep: leider + leden). Boven 1 toont het ook het groepstotaal. */
+  people?: number;
   error?: string | null;
 }
 
@@ -39,6 +41,7 @@ export function CampDayPicker({
   value,
   onChange,
   showTotal = true,
+  people = 1,
   error,
 }: CampDayPickerProps) {
   const t = useTranslations("camps");
@@ -65,6 +68,9 @@ export function CampDayPicker({
   }
 
   const total = calcTotal(value, dayPrice, halfDayPrice);
+  const campIsFree = dayPrice === 0 && halfDayPrice === 0;
+  // Zolang er niets gekozen is, staat er geen bedrag: "Gratis" zou bij een betalend kamp verwarren.
+  const totalLabel = value.length === 0 && !campIsFree ? "—" : total > 0 ? formatAmount(total) : t("priceFree");
 
   return (
     <div className="space-y-4">
@@ -141,10 +147,16 @@ export function CampDayPicker({
 
       {showTotal && (
         <div className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 text-sm">
-          <span className="text-gray-600">{t("pickerTotal")}</span>
-          <span className="font-semibold text-gray-900">
-            {total > 0 ? formatAmount(total) : t("priceFree")}
+          <span className="text-gray-600">
+            {people > 1 ? t("pickerTotalPerPerson") : t("pickerTotal")}
           </span>
+          <span className="font-semibold text-gray-900">{totalLabel}</span>
+        </div>
+      )}
+      {showTotal && people > 1 && total > 0 && (
+        <div className="flex items-center justify-between rounded-lg bg-tennis-green/5 px-3 py-2.5 text-sm">
+          <span className="text-gray-700">{t("pickerTotalGroup", { count: people })}</span>
+          <span className="font-semibold text-gray-900">{formatAmount(total * people)}</span>
         </div>
       )}
     </div>

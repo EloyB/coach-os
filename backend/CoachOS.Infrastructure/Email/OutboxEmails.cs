@@ -306,15 +306,16 @@ internal sealed record CampEnrollmentPaymentLinkMail(
             ParticipantEmail, ParticipantName, CampName, StartDate, EndDate, CheckoutUrl, ct);
 }
 
+// DaysSummary en TotalAmount zijn optioneel: mails die vóór deze velden in de outbox kwamen, blijven leesbaar.
 internal sealed record CampEnrollmentConfirmedMail(
     string ParticipantEmail, string ParticipantName, string CampName, DateOnly StartDate,
-    DateOnly EndDate) : IClubOutboxEmail
+    DateOnly EndDate, string? DaysSummary = null, decimal? TotalAmount = null) : IClubOutboxEmail
 {
     [JsonIgnore] public string Recipient => ParticipantEmail;
 
     public Task SendAsync(IEmailService sender, CancellationToken ct)
         => sender.SendCampEnrollmentConfirmedAsync(
-            ParticipantEmail, ParticipantName, CampName, StartDate, EndDate, ct);
+            ParticipantEmail, ParticipantName, CampName, StartDate, EndDate, DaysSummary, TotalAmount, ct);
 }
 
 internal sealed record CampCancellationMail(

@@ -98,8 +98,9 @@ function CampRow({ camp }: { camp: CampDto }) {
       <div className="order-last lg:order-none">
         {hasCapacity ? (
           <OccupancyBar
-            filled={camp.participantCount}
+            filled={camp.peakPartCount}
             capacity={camp.maxParticipants ?? 0}
+            title={t("occupancyPeakHint")}
           />
         ) : (
           <Mono className="text-ink-2 text-[11px]">

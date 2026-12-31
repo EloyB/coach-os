@@ -139,4 +139,22 @@ test.describe("Kamp: dagdelen kiezen op het publieke formulier", () => {
 
     await expect(page.getByText("Kies minstens één dag")).toBeVisible();
   });
+
+  test("zonder keuze staat er geen bedrag, en een groep toont ook het totaal voor iedereen", async ({ page }) => {
+    await mockCampApi(page);
+    await page.goto(`/camp/${CAMP_ID}`);
+
+    // Betalend kamp en nog niets gekozen: geen misleidend "Gratis".
+    await expect(page.getByText("Totaal", { exact: true })).toBeVisible();
+    await expect(page.getByText("Gratis", { exact: true })).toHaveCount(0);
+
+    await page.getByLabel("Ik kom heel het kamp").check();
+    await expect(page.getByText("€105,00")).toBeVisible();
+
+    await page.getByText("Ik schrijf meerdere personen in").click();
+    await page.getByRole("button", { name: "Lid toevoegen" }).click();
+    await expect(page.getByText("Totaal per persoon")).toBeVisible();
+    await expect(page.getByText("Totaal voor 2 personen")).toBeVisible();
+    await expect(page.getByText("€210,00")).toBeVisible();
+  });
 });

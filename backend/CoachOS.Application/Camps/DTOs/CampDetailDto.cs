@@ -6,4 +6,5 @@ public record CampDetailDto(
     string StartDate, string EndDate, DateTime RegistrationDeadline,
     int? MaxParticipants, int ParticipantCount, bool IsActive, List<CampDayDto> Days,
     bool IsCancelled, string? CancellationReason,
-    bool AcceptOnlinePayment = true, bool AcceptManualPayment = true);
+    bool AcceptOnlinePayment = true, bool AcceptManualPayment = true,
+    int PeakPartCount = 0);

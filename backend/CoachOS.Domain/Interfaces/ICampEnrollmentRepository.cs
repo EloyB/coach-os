@@ -23,6 +23,9 @@ public interface ICampEnrollmentRepository
 
     Task<Dictionary<Guid, int>> CountActiveByCampsAsync(IEnumerable<Guid> campIds, CancellationToken ct = default);
 
+    /// <summary>Per kamp het aantal deelnemers in het drukste dagdeel (elke voor- of namiddag apart geteld).</summary>
+    Task<Dictionary<Guid, int>> PeakPartCountByCampsAsync(IEnumerable<Guid> campIds, CancellationToken ct = default);
+
     Task<bool> IsDuplicateAsync(Guid campId, string participantEmail, CancellationToken ct = default);
 
     /// <summary>Zoals <see cref="IsDuplicateAsync"/>, maar de opgegeven inschrijving telt niet mee (bewerken).</summary>

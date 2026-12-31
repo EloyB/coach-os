@@ -159,12 +159,16 @@ public interface IEmailService
         string checkoutUrl,
         CancellationToken ct = default);
 
+    /// <param name="daysSummary">Gekozen dagen/dagdelen, bv. "11/01 hele dag; 13/01 voormiddag"; null = niet tonen.</param>
+    /// <param name="totalAmount">Te betalen of betaald bedrag; null of 0 = niet tonen (gratis kamp).</param>
     Task SendCampEnrollmentConfirmedAsync(
         string participantEmail,
         string participantName,
         string campName,
         DateOnly startDate,
         DateOnly endDate,
+        string? daysSummary = null,
+        decimal? totalAmount = null,
         CancellationToken ct = default);
 
     /// <summary>

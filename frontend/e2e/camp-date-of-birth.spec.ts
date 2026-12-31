@@ -36,6 +36,7 @@ const PUBLIC_CAMP: PublicCampDto = {
 
 const CAMP_DETAIL: CampDetailDto = {
   ...PUBLIC_CAMP,
+  peakPartCount: 0,
   days: [
     {
       id: "dddddddd-0000-0000-0000-000000000001", date: "2099-07-01",

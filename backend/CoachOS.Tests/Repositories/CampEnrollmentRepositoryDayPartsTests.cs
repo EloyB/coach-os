@@ -76,6 +76,32 @@ public class CampEnrollmentRepositoryDayPartsTests
     }
 
     [Test]
+    public async Task PeakPartCountByCamps_IsTheBusiestPartPerCamp_NotTheNumberOfParticipants()
+    {
+        (Guid campA, Guid dayA) = await CampWithDay();
+        (Guid campB, Guid dayB) = await CampWithDay();
+        // Kamp A: 3 deelnemers, maar elk dagdeel hooguit 2 (twee in de voormiddag, twee in de namiddag).
+        await Enroll(campA, dayA, EnrollmentStatus.Confirmed, true, true);
+        await Enroll(campA, dayA, EnrollmentStatus.Pending, true, false);
+        await Enroll(campA, dayA, EnrollmentStatus.PendingPayment, false, true);
+        await Enroll(campA, dayA, EnrollmentStatus.Cancelled, true, true);
+        await Enroll(campB, dayB, EnrollmentStatus.Confirmed, false, true);
+
+        Dictionary<Guid, int> peaks = await _sut.PeakPartCountByCampsAsync([campA, campB]);
+
+        peaks[campA].Should().Be(2);
+        peaks[campB].Should().Be(1);
+    }
+
+    [Test]
+    public async Task PeakPartCountByCamps_CampWithoutEnrollments_IsAbsent()
+    {
+        (Guid campId, _) = await CampWithDay();
+
+        (await _sut.PeakPartCountByCampsAsync([campId])).Should().NotContainKey(campId);
+    }
+
+    [Test]
     public async Task CountActivePerDayPart_OtherCampIsNotCounted()
     {
         (Guid campId, Guid dayId) = await CampWithDay();

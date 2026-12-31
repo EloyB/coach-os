@@ -11,7 +11,7 @@ function campDetail(overrides: Partial<CampDetailDto> = {}): CampDetailDto {
   return {
     id: CAMP_ID, name: "Zomerkamp", description: null, tennisClubId: "33333333-3333-3333-3333-333333333333",
     tennisClubName: "TC De Aces", level: null, dayPrice: 120, halfDayPrice: 120, allowHalfDays: false, startDate: "2099-07-01", endDate: "2099-07-05",
-    registrationDeadline: "2099-06-20T00:00:00Z", maxParticipants: null, participantCount: 0, isActive: true,
+    registrationDeadline: "2099-06-20T00:00:00Z", maxParticipants: null, participantCount: 0, peakPartCount: 0, isActive: true,
     days: [], isCancelled: false, cancellationReason: null,
     acceptOnlinePayment: true, acceptManualPayment: true,
     ...overrides,

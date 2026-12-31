@@ -741,7 +741,7 @@ public class PaymentServiceTests
         cash.PaidAt.Should().NotBeNull();
         enrollment.Status.Should().Be(EnrollmentStatus.Confirmed);
         _email.Verify(e => e.SendCampEnrollmentConfirmedAsync(
-            "emma@example.com", "Emma", "Paaskamp", It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()),
+            "emma@example.com", "Emma", "Paaskamp", It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<string?>(), It.IsAny<decimal?>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -774,7 +774,7 @@ public class PaymentServiceTests
         enrollment.Status.Should().Be(EnrollmentStatus.Cancelled);
         _email.Verify(e => e.SendCampEnrollmentConfirmedAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()),
+            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<string?>(), It.IsAny<decimal?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -849,7 +849,7 @@ public class PaymentServiceTests
         enrollment.Status.Should().Be(EnrollmentStatus.PendingPayment);
         _email.Verify(e => e.SendCampEnrollmentConfirmedAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()),
+            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<string?>(), It.IsAny<decimal?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 

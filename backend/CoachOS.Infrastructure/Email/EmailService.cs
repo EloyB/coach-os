@@ -1,4 +1,5 @@
 using CoachOS.Application.Abstractions;
+using System.Globalization;
 using System.Net;
 using System.Net.Mail;
 using System.Net.Mime;
@@ -487,7 +488,8 @@ public class EmailService(
 
     public async Task SendCampEnrollmentConfirmedAsync(
         string participantEmail, string participantName, string campName,
-        DateOnly startDate, DateOnly endDate, CancellationToken ct = default)
+        DateOnly startDate, DateOnly endDate, string? daysSummary = null, decimal? totalAmount = null,
+        CancellationToken ct = default)
     {
         string period = $"{startDate:dd/MM/yyyy} tot {endDate:dd/MM/yyyy}";
         string html = renderer.Render("camp-enrollment-confirmed", WithClubContact(new Dictionary<string, string>
@@ -495,6 +497,10 @@ public class EmailService(
             ["participantName"] = participantName,
             ["campName"] = campName,
             ["period"] = period,
+            ["daysLine"] = string.IsNullOrWhiteSpace(daysSummary) ? string.Empty : $"Dagen: {daysSummary}",
+            ["amountLine"] = totalAmount is > 0
+                ? $"Bedrag: €{totalAmount.Value.ToString("0.00", CultureInfo.GetCultureInfo("nl-BE"))}"
+                : string.Empty,
             ["year"] = DateTime.UtcNow.Year.ToString(),
         }, "Vragen? Neem contact op met je club."));
         await SendAsync(participantEmail, participantName,

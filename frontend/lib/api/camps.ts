@@ -51,6 +51,8 @@ export interface CampDto {
   endDate: string;
   maxParticipants: number | null;
   participantCount: number;
+  /** Deelnemers in het drukste dagdeel: het maximum geldt per dagdeel. */
+  peakPartCount: number;
   dayCount: number;
   isActive: boolean;
   isCancelled: boolean;
@@ -71,6 +73,8 @@ export interface CampDetailDto {
   registrationDeadline: string;
   maxParticipants: number | null;
   participantCount: number;
+  /** Deelnemers in het drukste dagdeel: het maximum geldt per dagdeel. */
+  peakPartCount: number;
   isActive: boolean;
   days: CampDayDto[];
   isCancelled: boolean;

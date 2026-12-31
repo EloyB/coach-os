@@ -551,6 +551,8 @@ public class PaymentService(
                 enrollment.Camp?.Name ?? string.Empty,
                 enrollment.Camp?.StartDate ?? default,
                 enrollment.Camp?.EndDate ?? default,
+                enrollment.Camp is null ? null : CampDaySummary.Describe(enrollment.Days, enrollment.Camp.Days),
+                toConfirm.Sum(e => e.TotalAmount),
                 ct);
         }
         catch (Exception ex)

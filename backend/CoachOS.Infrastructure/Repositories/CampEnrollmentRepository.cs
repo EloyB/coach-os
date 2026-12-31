@@ -24,7 +24,9 @@ public class CampEnrollmentRepository(ApplicationDbContext context) : ICampEnrol
             .IgnoreQueryFilters()
             .Include(e => e.Group!)
                 .ThenInclude(g => g.Members)
+            .Include(e => e.Days)
             .Include(e => e.Camp)
+                .ThenInclude(c => c!.Days)
             .FirstOrDefaultAsync(e => e.Id == id, ct);
     }
 
@@ -58,6 +60,30 @@ public class CampEnrollmentRepository(ApplicationDbContext context) : ICampEnrol
                 counts[(row.CampDayId, CampDayPart.Afternoon)] = counts.GetValueOrDefault((row.CampDayId, CampDayPart.Afternoon)) + 1;
         }
         return counts;
+    }
+
+    public async Task<Dictionary<Guid, int>> PeakPartCountByCampsAsync(
+        IEnumerable<Guid> campIds, CancellationToken ct = default)
+    {
+        List<Guid> ids = campIds.ToList();
+        List<CampPartRow> rows = await context.CampEnrollmentDays
+            .AsNoTracking()
+            .Where(d => ids.Contains(d.CampEnrollment.CampId)
+                && (d.CampEnrollment.Status == EnrollmentStatus.Pending
+                    || d.CampEnrollment.Status == EnrollmentStatus.Confirmed
+                    || d.CampEnrollment.Status == EnrollmentStatus.PendingPayment))
+            .Select(d => new CampPartRow(d.CampEnrollment.CampId, d.CampDayId, d.Morning, d.Afternoon))
+            .ToListAsync(ct);
+
+        Dictionary<(Guid CampId, Guid DayId, bool Morning), int> counts = new();
+        foreach (CampPartRow row in rows)
+        {
+            if (row.Morning)
+                counts[(row.CampId, row.DayId, true)] = counts.GetValueOrDefault((row.CampId, row.DayId, true)) + 1;
+            if (row.Afternoon)
+                counts[(row.CampId, row.DayId, false)] = counts.GetValueOrDefault((row.CampId, row.DayId, false)) + 1;
+        }
+        return counts.GroupBy(c => c.Key.CampId).ToDictionary(g => g.Key, g => g.Max(c => c.Value));
     }
 
     public async Task<Dictionary<Guid, int>> CountActiveByCampsAsync(
@@ -190,4 +216,5 @@ public class CampEnrollmentRepository(ApplicationDbContext context) : ICampEnrol
     }
 
     private sealed record DayPartRow(Guid CampDayId, bool Morning, bool Afternoon);
+    private sealed record CampPartRow(Guid CampId, Guid DayId, bool Morning, bool Afternoon);
 }

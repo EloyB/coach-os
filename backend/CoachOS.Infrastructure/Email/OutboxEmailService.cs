@@ -126,9 +126,9 @@ internal sealed class OutboxEmailService(IEmailOutboxWriter outbox) : IEmailServ
 
     public Task SendCampEnrollmentConfirmedAsync(
         string participantEmail, string participantName, string campName, DateOnly startDate,
-        DateOnly endDate, CancellationToken ct = default)
+        DateOnly endDate, string? daysSummary = null, decimal? totalAmount = null, CancellationToken ct = default)
         => outbox.EnqueueAsync(new CampEnrollmentConfirmedMail(
-            participantEmail, participantName, campName, startDate, endDate));
+            participantEmail, participantName, campName, startDate, endDate, daysSummary, totalAmount));
 
     public Task SendCampCancellationAsync(
         string participantEmail, string participantName, string campName, DateOnly startDate,

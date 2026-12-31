@@ -717,6 +717,7 @@ export default function CampEnrollPage() {
                   dayPrice={camp.dayPrice}
                   halfDayPrice={camp.halfDayPrice}
                   value={selection}
+                  people={enrollmentType === "group" ? 1 + groupMembers.length : 1}
                   onChange={(next) => {
                     setSelection(next);
                     setSelectionError(null);

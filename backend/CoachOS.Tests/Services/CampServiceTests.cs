@@ -38,6 +38,8 @@ public class CampServiceTests
     {
         _camps = new Mock<ICampRepository>();
         _enrollments = new Mock<ICampEnrollmentRepository>();
+        _enrollments.Setup(r => r.PeakPartCountByCampsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, int>());
         _forms = new Mock<ICampEnrollmentFormRepository>();
         _clubs = new Mock<ITennisClubRepository>();
         _users = new Mock<IUserLookupService>();

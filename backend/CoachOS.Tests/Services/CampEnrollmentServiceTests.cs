@@ -184,9 +184,10 @@ public class CampEnrollmentServiceTests
         result.Value!.RequiresPayment.Should().BeFalse();
         _enrollments.Verify(r => r.AddAsync(It.Is<CampEnrollment>(e => e.Status == EnrollmentStatus.Confirmed), It.IsAny<CancellationToken>()), Times.Once);
         _payments.Verify(p => p.CreatePaymentForCampEnrollmentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        // De mail noemt de gekozen dagen (14/04 hele dag); een gratis kamp toont geen bedrag.
         _email.Verify(e => e.SendCampEnrollmentConfirmedAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Once);
+            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), "14/04 hele dag", null, It.IsAny<CancellationToken>()), Times.Once);
         // Publiek formulier zonder tenant: de bevestigingsmail hoort bij de club van het kamp.
         _mailOrganization.Verify(m => m.Use(_orgId), Times.Once);
     }
@@ -458,7 +459,7 @@ public class CampEnrollmentServiceTests
             It.IsAny<CancellationToken>()), Times.Once);
         _payments.Verify(p => p.RecordCampCashPaymentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _email.Verify(e => e.SendCampEnrollmentConfirmedAsync(
-            "emma@example.com", "Emma", "Paaskamp", It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()),
+            "emma@example.com", "Emma", "Paaskamp", It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<string?>(), It.IsAny<decimal?>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -476,7 +477,7 @@ public class CampEnrollmentServiceTests
         _payments.Verify(p => p.MarkCampCashPaidAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _email.Verify(e => e.SendCampEnrollmentConfirmedAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<string?>(), It.IsAny<decimal?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]

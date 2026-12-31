@@ -103,6 +103,7 @@ function InfoCard({ camp }: { camp: CampDetailDto }) {
           ? t("occupancyValue", { count: camp.participantCount })
           : t("occupancyOfMax", {
               count: camp.participantCount,
+              peak: camp.peakPartCount,
               max: camp.maxParticipants,
             })}
       </Chip>
